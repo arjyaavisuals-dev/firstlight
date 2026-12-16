@@ -17,25 +17,34 @@ const SATELLITE: StyleSpecification = {
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      maxzoom: 19,
+      maxzoom: 18,
       attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
     },
   },
-  layers: [{ id: 'imagery', type: 'raster', source: 'imagery' }],
+  layers: [
+    { id: 'base', type: 'background', paint: { 'background-color': '#0e0e0e' } },
+    { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity': 0.85 } },
+  ],
 };
 
 export const LOOKS: Record<LookName, string | StyleSpecification> = {
-  // CARTO Dark Matter, without labels.
-  dark: 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',
-  // OpenFreeMap Positron: a light, almost white map on OpenStreetMap data.
-  white: 'https://tiles.openfreemap.org/styles/positron',
+  // CARTO Dark Matter with labels, as Aegis Martin uses.
+  dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+  // CARTO Positron: the light partner of Dark Matter.
+  white: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
   satellite: SATELLITE,
 };
 
 export const DEFAULT_LOOK: LookName = 'dark';
 
-/** Looks in the order a three-finger tap cycles through them. */
+/** Looks in the order the toggle shows them and a three-finger tap cycles them. */
 export const LOOK_ORDER: readonly LookName[] = ['dark', 'white', 'satellite'];
+
+export const LABELS: Record<LookName, string> = {
+  dark: 'Dark',
+  white: 'Light',
+  satellite: 'Satellite',
+};
 
 const HASHES: Record<string, LookName> = {
   dark: 'dark',

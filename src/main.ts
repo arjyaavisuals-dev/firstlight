@@ -1,7 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
-import { DEFAULT_LOOK, LOOKS, type LookName, lookForKey, nextLook, parseLook } from './looks';
+import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
 
 /** Degrees of longitude the Earth turns each second while nobody is touching it. */
 const SPIN_DEGREES_PER_SECOND = 2;
@@ -13,6 +13,7 @@ const map = new maplibregl.Map({
   style: LOOKS[current],
   center: [0, 20],
   zoom: 1.4,
+  pitch: 20,
   minZoom: 0.8,
   maxZoom: 18,
   // Only the attribution the tile providers ask for, small and in a corner.
@@ -50,6 +51,25 @@ requestAnimationFrame(frame);
 
 /* ── Looks ─────────────────────────────────────────────────────────────────────────────────── */
 
+const toggle = document.createElement('div');
+toggle.id = 'looks';
+toggle.setAttribute('role', 'group');
+toggle.setAttribute('aria-label', 'Map style');
+const buttons = LOOK_ORDER.map(name => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = LABELS[name];
+  button.addEventListener('click', () => void showLook(name));
+  toggle.append(button);
+  return { name, button };
+});
+document.body.append(toggle);
+
+function markCurrent(): void {
+  for (const { name, button } of buttons) button.setAttribute('aria-pressed', String(name === current));
+}
+markCurrent();
+
 let change = 0;
 
 /**
@@ -58,8 +78,8 @@ let change = 0;
  * current look as it is.
  */
 async function showLook(name: LookName): Promise<void> {
-  if (name === current) return;
   const mine = ++change;
+  if (name === current) return;
   const style = LOOKS[name];
   if (typeof style === 'string') {
     try {
@@ -71,6 +91,7 @@ async function showLook(name: LookName): Promise<void> {
     if (mine !== change) return; // a later switch has taken over
   }
   current = name;
+  markCurrent();
   map.setStyle(style);
   window.history.replaceState(null, '', `#${name}`);
 }
@@ -86,7 +107,7 @@ window.addEventListener('hashchange', () => {
   if (name) void showLook(name);
 });
 
-// There are no keys on a phone: a tap with three fingers goes to the next look.
+// A tap with three fingers also goes to the next look.
 surface.addEventListener(
   'touchstart',
   e => {
