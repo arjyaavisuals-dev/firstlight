@@ -55,8 +55,7 @@
         }
       }
 
-      /* Dark fade on the left and right. It thins out at the bottom so the
-         map attribution stays readable, and it never blocks touches. */
+      /* Dark fade on the left and right, full height. It never blocks touches. */
       #fade {
         position: fixed;
         inset: 0;
@@ -68,8 +67,13 @@
           rgba(2, 2, 10, 0) 72%,
           rgba(2, 2, 10, 0.92) 100%
         );
-        -webkit-mask-image: linear-gradient(to top, transparent, #000 80px);
-        mask-image: linear-gradient(to top, transparent, #000 80px);
+      }
+      /* The map credits sit at the bottom centre, clear of the fade, so they stay readable. */
+      #map .maplibregl-ctrl-bottom-right {
+        right: 50%;
+        transform: translateX(50%);
+        width: max-content;
+        max-width: 90vw;
       }
     </style>
   </head>
