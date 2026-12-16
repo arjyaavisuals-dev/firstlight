@@ -14,19 +14,6 @@ body {
   background: #02020a url('/milkman.jpg') center / cover no-repeat;
 }
 
-/* The picture is tall. On a wide screen it is turned on its side, so it
-   fills the screen without being cropped and zoomed. */
-@media (orientation: landscape) {
-  #space {
-    inset: auto;
-    top: 50%;
-    left: 50%;
-    width: 100vh;
-    height: 100vw;
-    transform: translate(-50%, -50%) rotate(90deg);
-  }
-}
-
 /* The map is transparent outside the globe, so the universe shows through. */
 #map {
   position: fixed;
