@@ -1,0 +1,96 @@
+import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import './style.css';
+import { DEFAULT_LOOK, LOOKS, type LookName, lookForKey, nextLook, parseLook } from './looks';
+
+/** Degrees of longitude the Earth turns each second while nobody is touching it. */
+const SPIN_DEGREES_PER_SECOND = 2;
+
+let current: LookName = parseLook(window.location.hash) ?? DEFAULT_LOOK;
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: LOOKS[current],
+  center: [0, 20],
+  zoom: 1.4,
+  minZoom: 0.8,
+  maxZoom: 18,
+  // Only the attribution the tile providers ask for, small and in a corner.
+  attributionControl: { compact: true },
+  dragRotate: false,
+  pitchWithRotate: false,
+});
+map.touchZoomRotate.disableRotation();
+
+// A new style comes in flat: make it a globe again.
+map.on('style.load', () => map.setProjection({ type: 'globe' }));
+// A tile that does not load is not worth a message.
+map.on('error', e => console.warn('[earth]', e.error?.message ?? e));
+
+/* ── Turning ─────────────────────────────────────────────────────────────────────────────────── */
+
+let spinning = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stopSpinning = () => { spinning = false; };
+const surface = map.getCanvasContainer();
+for (const type of ['pointerdown', 'wheel', 'touchstart']) {
+  surface.addEventListener(type, stopSpinning, { passive: true });
+}
+
+let last = performance.now();
+function frame(now: number): void {
+  const seconds = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  if (spinning && !document.hidden) {
+    const { lng, lat } = map.getCenter();
+    map.jumpTo({ center: [lng + SPIN_DEGREES_PER_SECOND * seconds, lat] });
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ── Looks ─────────────────────────────────────────────────────────────────────────────────── */
+
+let change = 0;
+
+/**
+ * Puts the Earth in another look. Only the base layer changes: the camera
+ * stays, and nothing reloads. A style that cannot be fetched leaves the
+ * current look as it is.
+ */
+async function showLook(name: LookName): Promise<void> {
+  if (name === current) return;
+  const mine = ++change;
+  const style = LOOKS[name];
+  if (typeof style === 'string') {
+    try {
+      const res = await fetch(style);
+      if (!res.ok) return;
+    } catch {
+      return;
+    }
+    if (mine !== change) return; // a later switch has taken over
+  }
+  current = name;
+  map.setStyle(style);
+  window.history.replaceState(null, '', `#${name}`);
+}
+
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const name = lookForKey(e.key);
+  if (name) void showLook(name);
+});
+
+window.addEventListener('hashchange', () => {
+  const name = parseLook(window.location.hash);
+  if (name) void showLook(name);
+});
+
+// There are no keys on a phone: a tap with three fingers goes to the next look.
+surface.addEventListener(
+  'touchstart',
+  e => {
+    if (e.touches.length === 3) void showLook(nextLook(current));
+  },
+  { passive: true },
+);
