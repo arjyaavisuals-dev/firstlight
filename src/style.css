@@ -34,6 +34,39 @@ body {
   background: transparent;
 }
 
+/* The Dark / Light / Satellite toggle. */
+#looks {
+  position: fixed;
+  left: 50%;
+  bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 999px;
+  background: rgba(10, 10, 15, 0.8);
+  backdrop-filter: blur(8px);
+  z-index: 1;
+}
+
+#looks button {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: transparent;
+  color: #c9c9d1;
+  font: 600 11px/1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+#looks button[aria-pressed='true'] {
+  background: #d4af37;
+  color: #0a0a0f;
+}
+
 /* Keep only the attribution the tile providers require, small and quiet. */
 .maplibregl-ctrl-attrib {
   font-size: 10px;
