@@ -7,11 +7,15 @@ body {
   overscroll-behavior: none;
 }
 
-/* The universe, behind the Earth. */
+/* The universe, behind the Earth. universe.jpg shows only if milkman.jpg is missing. */
 #space {
   position: fixed;
   inset: 0;
-  background: #02020a url('/universe.jpg') center / cover no-repeat;
+  background-color: #02020a;
+  background-image: url('/milkman.jpg'), url('/universe.jpg');
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 /* The picture is tall. On a wide screen it is turned on its side, so it
