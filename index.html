@@ -8,9 +8,12 @@
     />
     <meta name="theme-color" content="#02020a" />
     <title>First Light</title>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&display=swap" />
     <style>
+      @font-face {
+        font-family: 'Horst Blackletter';
+        src: url('/fonts/HorstBlackletter.woff') format('woff');
+        font-display: swap;
+      }
       /* Brand style as in Aegis Martin, which adapted it from God's Eye View,
          Copyright (c) 2026 Bilawal Sidhu, MIT License:
          https://github.com/bilawalsidhu/gods-eye-view */
@@ -23,9 +26,8 @@
         align-items: center;
         gap: 10px;
         color: #e8eaed;
-        font: 600 22px/1 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
-        letter-spacing: 6px;
-        text-transform: uppercase;
+        font: 400 32px/1 'Horst Blackletter', serif;
+        letter-spacing: 1px;
         text-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
         user-select: none;
         pointer-events: none;
@@ -49,8 +51,7 @@
       }
       @media (max-width: 767px) {
         #brand {
-          font-size: 17px;
-          letter-spacing: 4px;
+          font-size: 26px;
         }
       }
     </style>
