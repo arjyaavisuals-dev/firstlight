@@ -54,6 +54,50 @@
           font-size: 26px;
         }
       }
+
+      /* Intro: the globe arrives from deep space while a targeting display locks on. */
+      #map { animation: arrive 2.8s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+      #brand { animation: fade 1s 2.2s backwards; }
+      #intro {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        pointer-events: none;
+        animation: leave 0.7s 2.6s forwards;
+      }
+      #intro svg {
+        width: 92vmin;
+        fill: none;
+        stroke: #00d4ff;
+        filter: drop-shadow(0 0 6px #00d4ff);
+        animation: lock 2.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+      }
+      #intro circle { transform-origin: center; animation: turn 6s linear infinite; }
+      #intro circle:nth-child(2) { animation-duration: 3.5s; animation-direction: reverse; }
+      #intro::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, #00f6ff, transparent);
+        box-shadow: 0 0 24px 6px rgba(0, 246, 255, 0.35);
+        animation: scan 1.6s 0.3s ease-in-out both;
+      }
+      @keyframes arrive { from { transform: scale(0.04) rotate(-35deg); opacity: 0; filter: blur(6px); } }
+      @keyframes lock { from { transform: scale(2.2) rotate(90deg); opacity: 0; } }
+      @keyframes turn { to { transform: rotate(360deg); } }
+      @keyframes scan { from { top: 0; } to { top: 100%; } }
+      @keyframes fade { from { opacity: 0; } }
+      @keyframes leave { to { opacity: 0; visibility: hidden; } }
+      @media (prefers-reduced-motion: reduce) {
+        #map, #brand { animation: none; }
+        #intro { display: none; }
+      }
     </style>
   </head>
   <body>
@@ -63,6 +107,14 @@
       <img src="/assets/godseye.png" alt="" onerror="this.hidden = true" />
       <span>First Light</span>
     </header>
+    <div id="intro" aria-hidden="true">
+      <svg viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="96" stroke-width="0.5" stroke-dasharray="1 5" />
+        <circle cx="100" cy="100" r="86" stroke-width="1.5" stroke-dasharray="90 45" />
+        <circle cx="100" cy="100" r="78" stroke-width="0.5" stroke-dasharray="20 8 2 8" />
+        <path d="M100 0v16M100 184v16M0 100h16M184 100h16" />
+      </svg>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
