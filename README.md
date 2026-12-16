@@ -1,6 +1,6 @@
 # Earth
 
-A full-screen 3D globe. No buttons, no panels, nothing else.
+A full-screen 3D globe with three looks and a live plane layer.
 
 It turns slowly until you touch it. Drag to turn it, scroll or pinch to zoom.
 
@@ -13,6 +13,14 @@ It turns slowly until you touch it. Drag to turn it, scroll or pinch to zoom.
 | Satellite | `3` | `#satellite` | |
 
 Switching changes only the base map. The view stays where it is.
+
+## Planes
+
+Live aircraft from adsb.fi and adsb.lol (free, keyless), ported from Aegis Martin.
+The **Planes** button turns the layer on and off. The data comes through
+`api/flights.ts`, a Vercel function, so planes appear on the Vercel deployment
+or under `vercel dev`, not under plain `npm run dev`. The first load after a
+cold start can take up to a minute.
 
 ## Run it
 
