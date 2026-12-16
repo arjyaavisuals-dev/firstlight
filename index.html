@@ -7,11 +7,38 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#02020a" />
-    <title>Earth</title>
+    <title>First Light</title>
+    <style>
+      #brand {
+        position: fixed;
+        top: calc(12px + env(safe-area-inset-top, 0px));
+        left: calc(12px + env(safe-area-inset-left, 0px));
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 14px 8px 10px;
+        border-radius: 999px;
+        background: rgba(10, 10, 15, 0.8);
+        color: #fff;
+        font: 600 14px/1 ui-monospace, monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        pointer-events: none;
+      }
+      #brand img {
+        width: 28px;
+        height: 28px;
+      }
+    </style>
   </head>
   <body>
     <div id="space"></div>
     <div id="map"></div>
+    <header id="brand">
+      <img src="/assets/godseye.svg" alt="" onerror="this.hidden = true" />
+      <span>First Light</span>
+    </header>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
