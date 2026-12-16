@@ -1,6 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
+import { addPlanes } from './planes';
 import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
 
 /** Degrees of longitude the Earth turns each second while nobody is touching it. */
@@ -22,6 +23,7 @@ const map = new maplibregl.Map({
   pitchWithRotate: false,
 });
 map.touchZoomRotate.disableRotation();
+addPlanes(map);
 
 // A new style comes in flat: make it a globe again.
 map.on('style.load', () => map.setProjection({ type: 'globe' }));
