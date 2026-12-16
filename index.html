@@ -8,27 +8,50 @@
     />
     <meta name="theme-color" content="#02020a" />
     <title>First Light</title>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&display=swap" />
     <style>
+      /* Brand style as in Aegis Martin, which adapted it from God's Eye View,
+         Copyright (c) 2026 Bilawal Sidhu, MIT License:
+         https://github.com/bilawalsidhu/gods-eye-view */
       #brand {
         position: fixed;
-        top: calc(12px + env(safe-area-inset-top, 0px));
-        left: calc(12px + env(safe-area-inset-left, 0px));
+        top: calc(16px + env(safe-area-inset-top, 0px));
+        left: calc(16px + env(safe-area-inset-left, 0px));
         z-index: 1;
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 8px 14px 8px 10px;
-        border-radius: 999px;
-        background: rgba(10, 10, 15, 0.8);
-        color: #fff;
-        font: 600 14px/1 ui-monospace, monospace;
-        letter-spacing: 0.12em;
+        color: #e8eaed;
+        font: 600 22px/1 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+        letter-spacing: 6px;
         text-transform: uppercase;
+        text-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
+        user-select: none;
         pointer-events: none;
       }
+      #brand::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        top: -20px;
+        left: -20px;
+        width: 200px;
+        height: 80px;
+        background: radial-gradient(ellipse, rgba(0, 212, 255, 0.15) 0%, transparent 70%);
+        filter: blur(20px);
+      }
       #brand img {
-        width: 28px;
-        height: 28px;
+        width: 44px;
+        height: 34px;
+        object-fit: contain;
+        filter: drop-shadow(0 0 12px rgba(0, 246, 255, 0.5));
+      }
+      @media (max-width: 767px) {
+        #brand {
+          font-size: 17px;
+          letter-spacing: 4px;
+        }
       }
     </style>
   </head>
