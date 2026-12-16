@@ -55,8 +55,10 @@
         }
       }
 
-      /* Dark fade on the left and right, full height. It never blocks touches. */
+      /* Dark fade on the left and right, full height. It never blocks touches.
+         It shows only while the Satellite button (the third one) is on. */
       #fade {
+        display: none;
         position: fixed;
         inset: 0;
         pointer-events: none;
@@ -67,6 +69,9 @@
           rgba(2, 2, 10, 0) 72%,
           rgba(2, 2, 10, 0.92) 100%
         );
+      }
+      body:has(#looks button:nth-child(3)[aria-pressed='true']) #fade {
+        display: block;
       }
       /* The map credits sit at the bottom centre, clear of the fade, so they stay readable. */
       #map .maplibregl-ctrl-bottom-right {
