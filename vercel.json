@@ -4,6 +4,7 @@
   "installCommand": "npm install",
   "buildCommand": "vite build",
   "outputDirectory": "dist",
+  "functions": { "api/flights.ts": { "maxDuration": 60 } },
   "headers": [
     {
       "source": "/universe.jpg",
