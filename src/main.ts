@@ -56,6 +56,13 @@ requestAnimationFrame(frame);
 
 /* ── Looks ─────────────────────────────────────────────────────────────────────────────────── */
 
+/** What the status line under the buttons calls each view. */
+const CODENAMES: Record<LookName, string> = {
+  dark: 'Night ops',
+  white: 'Daylight',
+  satellite: 'Orbital imagery',
+};
+
 const toggle = document.createElement('div');
 toggle.id = 'looks';
 toggle.setAttribute('role', 'group');
@@ -71,10 +78,20 @@ const buttons = LOOK_ORDER.map((name, i) => {
   toggle.append(button);
   return { name, button };
 });
+// The status line goes last, so the third child is still the Satellite button.
+const readout = document.createElement('p');
+readout.className = 'readout';
+readout.setAttribute('aria-live', 'polite');
+toggle.append(readout);
 document.body.append(toggle);
 
 function markCurrent(): void {
   for (const { name, button } of buttons) button.setAttribute('aria-pressed', String(name === current));
+  const label = document.createElement('span');
+  label.textContent = 'View';
+  const value = document.createElement('b');
+  value.textContent = CODENAMES[current];
+  readout.replaceChildren(label, value);
 }
 markCurrent();
 
