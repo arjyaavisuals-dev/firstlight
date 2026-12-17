@@ -1,6 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
+import { addHud } from './hud';
 import { addPlanes } from './planes';
 import { addWind } from './wind';
 import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
@@ -25,6 +26,8 @@ const map = new maplibregl.Map({
   pitchWithRotate: false,
 });
 map.touchZoomRotate.disableRotation();
+// Before the layers, so the HUD sees their first requests.
+addHud(map);
 addPlanes(map);
 addWind(map);
 
