@@ -63,10 +63,11 @@ browser fetches the imagery from NOAA itself, so this layer also works under
 
 ## Traffic cameras
 
-Nevada DOT's public traffic cameras, about 600 of them, from nvroads.com (free,
-keyless), ported from Aegis Martin. Turn them on with the **Traffic cameras**
+Public traffic cameras, free and keyless: about 600 statewide from Nevada DOT
+(nvroads.com, ported from Aegis Martin) and the San Francisco cameras with live
+video from Caltrans (cwwp2.dot.ca.gov). Turn them on with the **Traffic cameras**
 row in the Data layers panel; it starts off. Click a camera icon to open the video
-panel. Video plays from NDOT's servers with hls.js, and a camera without a
+panel. Video plays from the agencies' servers with hls.js, and a camera without a
 working stream shows its snapshot instead. The camera list comes through
 `api/cameras.ts`, a Vercel function, so like the planes the layer appears on the
 Vercel deployment or under `vercel dev`, not under plain `npm run dev`.

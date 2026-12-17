@@ -1,13 +1,14 @@
-// The Traffic cameras layer: Nevada DOT's public cameras as icons on the globe,
-// and a video panel for the one you click. The list comes from api/cameras.ts.
-// Video plays straight from NDOT's HLS servers; a camera without a working
-// stream falls back to its JPEG snapshot, refreshed every few seconds.
+// The Traffic cameras layer: public cameras from Nevada DOT and Caltrans (San
+// Francisco) as icons on the globe, and a video panel for the one you click. The
+// list comes from api/cameras.ts. Video plays straight from the agency's HLS
+// servers; a camera without a working stream falls back to its JPEG snapshot,
+// refreshed every few seconds.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './cameras.css';
 import { ICON, ICON_RATIO, ICON_SELECTED, iconImages } from './camera-icon';
 import type { SignalState } from './temperature-legend';
 
-type Camera = { id: number; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
+type Camera = { id: number; agency: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
 
 const SOURCE = 'cameras';
 const LAYERS = ['cameras-glow', 'cameras-icon', 'cameras-selected'];
@@ -53,7 +54,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
       <button type="button" data-act="retry">Try live video</button>
     </div>
     <dl>
-      <div><dt>Time in Nevada</dt><dd data-k="time"></dd></div>
+      <div><dt>Local time</dt><dd data-k="time"></dd></div>
       <div><dt>Position</dt><dd data-k="at"></dd></div>
     </dl>
     <h3>Nearby cameras</h3>
@@ -193,7 +194,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   function open(cam: Camera): void {
     current = cam;
     q('h2').textContent = cam.name;
-    q('.cam-head p').textContent = cam.road && cam.road !== cam.name ? `${cam.road}, Nevada DOT` : 'Nevada DOT';
+    q('.cam-head p').textContent = cam.road && cam.road !== cam.name ? `${cam.road}, ${cam.agency}` : cam.agency;
     q('[data-k="at"]').textContent = `${cam.lat.toFixed(4)}, ${cam.lng.toFixed(4)}`;
     el.setAttribute('aria-label', `Traffic camera: ${cam.name}`);
     const tick = () => {
@@ -225,7 +226,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
 
     el.hidden = false;
     if (cam.video) stream(cam, cam.video);
-    else snapshot(cam, 'Nevada DOT lists no live stream for this camera.');
+    else snapshot(cam, `${cam.agency} lists no live stream for this camera.`);
   }
 
   q('[data-act="close"]').addEventListener('click', close);
@@ -285,7 +286,7 @@ export function addCameras(map: MapLibreMap): void {
       map.addSource(SOURCE, {
         type: 'geojson',
         data,
-        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>',
+        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>, <a href="https://cwwp2.dot.ca.gov" target="_blank" rel="noopener">Caltrans</a>',
       });
     // A new look drops the style's images along with its layers.
     for (const [id, image] of iconImages()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: ICON_RATIO });
@@ -363,11 +364,11 @@ export function addCameras(map: MapLibreMap): void {
 
   function start(): void {
     void load();
-    // Every camera is in Nevada: go there, unless the view is already on it.
+    // The cameras are in Nevada and San Francisco: frame both, unless the view is already there.
     const { lng, lat } = map.getCenter();
-    if (map.getZoom() < 4.5 || lng < -120.5 || lng > -113.5 || lat < 34.5 || lat > 42.5) {
+    if (map.getZoom() < 4.5 || lng < -123.2 || lng > -113.5 || lat < 34.5 || lat > 42.5) {
       window.dispatchEvent(new Event('stop-spin'));
-      map.flyTo({ center: [-116.8, 38.8], zoom: 5.4, duration: 2200 });
+      map.flyTo({ center: [-118.6, 38.6], zoom: 5.1, duration: 2200 });
     }
   }
 

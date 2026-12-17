@@ -1,16 +1,23 @@
-// The traffic cameras for the Traffic cameras layer: Nevada DOT's public list
-// from nvroads.com (no key). Ported from Aegis Martin: src/app/api/cctv/nevada.ts.
+// The traffic cameras for the Traffic cameras layer, from two public sources,
+// neither of which needs a key:
+//   - Nevada DOT, the statewide list from nvroads.com
+//   - Caltrans, the District 4 feed from its Commercial Wholesale Web Portal
+//     (https://cwwp2.dot.ca.gov), kept to San Francisco cameras with a stream
 //
-// Most rows carry an HLS playlist the browser plays straight from NDOT's own
-// servers; the rest have only a JPEG snapshot. This pages through the list and
-// keeps what the map and the video panel need.
+// Video plays in the browser straight from each agency's HLS servers. One
+// source being down does not take the other with it.
 
 const BASE = 'https://www.nvroads.com';
 const PAGE = 100; // the server caps a response at 100 rows
 const MAX_PAGES = 20;
 const TTL_MS = 15 * 60 * 1000;
+/** How long to keep a list that is missing a source, before asking again. */
+const PARTIAL_TTL_MS = 60 * 1000;
+const CALTRANS = 'https://cwwp2.dot.ca.gov/data/d4/cctv/cctvStatusD04.json';
+/** Keeps Caltrans ids clear of NDOT's, which are small numbers. */
+const CALTRANS_ID = 10_000_000;
 
-type Camera = { id: number; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
+type Camera = { id: number; agency: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
 type Row = {
   id?: unknown;
   roadway?: unknown;
@@ -27,7 +34,7 @@ type Row = {
 };
 
 let cached: { body: Camera[]; expiresAt: number } | null = null;
-let pending: Promise<Camera[]> | null = null;
+let pending: Promise<{ body: Camera[]; ttl: number }> | null = null;
 
 const text = (value: unknown): string => (typeof value === 'string' && value.trim() !== 'N/A' ? value.trim() : '');
 
@@ -54,6 +61,7 @@ function toCamera(row: Row): Camera | null {
   const road = text(row.roadway);
   return {
     id: row.id,
+    agency: 'Nevada DOT',
     name: text(img.description) || text(row.location) || road || `Camera ${row.id}`,
     road,
     lat,
@@ -81,7 +89,7 @@ async function page(start: number): Promise<{ rows: Row[]; total: number }> {
   return { rows: Array.isArray(data?.data) ? data.data : [], total: Number(data?.recordsTotal) || 0 };
 }
 
-async function build(): Promise<Camera[]> {
+async function nevada(): Promise<Camera[]> {
   const first = await page(0);
   const starts: number[] = [];
   for (let s = PAGE; s < first.total && s < PAGE * MAX_PAGES; s += PAGE) starts.push(s);
@@ -96,19 +104,83 @@ async function build(): Promise<Camera[]> {
   return [...byId.values()];
 }
 
+type CaltransRow = {
+  cctv?: {
+    index?: unknown;
+    inService?: unknown;
+    location?: { locationName?: unknown; county?: unknown; route?: unknown; latitude?: unknown; longitude?: unknown };
+    imageData?: { streamingVideoURL?: unknown; static?: { currentImageURL?: unknown } };
+  };
+};
+
+/** The address, if it is https on a dot.ca.gov host. The feed says "Not Reported" for a missing one. */
+function caltransUrl(value: unknown): string | undefined {
+  try {
+    const url = new URL(text(value));
+    return url.protocol === 'https:' && url.hostname.endsWith('.dot.ca.gov') ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function sanFrancisco(): Promise<Camera[]> {
+  const res = await fetch(CALTRANS, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
+  if (!res.ok) throw new Error(`Caltrans ${res.status}`);
+  const data = await res.json();
+  const out: Camera[] = [];
+  for (const { cctv } of (Array.isArray(data?.data) ? data.data : []) as CaltransRow[]) {
+    const at = cctv?.location;
+    if (!cctv || !at || text(at.county).toLowerCase() !== 'san francisco') continue;
+    if (String(cctv.inService).toLowerCase() !== 'true') continue;
+    const video = caltransUrl(cctv.imageData?.streamingVideoURL);
+    const index = Number(cctv.index);
+    const lat = Number(at.latitude);
+    const lng = Number(at.longitude);
+    if (!video || !Number.isInteger(index) || !(lat > 37.6 && lat < 37.95 && lng > -123.1 && lng < -122.25)) continue;
+    const road = text(at.route);
+    out.push({
+      id: CALTRANS_ID + index,
+      agency: 'Caltrans',
+      name: text(at.locationName).replace(/^TV\w*\s*-+\s*/i, '') || road || `Camera ${index}`,
+      road,
+      lat,
+      lng,
+      image: caltransUrl(cctv.imageData?.static?.currentImageURL),
+      video,
+    });
+  }
+  if (!out.length) throw new Error('Caltrans: no San Francisco cameras');
+  return out;
+}
+
+async function build(): Promise<{ body: Camera[]; ttl: number }> {
+  const results = await Promise.allSettled([nevada(), sanFrancisco()]);
+  const body: Camera[] = [];
+  for (const r of results) {
+    if (r.status === 'fulfilled') body.push(...r.value);
+    else console.warn('[cameras]', r.reason);
+  }
+  if (!body.length) throw new Error('no camera source answered');
+  return { body, ttl: results.every(r => r.status === 'fulfilled') ? TTL_MS : PARTIAL_TTL_MS };
+}
+
 export async function GET() {
   if (!cached || Date.now() > cached.expiresAt) {
     try {
       pending ??= build().finally(() => {
         pending = null;
       });
-      cached = { body: await pending, expiresAt: Date.now() + TTL_MS };
+      const { body, ttl } = await pending;
+      cached = { body, expiresAt: Date.now() + ttl };
     } catch (e) {
       console.warn('[cameras]', e);
       if (!cached) return Response.json({ error: 'Traffic cameras unavailable' }, { status: 502 });
     }
   }
   return Response.json(cached.body, {
-    headers: { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600' },
+    headers: {
+      'Cache-Control':
+        cached.expiresAt - Date.now() > PARTIAL_TTL_MS ? 'public, s-maxage=900, stale-while-revalidate=3600' : 'public, s-maxage=60',
+    },
   });
 }
