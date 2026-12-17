@@ -1,7 +1,9 @@
-// The map marker for a traffic camera: a lens inside viewfinder brackets. Drawn
-// on a canvas, so there is no image to load.
+// The map marker for a traffic camera. The artwork is the CCTV camera icon from
+// God's Eye View (src/layers/cctv/policy.js), Copyright (c) 2026 Bilawal Sidhu,
+// MIT License: https://github.com/bilawalsidhu/gods-eye-view
+// It is drawn on a canvas here, so there is no image to load.
 
-const SIZE = 32; // CSS px at icon-size 1
+const SIZE = 36; // CSS px at icon-size 1; also the original SVG's viewBox
 const RATIO = 3;
 
 function draw(selected: boolean): ImageData {
@@ -10,44 +12,48 @@ function draw(selected: boolean): ImageData {
   const c = canvas.getContext('2d')!;
   c.scale(RATIO, RATIO);
 
-  const cyan = '#4fd8f5';
-  const dark = '#04121c';
-  const light = '#e8fbff';
-  const circle = (x: number, y: number, r: number) => {
-    c.beginPath();
-    c.arc(x, y, r, 0, Math.PI * 2);
-  };
-
   if (selected) {
-    circle(16, 16, 15);
-    c.fillStyle = 'rgba(79, 216, 245, 0.22)';
-    c.fill();
+    // Focus brackets around the camera that is open.
+    c.strokeStyle = '#fff1c2';
+    c.lineWidth = 1.6;
+    c.lineCap = c.lineJoin = 'round';
+    for (const [x, y, dx, dy] of [[1.5, 4, 6, 6], [34.5, 4, -6, 6], [1.5, 32, 6, -6], [34.5, 32, -6, -6]]) {
+      c.beginPath();
+      c.moveTo(x, y + dy);
+      c.lineTo(x, y);
+      c.lineTo(x + dx, y);
+      c.stroke();
+    }
   }
 
-  // The four focus brackets.
-  c.strokeStyle = selected ? light : cyan;
-  c.lineWidth = 2.2;
-  c.lineCap = c.lineJoin = 'round';
-  for (const [x, y, dx, dy] of [[3, 3, 7, 7], [29, 3, -7, 7], [3, 29, 7, -7], [29, 29, -7, -7]]) {
+  // The original's translate(4 6), moved so the camera sits centred on its point.
+  c.translate(4.5, 0.75);
+  const box = (x: number, y: number, w: number, h: number, r: number, fill: string, stroke: string, width: number) => {
     c.beginPath();
-    c.moveTo(x, y + dy);
-    c.lineTo(x, y);
-    c.lineTo(x + dx, y);
+    c.roundRect(x, y, w, h, r);
+    c.fillStyle = fill;
+    c.fill();
+    c.strokeStyle = stroke;
+    c.lineWidth = width;
     c.stroke();
-  }
+  };
+  box(0, 8, 20, 9, 2.5, '#0e1720', '#75e7ff', 1.2);
+  box(17, 10, 10, 5, 1.5, '#132433', '#75e7ff', 1);
 
-  // Lens, iris and catchlight.
-  circle(16, 16, 8);
-  c.fillStyle = selected ? cyan : 'rgba(4, 18, 28, 0.92)';
+  const lens = c.createLinearGradient(20.9, 9.4, 27.1, 15.6);
+  lens.addColorStop(0, '#c9f6ff');
+  lens.addColorStop(0.45, '#6fd9ff');
+  lens.addColorStop(1, '#1a5f78');
+  c.beginPath();
+  c.arc(24, 12.5, 3.1, 0, Math.PI * 2);
+  c.fillStyle = lens;
   c.fill();
-  c.lineWidth = 1.6;
+  c.strokeStyle = '#dbfbff';
+  c.lineWidth = 0.8;
   c.stroke();
-  circle(16, 16, 3.4);
-  c.fillStyle = selected ? dark : cyan;
-  c.fill();
-  circle(14.8, 14.8, 1.1);
-  c.fillStyle = light;
-  c.fill();
+
+  box(6.4, 17, 4.2, 8.5, 1.2, '#10212d', '#75e7ff', 1);
+  box(4.2, 24, 8.6, 2.5, 1.1, '#0b151d', '#4ecde7', 0.8);
 
   return c.getImageData(0, 0, canvas.width, canvas.height);
 }
