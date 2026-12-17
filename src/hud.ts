@@ -23,9 +23,11 @@ const SOURCES: Record<Key, string> = {
   temperature: 'NOAA GFS 2 m',
   rain: 'RainViewer radar',
   clouds: 'NOAA satellites',
-  bases: 'DoD MIRTA / USDOT BTS',
-  fuds: 'USACE FUDS inventory',
+  bases: 'MIRTA via USDOT BTS',
+  fuds: 'USACE FUDS',
 };
+/** The heading that opens each group of rows, above the first layer in it. */
+const GROUPS: Partial<Record<Key, string>> = { planes: 'Air traffic', wind: 'Weather', bases: 'Defense sites' };
 const KINDS = [
   ['commercial_flights', 'Airline', '#ffffff'],
   ['private_flights', 'Private', '#ffd700'],
@@ -97,23 +99,38 @@ export function addHud(map: MapLibreMap): void {
       if (on && s === 'fail') failed.push(NAMES[key]);
       const stamp = at[key];
       const age = stamp ? Math.round((now - stamp) / 1000) : 0;
-      const ago = age < 60 ? `${age}s` : `${Math.floor(age / 60)}m`;
-      const value = key === 'planes' ? `${total.toLocaleString('en-US')} tracked` : `peak ${peak} m/s`;
+      const ago = age < 60 ? `${age}s` : age < 3600 ? `${Math.floor(age / 60)}m` : `${Math.floor(age / 3600)}h`;
+      const live = on && !!stamp && s !== 'fail';
+
+      // The pill reads this: off, loading (Enabling), failed (Lost) or on.
+      button.dataset.state = !on ? 'off' : s === 'wait' ? 'load' : s;
+
+      // Line two: where the data comes from, and how fresh it is.
+      const meta = button.querySelector('em')!;
+      const word = !on
+        ? stamp ? `${ago} ago` : 'never'
+        : s === 'fail' ? 'no signal' : stamp ? 'live' : 'acquiring';
+      meta.textContent = `${SOURCES[key]} · ${word}`;
+      meta.dataset.s = !on ? 'off' : s === 'fail' ? 'fail' : stamp ? 'live' : 'wait';
+
+      // Line three: what the layer is showing, only while it has something to say.
       button.querySelector('small')!.textContent = !on
-        ? 'Standby'
+        ? ''
         : s === 'fail'
-          ? 'No signal, retrying'
-          : stamp
-            ? key === 'temperature'
-              ? 'Field current'
-              : key === 'rain'
-                ? 'Radar current'
-                : key === 'clouds'
-                  ? 'Imagery current'
-                  : key === 'bases' || key === 'fuds'
-                    ? `${(counts[key] ?? 0).toLocaleString('en-US')} sites`
-                    : `${value}, ${ago} ago`
-            : 'Acquiring';
+          ? 'Retrying'
+          : !live
+            ? ''
+            : key === 'planes'
+              ? `${total.toLocaleString('en-US')} tracked, ${ago} ago`
+              : key === 'wind'
+                ? `Peak ${peak} m/s, ${ago} ago`
+                : key === 'temperature'
+                  ? 'Field current'
+                  : key === 'rain'
+                    ? 'Radar current'
+                    : key === 'clouds'
+                      ? 'Imagery current'
+                      : `${(counts[key] ?? 0).toLocaleString('en-US')} sites`;
     }
     intel.update({
       planesOn: active.planes,
@@ -183,19 +200,21 @@ export function addHud(map: MapLibreMap): void {
     render();
   });
 
-  const defenseHeading = document.createElement('p');
-  defenseHeading.className = 'hud-group';
-  defenseHeading.textContent = 'Defense sites';
-
   // The layers and look buttons are created right after this call: collect them then.
   queueMicrotask(() => {
     for (const key of KEYS) {
       const button = document.getElementById(key);
       if (!button) continue;
       button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[key]}</svg>
-        <span><b>${NAMES[key]}</b><em>${SOURCES[key]}</em><small></small></span><i></i>`;
+        <span><b>${NAMES[key]}</b><em></em><small></small></span><i></i>`;
       button.addEventListener('click', render);
-      if (key === 'bases') rows.append(defenseHeading);
+      const group = GROUPS[key];
+      if (group) {
+        const heading = document.createElement('p');
+        heading.className = 'hud-group';
+        heading.textContent = group;
+        rows.append(heading);
+      }
       rows.append(button);
       if (key === 'planes') {
         const legend = document.createElement('dl');

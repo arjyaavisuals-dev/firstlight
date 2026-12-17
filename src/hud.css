@@ -3,11 +3,12 @@
   --dim: rgba(150, 180, 195, 0.66);
   --ink: #e3eef2;
   --hot: #4fd8f5;
+  --warn: #ffad5c;
   position: fixed;
   left: calc(16px + env(safe-area-inset-left, 0px));
   top: calc(108px + env(safe-area-inset-top, 0px));
   z-index: 1;
-  width: 272px;
+  width: 296px;
   /* Never taller than the space under the top bar and above the map credits,
      so the layers list scrolls instead of running off screen. */
   display: flex;
@@ -116,34 +117,40 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
   background: rgba(79, 216, 245, 0.6);
 }
 
-/* Group headings */
-.hud-rows::before,
-.hud-rows dl::after {
-  content: 'Air traffic';
-  display: block;
-  padding: 6px 0 2px;
-  border-top: 1px solid var(--line);
+/* Group headings: a name and a hairline. */
+#hud .hud-rows > .hud-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 2px;
   font-size: 9px;
   letter-spacing: 0.3em;
   text-transform: uppercase;
+  color: var(--dim);
 }
 
-.hud-rows dl::after {
-  content: 'Weather';
-  grid-column: 1 / -1;
-  margin-top: 10px;
+#hud .hud-rows > .hud-group:first-child {
+  margin-top: 4px;
 }
 
+#hud .hud-rows > .hud-group::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* A layer row: icon, name, source and status, and the state pill. */
 #hud .hud-rows > button {
   all: unset;
   box-sizing: border-box;
   display: grid;
   grid-template-columns: 18px 1fr auto;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   width: calc(100% + 12px);
   margin: 0 -6px;
-  padding: 7px 6px;
+  padding: 8px 6px;
   border-radius: 8px;
   cursor: pointer;
   transition: background 0.2s;
@@ -180,22 +187,44 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
   color: var(--ink);
 }
 
-.hud-rows em,
-.hud-rows small {
-  font-size: 9px;
+/* Where the data comes from, and how fresh it is. */
+.hud-rows em {
+  margin-top: 1px;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(150, 180, 195, 0.62);
+  overflow-wrap: anywhere;
 }
 
-.hud-rows small {
+.hud-rows em[data-s='live'] {
   color: var(--hot);
 }
 
+.hud-rows em[data-s='fail'] {
+  color: var(--warn);
+}
+
+/* A detail line, only while the layer is on and has something to say. */
+.hud-rows small {
+  font-size: 9px;
+  color: var(--hot);
+}
+
+.hud-rows small:empty {
+  display: none;
+}
+
+/* The pill: a dash and Off; a pulsing dot and On; Enabling while the data comes in. */
 .hud-rows i {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  width: 46px;
+  box-sizing: border-box;
+  min-width: 46px;
   height: 22px;
+  padding: 0 7px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: rgba(130, 190, 215, 0.05);
@@ -204,6 +233,14 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   transition: color 0.25s, border-color 0.25s, background 0.25s, box-shadow 0.25s;
+}
+
+.hud-rows i::before {
+  content: '';
+  width: 5px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.7;
 }
 
 .hud-rows i::after {
@@ -223,11 +260,10 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
 }
 
 .hud-rows [aria-pressed='true'] i::before {
-  content: '';
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: currentColor;
+  opacity: 1;
   animation: hud-pulse 1.8s ease-in-out infinite;
 }
 
@@ -235,11 +271,32 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
   content: 'On';
 }
 
+.hud-rows [aria-pressed='true'][data-state='load'] i::after {
+  content: 'Enabling';
+}
+
+.hud-rows [aria-pressed='true'][data-state='fail'] svg {
+  color: var(--warn);
+  filter: none;
+}
+
+.hud-rows [aria-pressed='true'][data-state='fail'] i {
+  border-color: rgba(255, 173, 92, 0.65);
+  background: rgba(255, 173, 92, 0.12);
+  box-shadow: none;
+  color: var(--warn);
+}
+
+.hud-rows [aria-pressed='true'][data-state='fail'] i::after {
+  content: 'Lost';
+}
+
+/* The aircraft key under its row. */
 .hud-rows dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px 16px;
-  padding-left: 28px;
+  padding-left: 29px;
   font-size: 9px;
   animation: hud-row 0.45s ease-out 0.62s backwards;
 }
@@ -248,10 +305,6 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
   display: flex;
   justify-content: space-between;
   border-bottom: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
-}
-
-.hud-rows dl::after {
-  margin-left: -28px;
 }
 
 .hud-rows dd {
@@ -331,21 +384,12 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
   #hud {
     top: auto;
     bottom: calc(40px + env(safe-area-inset-bottom, 0px));
-    width: 228px;
+    width: 256px;
     /* Leave room for the top bar and the look buttons. */
     max-height: calc(100dvh - 40px - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
-  .hud-rows::before,
-  .hud-rows dl,
-  .hud-rows em {
-    display: none !important;
-  }
-}
-
-/* Short laptop screens: the source lines go, so more layers fit before scrolling. */
-@media (min-width: 768px) and (min-height: 521px) and (max-height: 860px) {
-  .hud-rows em {
+  .hud-rows dl {
     display: none !important;
   }
 }

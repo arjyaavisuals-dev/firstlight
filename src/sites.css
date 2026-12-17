@@ -1,19 +1,4 @@
-/* The two defense-site layers: a heading in the layers panel, and the card a click opens. */
-
-#hud .hud-rows > .hud-group {
-  margin: 10px 0 0;
-  padding: 6px 0 2px;
-  border-top: 1px solid var(--line);
-  font-size: 9px;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-}
-
-@media (max-width: 767px), (max-height: 520px) {
-  #hud .hud-rows > .hud-group {
-    display: none;
-  }
-}
+/* The card a click on a defense site opens. */
 
 .site-popup .maplibregl-popup-content {
   padding: 10px 12px;
