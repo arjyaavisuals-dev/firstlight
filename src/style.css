@@ -82,3 +82,26 @@ body {
   background: #d4af37;
   color: #0a0a0f;
 }
+
+/* The Wind on/off button, under Planes. */
+#wind {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  z-index: 1;
+  padding: 10px 16px;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 999px;
+  background: rgba(10, 10, 15, 0.8);
+  backdrop-filter: blur(8px);
+  color: #c9c9d1;
+  font: 600 11px/1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+#wind[aria-pressed='true'] {
+  background: #d4af37;
+  color: #0a0a0f;
+}
