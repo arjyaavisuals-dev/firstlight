@@ -14,44 +14,66 @@
         src: url('/fonts/HorstBlackletter.woff') format('woff');
         font-display: swap;
       }
-      /* Brand style as in Aegis Martin, which adapted it from God's Eye View,
-         Copyright (c) 2026 Bilawal Sidhu, MIT License:
+      /* Top-left brand block, copied from Aegis Martin, which adapted it from
+         God's Eye View, Copyright (c) 2026 Bilawal Sidhu, MIT License:
          https://github.com/bilawalsidhu/gods-eye-view */
       #brand {
         position: fixed;
         top: calc(16px + env(safe-area-inset-top, 0px));
         left: calc(16px + env(safe-area-inset-left, 0px));
         z-index: 1;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        color: #e8eaed;
-        font: 400 32px/1 'Horst Blackletter', serif;
-        letter-spacing: 1px;
-        text-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
+        width: fit-content;
         user-select: none;
         pointer-events: none;
       }
-      #brand::before {
-        content: '';
+      #brand .glow {
         position: absolute;
-        z-index: -1;
         top: -20px;
         left: -20px;
         width: 200px;
         height: 80px;
         background: radial-gradient(ellipse, rgba(0, 212, 255, 0.15) 0%, transparent 70%);
         filter: blur(20px);
+        opacity: 0.6;
+      }
+      #brand h1 {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+        font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: 6px;
+        color: #e8eaed;
+        text-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
       }
       #brand img {
+        display: block;
         width: 44px;
         height: 34px;
         object-fit: contain;
         filter: drop-shadow(0 0 12px rgba(0, 246, 255, 0.5));
       }
+      #brand .subtitle {
+        position: relative;
+        margin: 6px 0 0;
+        font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+        font-size: 10px;
+        letter-spacing: 4px;
+        text-transform: uppercase;
+        color: rgba(232, 234, 237, 0.58);
+      }
+      /* Phones show the logo only. */
       @media (max-width: 767px) {
-        #brand {
-          font-size: 26px;
+        #brand img {
+          width: 58px;
+          height: 45px;
+        }
+        #brand h1 span,
+        #brand .subtitle {
+          display: none;
         }
       }
 
@@ -87,8 +109,12 @@
     <div id="map"></div>
     <div id="fade"></div>
     <header id="brand">
-      <img src="/assets/godseye.png" alt="" onerror="this.hidden = true" />
-      <span>First Light</span>
+      <div class="glow"></div>
+      <h1 aria-label="AEGIS MARTIN">
+        <img src="/assets/aegis-logo.svg" alt="" />
+        <span>AEGIS MARTIN</span>
+      </h1>
+      <p class="subtitle">Open Source Intelligence</p>
     </header>
     <script type="module" src="/src/main.ts"></script>
   </body>
