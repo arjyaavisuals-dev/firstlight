@@ -2,10 +2,13 @@ import type { LookName } from './looks';
 
 /**
  * Line icons for the three round look buttons, drawn on a 24-unit grid.
- * They take their colour from the button (currentColor).
+ * They take their colour from the button (currentColor). Size, fill and
+ * stroke are set on the icon itself, so it shows whatever the page's CSS does.
  */
 const svg = (body: string) =>
-  `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
+  '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" ' +
+  'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ' +
+  `style="display:block;pointer-events:none" aria-hidden="true" focusable="false">${body}</svg>`;
 
 export const LOOK_ICONS: Record<LookName, string> = {
   // Dark: a crescent moon.
