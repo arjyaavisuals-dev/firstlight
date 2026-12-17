@@ -43,6 +43,10 @@ const MAX_EASE_DEG = 3;
 
 const idOf = (f: Flight) => f.icao24 || f.callsign || `${f.lat},${f.lng}`;
 
+/** A usable position: both numbers, and a latitude MapLibre will accept. */
+const hasPosition = (f: Flight) =>
+  Number.isFinite(f.lat) && Number.isFinite(f.lng) && Math.abs(f.lat) <= 90;
+
 /** Stable across refreshes, so the same planes stay drawn when the list changes order. */
 function hash(id: string): number {
   let h = 0;
@@ -53,7 +57,7 @@ function hash(id: string): number {
 /** Where a plane is `seconds` after its reported position, at its speed and heading. */
 function predict(f: Flight, seconds: number): [number, number] {
   const knots = f.speed_knots ?? 0;
-  if (knots < 40) return [f.lng, f.lat];
+  if (!(knots >= 40)) return [f.lng, f.lat];
   const degrees = (knots * 0.514444 * seconds) / 111_195;
   const heading = ((f.heading ?? 0) * Math.PI) / 180;
   const lat = Math.max(-85, Math.min(85, f.lat + degrees * Math.cos(heading)));
@@ -172,13 +176,14 @@ export function addPlanes(map: MapLibreMap): void {
   let feed: Feed = {};
   let timer = 0;
   let loading = false;
+  let warned = false;
   /** Per plane: how far the drawing was from the new data when it arrived. Fades to zero. */
   let offsets = new Map<string, [number, number]>();
   let easeStart = 0;
 
   const age = (f: Flight, now: number) => Math.min(MAX_AGE_S, Math.max(0, (now - (f.at ?? now)) / 1000));
   function easeLeft(now: number): number {
-    const t = Math.min(1, (now - easeStart) / EASE_MS);
+    const t = Math.min(1, Math.max(0, (now - easeStart) / EASE_MS));
     return 1 - t * t * (3 - 2 * t);
   }
   function position(f: Flight, now: number): [number, number] {
@@ -200,7 +205,8 @@ export function addPlanes(map: MapLibreMap): void {
     const next: Feed = {};
     const seen = new Set<string>();
     for (const { key } of LAYERS) {
-      next[key] = (data[key] ?? []).map(f => {
+      const fresh = Array.isArray(data[key]) ? data[key]! : [];
+      next[key] = fresh.filter(hasPosition).map(f => {
         seen.add(idOf(f));
         return { ...f, at };
       });
@@ -236,8 +242,26 @@ export function addPlanes(map: MapLibreMap): void {
   const box = corners();
   let drawnAt = 0;
 
+  /**
+   * Draws every plane. It runs inside the map's own render event, so it must
+   * never throw: an error there would stop the map from drawing the next
+   * frame, and the planes (and the globe) would freeze.
+   */
   function draw(): void {
     drawnAt = performance.now();
+    try {
+      paint();
+    } catch (e) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      if (!warned) {
+        warned = true;
+        console.warn('[planes] could not draw a frame', e);
+      }
+    }
+  }
+
+  function paint(): void {
     const ratio = window.devicePixelRatio || 1;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -245,6 +269,7 @@ export function addPlanes(map: MapLibreMap): void {
       canvas.height = Math.round(height * ratio);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!on) return;
 
@@ -258,7 +283,9 @@ export function addPlanes(map: MapLibreMap): void {
       for (const f of feed[key] ?? []) {
         if (hash(idOf(f)) % every !== 0) continue;
         const [lng, lat] = position(f, now);
+        if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
         const p = map.project([lng, lat]);
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         if (p.x < -40 || p.y < -40 || p.x > width + 40 || p.y > height + 40) continue;
         // On the far side of the globe, the screen point belongs to somewhere else.
         const front = map.unproject(p);
@@ -283,6 +310,7 @@ export function addPlanes(map: MapLibreMap): void {
         ctx.drawImage(image, -size / 2, -size / 2, size, size);
       }
     }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
   }
 
@@ -311,8 +339,10 @@ export function addPlanes(map: MapLibreMap): void {
       }
     } catch (e) {
       console.warn('[planes]', e);
+    } finally {
+      loading = false;
     }
-    loading = false;
+    // Always schedule the next refresh, so one bad answer can never end the updates.
     if (on && !document.hidden) timer = window.setTimeout(() => void load(), delay);
   }
 
