@@ -4,6 +4,7 @@ import './style.css';
 import { addPlanes } from './planes';
 import { addWind } from './wind';
 import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
+import { LOOK_ICONS } from './look-icons';
 
 /** Degrees of longitude the Earth turns each second while nobody is touching it. */
 const SPIN_DEGREES_PER_SECOND = 2;
@@ -59,10 +60,13 @@ const toggle = document.createElement('div');
 toggle.id = 'looks';
 toggle.setAttribute('role', 'group');
 toggle.setAttribute('aria-label', 'Map style');
-const buttons = LOOK_ORDER.map(name => {
+const buttons = LOOK_ORDER.map((name, i) => {
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = LABELS[name];
+  // A round icon button; the name is its label and tooltip (the keys 1, 2 and 3 also switch).
+  button.innerHTML = LOOK_ICONS[name];
+  button.setAttribute('aria-label', LABELS[name]);
+  button.title = `${LABELS[name]} (${i + 1})`;
   button.addEventListener('click', () => void showLook(name));
   toggle.append(button);
   return { name, button };
