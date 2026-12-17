@@ -64,8 +64,9 @@ browser fetches the imagery from NOAA itself, so this layer also works under
 ## Traffic cameras
 
 Public traffic cameras, free and keyless: about 600 statewide from Nevada DOT
-(nvroads.com, ported from Aegis Martin) and the San Francisco cameras with live
-video from Caltrans (cwwp2.dot.ca.gov). Turn them on with the **Traffic cameras**
+(nvroads.com, ported from Aegis Martin), the San Francisco cameras with live
+video from Caltrans (cwwp2.dot.ca.gov) and the Manhattan snapshot cameras from
+NYC DOT (webcams.nyctmc.org). Turn them on with the **Traffic cameras**
 row in the Data layers panel; it starts off. Click a camera icon to open the video
 panel. Video plays from the agencies' servers with hls.js, and a camera without a
 working stream shows its snapshot instead. The camera list comes through

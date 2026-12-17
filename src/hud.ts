@@ -26,7 +26,7 @@ const SOURCES: Record<Key, string> = {
   clouds: 'NOAA satellites',
   bases: 'MIRTA via USDOT BTS',
   fuds: 'USACE FUDS',
-  cameras: 'NDOT / Caltrans',
+  cameras: 'NDOT / Caltrans / NYC DOT',
 };
 /** The heading that opens each group of rows, above the first layer in it. */
 const GROUPS: Partial<Record<Key, string>> = { planes: 'Air traffic', wind: 'Weather', bases: 'Defense sites', cameras: 'Cameras' };

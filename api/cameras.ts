@@ -1,11 +1,13 @@
-// The traffic cameras for the Traffic cameras layer, from two public sources,
-// neither of which needs a key:
+// The traffic cameras for the Traffic cameras layer, from three public sources,
+// none of which needs a key:
 //   - Nevada DOT, the statewide list from nvroads.com
 //   - Caltrans, the District 4 feed from its Commercial Wholesale Web Portal
 //     (https://cwwp2.dot.ca.gov), kept to San Francisco cameras with a stream
+//   - NYC DOT, the Manhattan cameras from webcams.nyctmc.org (snapshots only:
+//     the city publishes no video stream)
 //
-// Video plays in the browser straight from each agency's HLS servers. One
-// source being down does not take the other with it.
+// Video and snapshots load in the browser straight from each agency's servers.
+// One source being down does not take the others with it.
 
 const BASE = 'https://www.nvroads.com';
 const PAGE = 100; // the server caps a response at 100 rows
@@ -13,11 +15,15 @@ const MAX_PAGES = 20;
 const TTL_MS = 15 * 60 * 1000;
 /** How long to keep a list that is missing a source, before asking again. */
 const PARTIAL_TTL_MS = 60 * 1000;
+const PACIFIC = 'America/Los_Angeles';
+const NYC = 'https://webcams.nyctmc.org/api/cameras';
+/** NYC DOT ids are UUIDs: they are hashed into this range. */
+const NYC_ID = 100_000_000;
 const CALTRANS = 'https://cwwp2.dot.ca.gov/data/d4/cctv/cctvStatusD04.json';
 /** Keeps Caltrans ids clear of NDOT's, which are small numbers. */
 const CALTRANS_ID = 10_000_000;
 
-type Camera = { id: number; agency: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
+type Camera = { id: number; agency: string; tz: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
 type Row = {
   id?: unknown;
   roadway?: unknown;
@@ -62,6 +68,7 @@ function toCamera(row: Row): Camera | null {
   return {
     id: row.id,
     agency: 'Nevada DOT',
+    tz: PACIFIC,
     name: text(img.description) || text(row.location) || road || `Camera ${row.id}`,
     road,
     lat,
@@ -141,6 +148,7 @@ async function sanFrancisco(): Promise<Camera[]> {
     out.push({
       id: CALTRANS_ID + index,
       agency: 'Caltrans',
+      tz: PACIFIC,
       name: text(at.locationName).replace(/^TV\w*\s*-+\s*/i, '') || road || `Camera ${index}`,
       road,
       lat,
@@ -153,8 +161,44 @@ async function sanFrancisco(): Promise<Camera[]> {
   return out;
 }
 
+type NycRow = { id?: unknown; name?: unknown; area?: unknown; latitude?: unknown; longitude?: unknown; isOnline?: unknown };
+
+/** A stable number for a UUID (FNV-1a). */
+function hash(value: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < value.length; i++) h = Math.imul(h ^ value.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+async function manhattan(): Promise<Camera[]> {
+  const res = await fetch(NYC, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
+  if (!res.ok) throw new Error(`NYC DOT ${res.status}`);
+  const data = await res.json();
+  const out: Camera[] = [];
+  for (const row of (Array.isArray(data) ? data : []) as NycRow[]) {
+    const uuid = text(row?.id);
+    if (!/^[0-9a-f-]{36}$/i.test(uuid)) continue;
+    if (text(row.area).toLowerCase() !== 'manhattan' || String(row.isOnline).toLowerCase() === 'false') continue;
+    const lat = Number(row.latitude);
+    const lng = Number(row.longitude);
+    if (!(lat > 40.68 && lat < 40.89 && lng > -74.05 && lng < -73.9)) continue;
+    out.push({
+      id: NYC_ID + hash(uuid),
+      agency: 'NYC DOT',
+      tz: 'America/New_York',
+      name: text(row.name) || 'Manhattan camera',
+      road: '',
+      lat,
+      lng,
+      image: `${NYC}/${uuid}/image`,
+    });
+  }
+  if (!out.length) throw new Error('NYC DOT: no Manhattan cameras');
+  return out;
+}
+
 async function build(): Promise<{ body: Camera[]; ttl: number }> {
-  const results = await Promise.allSettled([nevada(), sanFrancisco()]);
+  const results = await Promise.allSettled([nevada(), sanFrancisco(), manhattan()]);
   const body: Camera[] = [];
   for (const r of results) {
     if (r.status === 'fulfilled') body.push(...r.value);
