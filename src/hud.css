@@ -1,17 +1,16 @@
 #hud {
-  --line: rgba(110, 205, 230, 0.22);
-  --dim: rgba(160, 200, 214, 0.6);
-  --ink: #dcebf0;
+  --line: rgba(130, 190, 215, 0.16);
+  --dim: rgba(150, 180, 195, 0.66);
+  --ink: #e3eef2;
   --hot: #4fd8f5;
   position: fixed;
   left: calc(16px + env(safe-area-inset-left, 0px));
   top: calc(108px + env(safe-area-inset-top, 0px));
   z-index: 1;
-  width: 264px;
+  width: 272px;
   font: 500 10px/1.5 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
   color: var(--dim);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.06em;
   user-select: none;
 }
 
@@ -22,39 +21,28 @@
   margin: 0;
 }
 
-.hud-intel {
-  margin-bottom: 12px;
-  padding-left: 10px;
-  border-left: 1px solid var(--hot);
-  white-space: pre;
-  text-shadow: 0 1px 3px #000;
-  pointer-events: none;
-}
-
-.hud-intel strong {
-  display: block;
-  font-size: 15px;
-  letter-spacing: 0.24em;
-  color: var(--hot);
-}
-
+/* The card */
 .hud-panel {
-  background: rgba(4, 11, 18, 0.84);
+  padding: 0 14px 6px;
   border: 1px solid var(--line);
-  backdrop-filter: blur(10px);
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(12, 22, 32, 0.92), rgba(5, 10, 17, 0.92));
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(190, 235, 250, 0.07), 0 18px 40px rgba(0, 0, 0, 0.45);
+  animation: hud-open 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s backwards;
 }
 
 .hud-panel header {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
+  padding: 12px 0 8px;
 }
 
 #hud h2 {
   font: inherit;
-  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
 }
 
 .hud-panel header::after {
@@ -62,19 +50,43 @@
   order: 1;
   flex: 1;
   height: 1px;
-  background: var(--line);
+  background: linear-gradient(90deg, rgba(79, 216, 245, 0.55), var(--line));
+}
+
+/* While a feed is loading, a signal runs along the header rule. */
+body:has(.hud-feed[data-state='load']) .hud-panel header::after {
+  background: linear-gradient(90deg, transparent 35%, var(--hot) 50%, transparent 65%) 0 0 / 300% 100%, var(--line);
+  animation: hud-signal 1.6s linear infinite;
 }
 
 .hud-panel header button {
   order: 2;
-  width: 20px;
-  height: 20px;
-  margin-right: 4px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 1px solid var(--line);
-  background: none;
+  border-radius: 6px;
+  background: rgba(130, 190, 215, 0.06);
   color: var(--ink);
   cursor: pointer;
+}
+
+/* Group headings */
+.hud-rows::before,
+.hud-rows dl::after {
+  content: 'Air traffic';
+  display: block;
+  padding: 6px 0 2px;
+  border-top: 1px solid var(--line);
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.hud-rows dl::after {
+  content: 'Weather';
+  grid-column: 1 / -1;
+  margin-top: 10px;
 }
 
 #hud .hud-rows > button {
@@ -84,10 +96,17 @@
   grid-template-columns: 18px 1fr auto;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  padding: 9px 12px;
-  border-top: 1px solid var(--line);
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 7px 6px;
+  border-radius: 8px;
   cursor: pointer;
+  transition: background 0.2s;
+  animation: hud-row 0.45s ease-out 0.55s backwards;
+}
+
+#hud .hud-rows > #wind {
+  animation-delay: 0.7s;
 }
 
 #hud .hud-rows > button:hover {
@@ -96,12 +115,13 @@
 
 #hud button:focus-visible {
   outline: 1px solid var(--ink);
-  outline-offset: -3px;
+  outline-offset: -1px;
 }
 
 .hud-rows svg {
   width: 18px;
   height: 18px;
+  transition: color 0.25s, filter 0.25s;
 }
 
 .hud-rows span > * {
@@ -111,24 +131,34 @@
 
 .hud-rows b {
   font-size: 12px;
+  font-weight: 600;
   color: var(--ink);
 }
 
-.hud-rows em {
+.hud-rows em,
+.hud-rows small {
   font-size: 9px;
 }
 
 .hud-rows small {
-  font-size: 9px;
   color: var(--hot);
 }
 
 .hud-rows i {
-  min-width: 34px;
-  padding: 2px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 46px;
+  height: 22px;
   border: 1px solid var(--line);
-  text-align: center;
+  border-radius: 6px;
+  background: rgba(130, 190, 215, 0.05);
   font-style: normal;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: color 0.25s, border-color 0.25s, background 0.25s, box-shadow 0.25s;
 }
 
 .hud-rows i::after {
@@ -137,12 +167,23 @@
 
 .hud-rows [aria-pressed='true'] svg {
   color: var(--hot);
+  filter: drop-shadow(0 0 5px rgba(79, 216, 245, 0.7));
 }
 
 .hud-rows [aria-pressed='true'] i {
-  border-color: var(--hot);
-  background: var(--hot);
-  color: #03121a;
+  border-color: rgba(79, 216, 245, 0.65);
+  background: rgba(79, 216, 245, 0.14);
+  box-shadow: 0 0 12px rgba(79, 216, 245, 0.22);
+  color: var(--hot);
+}
+
+.hud-rows [aria-pressed='true'] i::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: hud-pulse 1.8s ease-in-out infinite;
 }
 
 .hud-rows [aria-pressed='true'] i::after {
@@ -152,24 +193,41 @@
 .hud-rows dl {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  column-gap: 14px;
-  padding: 0 12px 9px 40px;
+  gap: 2px 16px;
+  padding-left: 28px;
   font-size: 9px;
+  animation: hud-row 0.45s ease-out 0.62s backwards;
 }
 
 .hud-rows dl div {
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+}
+
+.hud-rows dl::after {
+  margin-left: -28px;
 }
 
 .hud-rows dd {
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .hud-rows[hidden] {
   display: none;
 }
+
+/* The readout above the card is printed in, line by line. */
+.intel > * {
+  animation: hud-print 0.5s steps(28) backwards;
+}
+
+.intel > :nth-child(2) { animation-delay: 0.1s; }
+.intel > :nth-child(3) { animation-delay: 0.2s; }
+.intel > :nth-child(4) { animation-delay: 0.35s; }
+.intel > :nth-child(5) { animation-delay: 0.45s; }
+.intel > :nth-child(6) { animation-delay: 0.6s; }
 
 #looks .hud-feed {
   flex-basis: 100%;
@@ -182,11 +240,48 @@
   text-shadow: 0 1px 3px #000;
 }
 
+#looks .hud-feed[data-state='load'] {
+  animation: hud-pulse 1.2s ease-in-out infinite;
+}
+
 #looks .hud-feed[data-state='fail'] {
   color: #ffad5c;
 }
 
-/* Phones: the panel sits at the bottom, above the map credits. */
+@keyframes hud-open {
+  from { opacity: 0; clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+
+@keyframes hud-row {
+  from { opacity: 0; transform: translateX(-10px); }
+}
+
+@keyframes hud-print {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes hud-signal {
+  from { background-position: 100% 0, 0 0; }
+  to { background-position: 0 0, 0 0; }
+}
+
+@keyframes hud-pulse {
+  50% { opacity: 0.3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hud *,
+  #hud *::before,
+  #hud *::after,
+  #looks .hud-feed {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Small screens: the card sits at the bottom, above the map credits. */
 @media (max-width: 767px), (max-height: 520px) {
   #hud {
     top: auto;
@@ -194,13 +289,9 @@
     width: 228px;
   }
 
-  .hud-intel p:first-child,
+  .hud-rows::before,
   .hud-rows dl,
   .hud-rows em {
     display: none !important;
-  }
-
-  #hud .hud-rows > button {
-    padding-block: 6px;
   }
 }
