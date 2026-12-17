@@ -2,6 +2,7 @@
 // line under the look buttons.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import './hud.css';
+import { createIntel } from './intel';
 
 type Key = 'planes' | 'wind';
 type State = 'wait' | 'load' | 'ok' | 'fail';
@@ -23,23 +24,19 @@ export function addHud(map: MapLibreMap): void {
   const state: Record<Key, State> = { planes: 'wait', wind: 'wait' };
   const at: Partial<Record<Key, number>> = {};
   let total = 0;
+  let military = 0;
   let peak = 0;
 
   const hud = document.createElement('aside');
   hud.id = 'hud';
   hud.innerHTML = `
-    <div class="hud-intel">
-      <p>Open source // live feeds</p>
-      <strong data-f="view"></strong>
-      <p data-f="pos"></p>
-      <p data-f="time"></p>
-    </div>
     <section class="hud-panel" aria-label="Data layers">
       <header><h2>Data layers</h2><button type="button" aria-expanded="true" aria-label="Collapse panel">−</button></header>
       <div class="hud-rows"></div>
     </section>`;
+  const intel = createIntel(map);
+  hud.prepend(intel.el);
   document.body.append(hud);
-  const field = (name: string) => hud.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
   const rows = hud.querySelector<HTMLElement>('.hud-rows')!;
   const fold = hud.querySelector<HTMLButtonElement>('header button')!;
   fold.addEventListener('click', () => {
@@ -54,24 +51,20 @@ export function addHud(map: MapLibreMap): void {
   feedLine.className = 'hud-feed';
 
   function render(): void {
-    const now = new Date();
-    const { lng, lat } = map.getCenter().wrap();
-    field('view').textContent = document.querySelector('#looks .readout b')?.textContent ?? '';
-    field('pos').textContent =
-      `${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'}  ${Math.abs(lng).toFixed(2)}°${lng < 0 ? 'W' : 'E'}  Z${map.getZoom().toFixed(1)}`;
-    field('time').textContent = `${now.toISOString().slice(0, 19).replace('T', ' ')}Z`;
-
+    const now = Date.now();
     const busy: string[] = [];
     const failed: string[] = [];
+    const active: Record<Key, boolean> = { planes: false, wind: false };
     for (const key of ['planes', 'wind'] as const) {
       const button = document.getElementById(key);
       if (!button) continue;
       const on = button.getAttribute('aria-pressed') === 'true';
+      active[key] = on;
       const s = state[key];
       if (on && (s === 'load' || s === 'wait')) busy.push(NAMES[key]);
       if (on && s === 'fail') failed.push(NAMES[key]);
       const stamp = at[key];
-      const age = stamp ? Math.round((now.getTime() - stamp) / 1000) : 0;
+      const age = stamp ? Math.round((now - stamp) / 1000) : 0;
       const value = key === 'planes' ? `${total.toLocaleString('en-US')} tracked` : `peak ${peak} m/s`;
       button.querySelector('small')!.textContent = !on
         ? 'Standby'
@@ -81,6 +74,13 @@ export function addHud(map: MapLibreMap): void {
             ? `${value}, ${age < 60 ? `${age}s` : `${Math.floor(age / 60)}m`} ago`
             : 'Acquiring';
     }
+    intel.update({
+      planesOn: active.planes,
+      windOn: active.wind,
+      total: at.planes ? total : null,
+      military,
+      peak: at.wind ? peak : null,
+    });
     feedLine.textContent = busy.length
       ? `Loading live data: ${busy.join(', ')}`
       : failed.length
@@ -97,6 +97,7 @@ export function addHud(map: MapLibreMap): void {
       for (const [feed] of KINDS) {
         const n = data[feed]?.length ?? 0;
         total += n;
+        if (feed === 'military_flights') military = n;
         const cell = hud.querySelector(`[data-k="${feed}"]`);
         if (cell) cell.textContent = n.toLocaleString('en-US');
       }
