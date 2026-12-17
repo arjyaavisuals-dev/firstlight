@@ -111,7 +111,23 @@ function airliner(): ImageData {
   return ctx.getImageData(0, 0, size, size);
 }
 
-/** Four glowing cyan corners, drawn around each commercial plane. */
+/** The military jet, from a 24-unit SVG, drawn 28 px wide. */
+const FIGHTER =
+  'M12 1.2L14.2 6.5L14.8 8.8L21.5 13.5L20.5 16.2L14.5 15.8L15.8 20.5L13.2 21.8L12 19.2' +
+  'L10.8 21.8L8.2 20.5L9.5 15.8L3.5 16.2L2.5 13.5L9.2 8.8L9.8 6.5L12 1.2Z';
+
+function fighter(): ImageData {
+  const size = 56;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(size / 24, size / 24);
+  ctx.fillStyle = '#f97316';
+  ctx.fill(new Path2D(FIGHTER));
+  return ctx.getImageData(0, 0, size, size);
+}
+
+/** Four glowing cyan corners, drawn around each commercial and military plane. */
 function corners(): ImageData {
   const size = 96;
   const a = 14, b = size - a, arm = 17;
@@ -132,7 +148,13 @@ function corners(): ImageData {
   return ctx.getImageData(0, 0, size, size);
 }
 
-const BOX_ID = 'fl-commercial-box';
+const BOX_ID = 'fl-box';
+
+/** Layers with their own artwork and the four corners around it. */
+const ART: Partial<Record<string, () => ImageData>> = {
+  'fl-commercial': airliner,
+  'fl-military': fighter,
+};
 
 export function addPlanes(map: MapLibreMap): void {
   let on = true;
@@ -212,19 +234,19 @@ export function addPlanes(map: MapLibreMap): void {
   // A new look replaces the whole style, so the layers go back in each time.
   map.on('style.load', () => {
     for (const { id, color } of LAYERS) {
-      const commercial = id === 'fl-commercial';
+      const art = ART[id];
       if (!map.hasImage(id)) {
-        if (commercial) map.addImage(id, airliner(), { pixelRatio: 2 });
+        if (art) map.addImage(id, art(), { pixelRatio: 2 });
         else map.addImage(id, icon(color));
       }
       if (!map.getSource(id)) {
         map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       }
       // The corners stay square to the screen; only the plane inside turns.
-      if (commercial && !map.getLayer(BOX_ID)) {
+      if (art && !map.getLayer(`${id}-box`)) {
         if (!map.hasImage(BOX_ID)) map.addImage(BOX_ID, corners(), { pixelRatio: 2 });
         map.addLayer({
-          id: BOX_ID,
+          id: `${id}-box`,
           type: 'symbol',
           source: id,
           layout: {
@@ -244,7 +266,7 @@ export function addPlanes(map: MapLibreMap): void {
           source: id,
           layout: {
             'icon-image': id,
-            'icon-size': commercial
+            'icon-size': art
               ? ['interpolate', ['linear'], ['zoom'], 1, 0.42, 5, 0.75, 10, 1]
               : ['interpolate', ['linear'], ['zoom'], 1, 0.4, 5, 0.7, 10, 1],
             'icon-rotate': ['get', 'heading'],
@@ -252,7 +274,7 @@ export function addPlanes(map: MapLibreMap): void {
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
           },
-          paint: { 'icon-opacity': commercial ? 1 : 0.85 },
+          paint: { 'icon-opacity': art ? 1 : 0.85 },
         });
       }
     }
