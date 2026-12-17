@@ -1,5 +1,5 @@
-// The map marker for a traffic camera: a bullet camera on a wall bracket, tipped
-// down at the road, in a round badge. Drawn on a canvas, so there is no image to load.
+// The map marker for a traffic camera: a lens inside viewfinder brackets. Drawn
+// on a canvas, so there is no image to load.
 
 const SIZE = 32; // CSS px at icon-size 1
 const RATIO = 3;
@@ -12,47 +12,41 @@ function draw(selected: boolean): ImageData {
 
   const cyan = '#4fd8f5';
   const dark = '#04121c';
-  const ink = selected ? dark : '#d9f8ff';
-  const cut = selected ? cyan : dark;
+  const light = '#e8fbff';
+  const circle = (x: number, y: number, r: number) => {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+  };
 
-  c.beginPath();
-  c.arc(16, 16, 14.5, 0, Math.PI * 2);
+  if (selected) {
+    circle(16, 16, 15);
+    c.fillStyle = 'rgba(79, 216, 245, 0.22)';
+    c.fill();
+  }
+
+  // The four focus brackets.
+  c.strokeStyle = selected ? light : cyan;
+  c.lineWidth = 2.2;
+  c.lineCap = c.lineJoin = 'round';
+  for (const [x, y, dx, dy] of [[3, 3, 7, 7], [29, 3, -7, 7], [3, 29, 7, -7], [29, 29, -7, -7]]) {
+    c.beginPath();
+    c.moveTo(x, y + dy);
+    c.lineTo(x, y);
+    c.lineTo(x + dx, y);
+    c.stroke();
+  }
+
+  // Lens, iris and catchlight.
+  circle(16, 16, 8);
   c.fillStyle = selected ? cyan : 'rgba(4, 18, 28, 0.92)';
   c.fill();
-  c.lineWidth = 1.5;
-  c.strokeStyle = selected ? '#e8fbff' : cyan;
+  c.lineWidth = 1.6;
   c.stroke();
-
-  c.fillStyle = c.strokeStyle = ink;
-  c.lineCap = c.lineJoin = 'round';
-
-  // Wall plate and elbow arm.
-  c.beginPath();
-  c.roundRect(7, 17.5, 2.4, 7.5, 1.2);
+  circle(16, 16, 3.4);
+  c.fillStyle = selected ? dark : cyan;
   c.fill();
-  c.beginPath();
-  c.moveTo(9, 21.2);
-  c.lineTo(14.5, 21.2);
-  c.lineTo(14.5, 16);
-  c.lineWidth = 2;
-  c.stroke();
-
-  // Body, hood and lens, tipped toward the road.
-  c.translate(15.5, 12.8);
-  c.rotate(0.32);
-  c.beginPath();
-  c.roundRect(-8, -3.6, 15, 7.6, 2.4);
-  c.fill();
-  c.beginPath();
-  c.roundRect(-6.5, -5.8, 16.5, 2.5, 1.2);
-  c.fill();
-  c.beginPath();
-  c.arc(3.6, 0.3, 2.35, 0, Math.PI * 2);
-  c.fillStyle = cut;
-  c.fill();
-  c.beginPath();
-  c.arc(3.6, 0.3, 1.05, 0, Math.PI * 2);
-  c.fillStyle = selected ? '#e8fbff' : cyan;
+  circle(14.8, 14.8, 1.1);
+  c.fillStyle = light;
   c.fill();
 
   return c.getImageData(0, 0, canvas.width, canvas.height);
