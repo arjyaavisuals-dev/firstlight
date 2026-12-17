@@ -21,36 +21,56 @@ body {
   background: transparent;
 }
 
-/* The Dark / Light / Satellite toggle. */
+/* The Dark / Light / Satellite buttons: three round icon buttons, top centre. */
 #looks {
   position: fixed;
   left: 50%;
-  bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+  top: calc(18px + env(safe-area-inset-top, 0px));
   transform: translateX(-50%);
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid rgba(212, 175, 55, 0.3);
-  border-radius: 999px;
-  background: rgba(10, 10, 15, 0.8);
-  backdrop-filter: blur(8px);
+  gap: 10px;
   z-index: 1;
 }
 
 #looks button {
-  border: 0;
-  border-radius: 999px;
-  padding: 8px 14px;
-  background: transparent;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 50%;
+  background: rgba(10, 10, 15, 0.8);
+  backdrop-filter: blur(8px);
   color: #c9c9d1;
-  font: 600 11px/1 ui-monospace, monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+#looks button svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#looks button:hover {
+  color: #ffffff;
+  border-color: rgba(212, 175, 55, 0.7);
+}
+
+#looks button:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 2px;
 }
 
 #looks button[aria-pressed='true'] {
   background: #d4af37;
+  border-color: #d4af37;
   color: #0a0a0f;
 }
 
