@@ -98,16 +98,22 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
       return;
     }
     set('load', 'Connecting');
+    let waiting = false;
     const show = () => {
+      waiting = false;
       img.hidden = false;
       set('still', 'Snapshot');
     };
     const fail = () => {
+      waiting = false;
       img.hidden = true;
       set('fail', 'No signal', 'This camera is not sending a picture right now. Try one nearby.');
     };
     const load = () => {
-      if (!document.hidden) img.src = `${cam.image}?t=${Date.now()}`;
+      // Never replace a picture that is still on its way: on a slow line none would finish.
+      if (document.hidden || waiting || !cam.image) return;
+      waiting = true;
+      img.src = `${cam.image}${cam.image.includes('?') ? '&' : '?'}t=${Date.now()}`;
     };
     img.addEventListener('load', show);
     img.addEventListener('error', fail);

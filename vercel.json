@@ -9,7 +9,8 @@
     "api/temperature.ts": { "maxDuration": 60 },
     "api/bases.ts": { "maxDuration": 30 },
     "api/fuds.ts": { "maxDuration": 30 },
-    "api/cameras.ts": { "maxDuration": 30 }
+    "api/cameras.ts": { "maxDuration": 30 },
+    "api/camera-image.ts": { "maxDuration": 15 }
   },
   "headers": [
     {

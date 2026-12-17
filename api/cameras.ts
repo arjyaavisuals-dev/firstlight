@@ -190,7 +190,7 @@ async function manhattan(): Promise<Camera[]> {
       road: '',
       lat,
       lng,
-      image: `${NYC}/${uuid}/image`,
+      image: `/api/camera-image?id=${uuid}`,
     });
   }
   if (!out.length) throw new Error('NYC DOT: no Manhattan cameras');
