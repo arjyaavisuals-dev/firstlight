@@ -13,7 +13,7 @@ const LAYERS = ['cameras-selected', 'cameras-glow', 'cameras-dot'];
 const REACH = 8;
 const RETRY_MS = 30_000;
 const SNAPSHOT_MS = 5_000;
-const STREAM_TIMEOUT_MS = 15_000;
+const STREAM_TIMEOUT_MS = 25_000;
 
 const report = (state: SignalState, count?: number) =>
   window.dispatchEvent(new CustomEvent('layer-status', { detail: { key: 'cameras', state, count } }));
@@ -47,6 +47,10 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
         <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
+    <div class="cam-why" hidden>
+      <p data-k="why"></p>
+      <button type="button" data-act="retry">Try live video</button>
+    </div>
     <dl>
       <div><dt>Time in Nevada</dt><dd data-k="time"></dd></div>
       <div><dt>Position</dt><dd data-k="at"></dd></div>
@@ -68,6 +72,12 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     second: '2-digit',
   });
 
+  const retry = q<HTMLButtonElement>('[data-act="retry"]');
+  let current: Camera | null = null;
+  retry.addEventListener('click', () => {
+    if (current?.video) stream(current, current.video);
+  });
+
   /** Undoes whatever the current feed started: players, timers, listeners. */
   let stopFeed = () => {};
   let clockTimer = 0;
@@ -78,8 +88,11 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     message.textContent = note;
   }
 
-  function snapshot(cam: Camera): void {
+  function snapshot(cam: Camera, why: string): void {
     stopFeed();
+    q('[data-k="why"]').textContent = why;
+    q<HTMLElement>('.cam-why').hidden = false;
+    retry.hidden = !cam.video;
     video.hidden = true;
     if (!cam.image) {
       img.hidden = true;
@@ -113,25 +126,27 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
 
   function stream(cam: Camera, url: string): void {
     stopFeed();
+    q<HTMLElement>('.cam-why').hidden = true;
     set('load', 'Connecting');
     let gone = false;
     let destroy = () => {};
-    const fallBack = () => {
-      if (!gone) snapshot(cam);
+    const fallBack = (why: string) => {
+      if (!gone) snapshot(cam, why);
     };
+    const videoError = () => fallBack(`The browser could not play this stream (media error ${video.error?.code ?? 'unknown'}).`);
     const playing = () => {
       window.clearTimeout(timer);
       video.hidden = false;
       set('live', 'Live');
     };
-    const timer = window.setTimeout(fallBack, STREAM_TIMEOUT_MS);
+    const timer = window.setTimeout(() => fallBack('The stream did not start within 25 seconds.'), STREAM_TIMEOUT_MS);
     video.hidden = false;
     video.addEventListener('playing', playing);
     stopFeed = () => {
       gone = true;
       window.clearTimeout(timer);
       video.removeEventListener('playing', playing);
-      video.removeEventListener('error', fallBack);
+      video.removeEventListener('error', videoError);
       destroy();
       video.removeAttribute('src');
       video.load();
@@ -139,27 +154,29 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     };
 
     // hls.js is only downloaded the first time someone opens a camera.
-    import('hls.js/light')
+    import('hls.js')
       .then(({ default: Hls }) => {
         if (gone) return;
         if (Hls.isSupported()) {
-          const hls = new Hls();
+          const hls = new Hls({ enableWorker: false });
           destroy = () => hls.destroy();
           hls.on(Hls.Events.ERROR, (_event, data) => {
-            if (data.fatal) fallBack();
+            if (!data.fatal) return;
+            const code = data.response?.code;
+            fallBack(`The stream failed: ${data.details}${code ? ` (HTTP ${code})` : ''}.`);
           });
+          hls.on(Hls.Events.MANIFEST_PARSED, () => void video.play().catch(() => {}));
           hls.loadSource(url);
           hls.attachMedia(video);
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-          video.addEventListener('error', fallBack);
+          video.addEventListener('error', videoError);
           video.src = url;
+          void video.play().catch(() => {});
         } else {
-          fallBack();
-          return;
+          fallBack('This browser cannot play HLS video.');
         }
-        void video.play().catch(() => {});
       })
-      .catch(fallBack);
+      .catch(() => fallBack('The video player could not load.'));
   }
 
   function close(): void {
@@ -173,6 +190,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   }
 
   function open(cam: Camera): void {
+    current = cam;
     q('h2').textContent = cam.name;
     q('.cam-head p').textContent = cam.road && cam.road !== cam.name ? `${cam.road}, Nevada DOT` : 'Nevada DOT';
     q('[data-k="at"]').textContent = `${cam.lat.toFixed(4)}, ${cam.lng.toFixed(4)}`;
@@ -206,7 +224,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
 
     el.hidden = false;
     if (cam.video) stream(cam, cam.video);
-    else snapshot(cam);
+    else snapshot(cam, 'Nevada DOT lists no live stream for this camera.');
   }
 
   q('[data-act="close"]').addEventListener('click', close);

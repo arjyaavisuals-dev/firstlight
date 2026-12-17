@@ -33,8 +33,10 @@ const text = (value: unknown): string => (typeof value === 'string' && value.tri
 
 function toCamera(row: Row): Camera | null {
   if (typeof row?.id !== 'number') return null;
-  const img = row.images?.[0];
-  if (!img || img.blocked || img.disabled) return null;
+  // A camera can list several images, and the stream is not always on the first.
+  const usable = (row.images ?? []).filter(i => i && !i.blocked && !i.disabled);
+  const img = usable.find(i => !i.videoDisabled && text(i.videoUrl).startsWith('https://')) ?? usable[0];
+  if (!img) return null;
 
   const point = text(row.latLng?.geography?.wellKnownText).match(/POINT\s*\(\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s*\)/i);
   if (!point) return null;

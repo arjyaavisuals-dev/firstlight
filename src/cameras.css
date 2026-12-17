@@ -250,3 +250,31 @@
     transition: none !important;
   }
 }
+
+/* Why a camera is showing a snapshot, and the way back to video. */
+#cam .cam-why {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 6px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+#cam .cam-why[hidden],
+#cam .cam-why button[hidden] { display: none; }
+
+#cam .cam-why p {
+  margin: 0;
+  min-width: 0;
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+
+#cam .cam-why button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+}
