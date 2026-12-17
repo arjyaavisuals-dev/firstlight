@@ -10,6 +10,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import './rain.css';
 import { createPanel, type Settings } from './rain-panel';
+import { CLOUDS_LAYER } from './live-clouds';
 import { ago, classify, type Step } from './rain-scale';
 import type { SignalState } from './temperature-legend';
 import { bracketTime } from './wind/wind-layer';
@@ -45,8 +46,9 @@ function readSettings(): Settings {
   return out;
 }
 
-/** Under the place names. On Satellite there are none, so under the wind, or on top. */
+/** Under the clouds, which hang above the rain; else under the place names. On Satellite there are none, so under the wind, or on top. */
 function beneath(map: MapLibreMap): string | undefined {
+  if (map.getLayer(CLOUDS_LAYER)) return CLOUDS_LAYER;
   const label = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
   return label ?? (map.getLayer('wind-streamlines') ? 'wind-streamlines' : undefined);
 }

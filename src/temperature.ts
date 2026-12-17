@@ -3,6 +3,7 @@
 // source and layer, put under the place names and put back when the look changes.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import './temperature.css';
+import { CLOUDS_LAYER } from './live-clouds';
 import { RAIN_PREFIX } from './rain';
 import { createLegend, type SignalState } from './temperature-legend';
 import type { Unit } from './temperature-scale';
@@ -37,9 +38,9 @@ function savePrefs(prefs: Prefs): void {
   }
 }
 
-/** Under the rain and the place names. With neither (Satellite), the field goes on top. */
+/** Under the rain, the clouds and the place names. With none of them, the field goes on top. */
 function beneath(map: MapLibreMap): string | undefined {
-  return map.getStyle().layers.find(layer => layer.id.startsWith(RAIN_PREFIX) || layer.type === 'symbol')?.id;
+  return map.getStyle().layers.find(layer => layer.id.startsWith(RAIN_PREFIX) || layer.id === CLOUDS_LAYER || layer.type === 'symbol')?.id;
 }
 
 export function addTemperature(map: MapLibreMap): void {

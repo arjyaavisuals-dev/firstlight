@@ -2,6 +2,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { addHud } from './hud';
+import { addClouds } from './clouds';
 import { addPlanes } from './planes';
 import { addRain } from './rain';
 import { addTemperature } from './temperature';
@@ -33,6 +34,7 @@ addHud(map);
 addPlanes(map);
 addWind(map);
 addRain(map);
+addClouds(map);
 addTemperature(map);
 
 // A new style comes in flat: make it a globe again.

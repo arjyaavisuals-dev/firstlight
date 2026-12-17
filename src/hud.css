@@ -295,3 +295,10 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
     display: none !important;
   }
 }
+
+/* Short laptop screens: five layers only fit without the source lines. */
+@media (min-width: 768px) and (min-height: 521px) and (max-height: 860px) {
+  .hud-rows em {
+    display: none !important;
+  }
+}

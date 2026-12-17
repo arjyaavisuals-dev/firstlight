@@ -1,6 +1,6 @@
 # Earth
 
-A full-screen 3D globe with three looks and live plane, wind, temperature and rain layers.
+A full-screen 3D globe with three looks and live plane, wind, temperature, rain and cloud layers.
 
 It turns slowly until you touch it. Drag to turn it, scroll or pinch to zoom.
 
@@ -51,6 +51,15 @@ timeline and the rain at the middle of the map. **+** opens the colour key,
 opacity, snow colouring and loop speed. The frame list comes through
 `api/rain.ts`, a Vercel function, so like the planes the layer appears on the
 Vercel deployment or under `vercel dev`, not under plain `npm run dev`.
+
+## Clouds
+
+The world's clouds from NOAA's GMGSI satellite mosaic (free, keyless), hourly,
+lit and lifted above the globe with their shadows beneath. Ported from Aegis
+Martin. Turn it on with the **Clouds** row in the Data layers panel; it starts
+off. The clouds thin out as you zoom in and are gone by street level. The
+browser fetches the imagery from NOAA itself, so this layer also works under
+`npm run dev`.
 
 ## Run it
 

@@ -4,16 +4,17 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import './hud.css';
 import { createIntel } from './intel';
 
-type Key = 'planes' | 'wind' | 'temperature' | 'rain';
+type Key = 'planes' | 'wind' | 'temperature' | 'rain' | 'clouds';
 type State = 'wait' | 'load' | 'ok' | 'fail';
 
-const KEYS = ['planes', 'wind', 'temperature', 'rain'] as const;
-const NAMES: Record<Key, string> = { planes: 'Aircraft', wind: 'Wind', temperature: 'Temperature', rain: 'Rain' };
+const KEYS = ['planes', 'wind', 'temperature', 'rain', 'clouds'] as const;
+const NAMES: Record<Key, string> = { planes: 'Aircraft', wind: 'Wind', temperature: 'Temperature', rain: 'Rain', clouds: 'Clouds' };
 const SOURCES: Record<Key, string> = {
   planes: 'adsb.fi / adsb.lol',
   wind: 'NOAA GFS 10 m',
   temperature: 'NOAA GFS 2 m',
   rain: 'RainViewer radar',
+  clouds: 'NOAA satellites',
 };
 const KINDS = [
   ['commercial_flights', 'Airline', '#ffffff'],
@@ -26,11 +27,12 @@ const ICONS: Record<Key, string> = {
   wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   temperature:
     '<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  clouds: '<path d="M7 18a4.500 4.500 0 0 1-.5-9 6 6 0 0 1 11.3 1.5A3.800 3.800 0 0 1 17 18z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
   rain: '<path d="M7 15a4 4 0 0 1-.5-8 6 6 0 0 1 11.3 1.5A3.3 3.3 0 0 1 17 15zM8 18l-1 3M12.500 18l-1 3M17 18l-1 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 
 export function addHud(map: MapLibreMap): void {
-  const state: Record<Key, State> = { planes: 'wait', wind: 'wait', temperature: 'wait', rain: 'wait' };
+  const state: Record<Key, State> = { planes: 'wait', wind: 'wait', temperature: 'wait', rain: 'wait', clouds: 'wait' };
   const at: Partial<Record<Key, number>> = {};
   let total = 0;
   let military = 0;
@@ -63,7 +65,7 @@ export function addHud(map: MapLibreMap): void {
     const now = Date.now();
     const busy: string[] = [];
     const failed: string[] = [];
-    const active: Record<Key, boolean> = { planes: false, wind: false, temperature: false, rain: false };
+    const active: Record<Key, boolean> = { planes: false, wind: false, temperature: false, rain: false, clouds: false };
     for (const key of KEYS) {
       const button = document.getElementById(key);
       if (!button) continue;
@@ -85,7 +87,9 @@ export function addHud(map: MapLibreMap): void {
               ? 'Field current'
               : key === 'rain'
                 ? 'Radar current'
-                : `${value}, ${ago} ago`
+                : key === 'clouds'
+                  ? 'Imagery current'
+                  : `${value}, ${ago} ago`
             : 'Acquiring';
     }
     intel.update({
@@ -145,10 +149,10 @@ export function addHud(map: MapLibreMap): void {
     }
   };
 
-  // Temperature and Rain draw through the map, so they report their own state.
+  // Temperature, Rain and Clouds draw through the map, so they report their own state.
   window.addEventListener('layer-status', event => {
     const { key, state: next } = (event as CustomEvent<{ key: Key; state: State }>).detail;
-    if (key !== 'temperature' && key !== 'rain') return;
+    if (key !== 'temperature' && key !== 'rain' && key !== 'clouds') return;
     state[key] = next;
     if (next === 'load') delete at[key];
     if (next === 'ok') at[key] = Date.now();
