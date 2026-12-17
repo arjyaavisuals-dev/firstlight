@@ -1,15 +1,16 @@
-// The Traffic cameras layer: Nevada DOT's public cameras as dots on the globe,
+// The Traffic cameras layer: Nevada DOT's public cameras as icons on the globe,
 // and a video panel for the one you click. The list comes from api/cameras.ts.
 // Video plays straight from NDOT's HLS servers; a camera without a working
 // stream falls back to its JPEG snapshot, refreshed every few seconds.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './cameras.css';
+import { ICON, ICON_RATIO, ICON_SELECTED, iconImages } from './camera-icon';
 import type { SignalState } from './temperature-legend';
 
 type Camera = { id: number; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
 
 const SOURCE = 'cameras';
-const LAYERS = ['cameras-selected', 'cameras-glow', 'cameras-dot'];
+const LAYERS = ['cameras-glow', 'cameras-icon', 'cameras-selected'];
 const REACH = 8;
 const RETRY_MS = 30_000;
 const SNAPSHOT_MS = 5_000;
@@ -286,41 +287,45 @@ export function addCameras(map: MapLibreMap): void {
         data,
         attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>',
       });
-    if (!map.getLayer('cameras-selected'))
-      map.addLayer({
-        id: 'cameras-selected',
-        type: 'circle',
-        source: SOURCE,
-        filter: ['==', ['get', 'id'], selected],
-        paint: {
-          'circle-radius': 14,
-          'circle-color': 'rgba(79, 216, 245, 0.12)',
-          'circle-stroke-color': '#4fd8f5',
-          'circle-stroke-width': 1.5,
-        },
-      });
+    // A new look drops the style's images along with its layers.
+    for (const [id, image] of iconImages()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: ICON_RATIO });
     if (!map.getLayer('cameras-glow'))
       map.addLayer({
         id: 'cameras-glow',
         type: 'circle',
         source: SOURCE,
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 4, 12, 13],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 6, 12, 26],
           'circle-color': '#4fd8f5',
-          'circle-opacity': 0.2,
-          'circle-blur': 0.8,
+          'circle-opacity': 0.14,
+          'circle-blur': 0.9,
         },
       });
-    if (!map.getLayer('cameras-dot'))
+    if (!map.getLayer('cameras-icon'))
       map.addLayer({
-        id: 'cameras-dot',
-        type: 'circle',
+        id: 'cameras-icon',
+        type: 'symbol',
         source: SOURCE,
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 1.8, 12, 6],
-          'circle-color': '#4fd8f5',
-          'circle-stroke-color': '#03111a',
-          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 12, 1.5],
+        layout: {
+          'icon-image': ICON,
+          // Small while the whole state is in view, full size on a street.
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.38, 7, 0.6, 12, 1],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      });
+    // Last, so the open camera sits on top of its neighbours.
+    if (!map.getLayer('cameras-selected'))
+      map.addLayer({
+        id: 'cameras-selected',
+        type: 'symbol',
+        source: SOURCE,
+        filter: ['==', ['get', 'id'], selected],
+        layout: {
+          'icon-image': ICON_SELECTED,
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 7, 0.85, 12, 1.25],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
         },
       });
   }
@@ -377,13 +382,13 @@ export function addCameras(map: MapLibreMap): void {
 
   /** The camera under a point, if any. */
   function pick(point: { x: number; y: number }): Camera | undefined {
-    if (!on || !map.getLayer('cameras-dot')) return undefined;
+    if (!on || !map.getLayer('cameras-icon')) return undefined;
     const hits = map.queryRenderedFeatures(
       [
         [point.x - REACH, point.y - REACH],
         [point.x + REACH, point.y + REACH],
       ],
-      { layers: ['cameras-dot'] },
+      { layers: ['cameras-icon'] },
     );
     let best: Camera | undefined;
     let bestDistance = Infinity;

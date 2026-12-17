@@ -65,7 +65,7 @@ browser fetches the imagery from NOAA itself, so this layer also works under
 
 Nevada DOT's public traffic cameras, about 600 of them, from nvroads.com (free,
 keyless), ported from Aegis Martin. Turn them on with the **Traffic cameras**
-row in the Data layers panel; it starts off. Click a dot to open the video
+row in the Data layers panel; it starts off. Click a camera icon to open the video
 panel. Video plays from NDOT's servers with hls.js, and a camera without a
 working stream shows its snapshot instead. The camera list comes through
 `api/cameras.ts`, a Vercel function, so like the planes the layer appears on the
