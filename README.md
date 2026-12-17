@@ -61,6 +61,11 @@ off. The clouds thin out as you zoom in and are gone by street level. The
 browser fetches the imagery from NOAA itself, so this layer also works under
 `npm run dev`.
 
+## Data layers panel
+
+Each row names where its data comes from and how fresh it is. The list scrolls
+when the screen is too short for all of it.
+
 ## Run it
 
 ```bash

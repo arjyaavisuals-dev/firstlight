@@ -9,12 +9,21 @@ type State = 'wait' | 'load' | 'ok' | 'fail';
 
 const KEYS = ['planes', 'wind', 'temperature', 'rain', 'clouds'] as const;
 const NAMES: Record<Key, string> = { planes: 'Aircraft', wind: 'Wind', temperature: 'Temperature', rain: 'Rain', clouds: 'Clouds' };
+/** Where each layer's data comes from, as its row says it. */
 const SOURCES: Record<Key, string> = {
   planes: 'adsb.fi / adsb.lol',
   wind: 'NOAA GFS 10 m',
   temperature: 'NOAA GFS 2 m',
   rain: 'RainViewer radar',
-  clouds: 'NOAA satellites',
+  clouds: 'NOAA GMGSI satellites',
+};
+/** The shorter name the loading line under the look buttons uses. */
+const FEEDS: Record<Key, string> = {
+  planes: 'ADS-B',
+  wind: 'GFS',
+  temperature: 'GFS',
+  rain: 'RainViewer',
+  clouds: 'GMGSI',
 };
 const KINDS = [
   ['commercial_flights', 'Airline', '#ffffff'],
@@ -72,25 +81,26 @@ export function addHud(map: MapLibreMap): void {
       const on = button.getAttribute('aria-pressed') === 'true';
       active[key] = on;
       const s = state[key];
-      if (on && (s === 'load' || s === 'wait')) busy.push(NAMES[key]);
-      if (on && s === 'fail') failed.push(NAMES[key]);
+      const feed = `${FEEDS[key]} ${NAMES[key]}`;
+      if (on && (s === 'load' || s === 'wait')) busy.push(feed);
+      if (on && s === 'fail') failed.push(feed);
       const stamp = at[key];
       const age = stamp ? Math.round((now - stamp) / 1000) : 0;
-      const ago = age < 60 ? `${age}s` : `${Math.floor(age / 60)}m`;
-      const value = key === 'planes' ? `${total.toLocaleString('en-US')} tracked` : `peak ${peak} m/s`;
-      button.querySelector('small')!.textContent = !on
-        ? 'Standby'
+      const ago = age < 60 ? `${age}s ago` : `${Math.floor(age / 60)}m ago`;
+      // Planes and Wind are timed by their last answer; the map layers are simply live.
+      const timed = key === 'planes' || key === 'wind';
+      const status = !on
+        ? stamp ? ago : 'never'
         : s === 'fail'
-          ? 'No signal, retrying'
+          ? 'no signal, retrying'
           : stamp
-            ? key === 'temperature'
-              ? 'Field current'
-              : key === 'rain'
-                ? 'Radar current'
-                : key === 'clouds'
-                  ? 'Imagery current'
-                  : `${value}, ${ago} ago`
-            : 'Acquiring';
+            ? timed ? ago : 'live'
+            : 'loading';
+      const line = button.querySelector('small')!;
+      line.textContent = `${SOURCES[key]} · ${status}`;
+      line.dataset.state = on ? s : 'off';
+      const count = !stamp || !on ? '—' : key === 'planes' ? total.toLocaleString('en-US') : key === 'wind' ? `${peak} m/s` : '—';
+      button.querySelector('output')!.textContent = count;
     }
     intel.update({
       planesOn: active.planes,
@@ -99,11 +109,11 @@ export function addHud(map: MapLibreMap): void {
       military,
       peak: at.wind ? peak : null,
     });
-    feedLine.textContent = busy.length
-      ? `Loading live data: ${busy.join(', ')}`
-      : failed.length
-        ? `Feed lost: ${failed.join(', ')}`
-        : 'Live data current';
+    const label = document.createElement('span');
+    label.textContent = busy.length ? 'Loading live data' : failed.length ? 'Feed lost' : 'Live data current';
+    const names = document.createElement('b');
+    names.textContent = (busy.length ? busy : failed).join(', ');
+    feedLine.replaceChildren(label, names);
     feedLine.dataset.state = busy.length ? 'load' : failed.length ? 'fail' : 'ok';
   }
 
@@ -165,7 +175,7 @@ export function addHud(map: MapLibreMap): void {
       const button = document.getElementById(key);
       if (!button) continue;
       button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[key]}</svg>
-        <span><b>${NAMES[key]}</b><em>${SOURCES[key]}</em><small></small></span><i></i>`;
+        <span><b>${NAMES[key]}</b><small></small></span><output></output><i></i>`;
       button.addEventListener('click', render);
       rows.append(button);
       if (key === 'planes') {

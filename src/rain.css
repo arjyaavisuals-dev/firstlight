@@ -249,7 +249,7 @@
 /* Phones: under the look buttons; the data layers have the bottom. */
 @media (max-width: 767px), (max-height: 520px) {
   #rain-panel {
-    top: calc(104px + env(safe-area-inset-top, 0px));
+    top: calc(128px + env(safe-area-inset-top, 0px));
     bottom: auto;
     width: min(440px, calc(100vw - 24px));
     /* Opened, it may reach down over the top of the temperature scale. */

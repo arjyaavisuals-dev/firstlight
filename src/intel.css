@@ -60,7 +60,7 @@
 
 /* Short screens: keep only the headline so the panel still fits. */
 @media (max-height: 640px), (max-width: 767px) {
-  .intel > :not(strong) {
+  #hud .intel > :not(strong) {
     display: none;
   }
 }
