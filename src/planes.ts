@@ -24,14 +24,16 @@ const LAYERS = [
 const REFRESH_MS = 120_000;
 const RETRY_MS = 20_000;
 
-/** How often the planes are redrawn while they move. */
-const FRAME_MS = 100;
+/**
+ * How often the planes move: once a second at every zoom, as in Aegis Martin
+ * (src/lib/flight-glide.ts). Much faster and MapLibre keeps discarding tiles
+ * that are still loading, so the planes vanish while zooming.
+ */
+const TICK_MS = 1_000;
 /** How long a plane takes to ease from where it was drawn to where new data puts it. */
 const EASE_MS = 8_000;
 /** A plane missing from new data stays this long: one response often covers only some regions. */
 const KEEP_MS = 360_000;
-/** After a zoom ends, the planes are left alone this long so the new tiles can settle. */
-const SETTLE_MS = 1_500;
 /** A plane with no newer data stops after this long. */
 const MAX_AGE_S = 600;
 /** A correction bigger than this (degrees) is a bad fix or a long absence: don't slide across the map. */
@@ -137,8 +139,6 @@ export function addPlanes(map: MapLibreMap): void {
   let feed: Feed = {};
   let timer = 0;
   let loading = false;
-  /** New data is waiting to be drawn. */
-  let dirty = false;
   /** Per plane: how far the drawing was from the new data when it arrived. Fades to zero. */
   let offsets = new Map<string, [number, number]>();
   let easeStart = 0;
@@ -189,11 +189,10 @@ export function addPlanes(map: MapLibreMap): void {
         if (Math.hypot(dLng, dLat) < MAX_EASE_DEG) offsets.set(idOf(f), [dLng, dLat]);
       }
     }
-    dirty = true;
+    draw();
   }
 
   function draw(): void {
-    dirty = false;
     const now = Date.now();
     for (const { id, key, every } of LAYERS) {
       const list = on ? (feed[key] ?? []) : [];
@@ -281,25 +280,9 @@ export function addPlanes(map: MapLibreMap): void {
     if (on && !document.hidden) timer = window.setTimeout(() => void load(), delay);
   }
 
-  let lastFrame = 0;
-  let zoomedAt = -Infinity;
-  map.on('zoom', () => {
-    zoomedAt = performance.now();
-  });
-  function animate(t: number): void {
-    // As in Aegis Martin, the planes are not touched during a zoom: MapLibre
-    // throws away tiles that are still loading whenever a source gets new data,
-    // so updating mid-zoom or mid-load makes the planes vanish.
-    const ready = !map.isZooming() && t - zoomedAt > SETTLE_MS && LAYERS.every(({ id }) => map.getSource(id) && map.isSourceLoaded(id));
-    // Far out, a plane takes many seconds to cross a pixel: once a second is plenty.
-    const every = dirty || map.getZoom() >= 4 ? FRAME_MS : 1000;
-    if (on && ready && t - lastFrame >= every) {
-      lastFrame = t;
-      draw();
-    }
-    requestAnimationFrame(animate);
-  }
-  requestAnimationFrame(animate);
+  window.setInterval(() => {
+    if (on && !document.hidden) draw();
+  }, TICK_MS);
 
   const button = document.createElement('button');
   button.id = 'planes';
