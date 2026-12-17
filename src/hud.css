@@ -8,6 +8,11 @@
   top: calc(108px + env(safe-area-inset-top, 0px));
   z-index: 1;
   width: 272px;
+  /* Never taller than the space under the top bar and above the map credits,
+     so the layers list scrolls instead of running off screen. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 108px - 48px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   font: 500 10px/1.5 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
   color: var(--dim);
   letter-spacing: 0.06em;
@@ -21,8 +26,17 @@
   margin: 0;
 }
 
+/* The readout keeps its size; the panel below takes whatever room is left. */
+#hud .intel {
+  flex: none;
+}
+
 /* The card */
 .hud-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
   padding: 0 14px 6px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -34,6 +48,7 @@
 
 .hud-panel header {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
   padding: 12px 0 8px;
@@ -69,6 +84,36 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
   background: rgba(130, 190, 215, 0.06);
   color: var(--ink);
   cursor: pointer;
+}
+
+/* The scrolling list of layers. The side padding gives the rows' negative
+   margins room, so the list never scrolls sideways. */
+.hud-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 0 6px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(79, 216, 245, 0.35) transparent;
+  /* A soft fade at the foot tells people there is more below. */
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent);
+}
+
+.hud-rows::-webkit-scrollbar {
+  width: 4px;
+}
+
+.hud-rows::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: rgba(79, 216, 245, 0.35);
+}
+
+.hud-rows::-webkit-scrollbar-thumb:hover {
+  background: rgba(79, 216, 245, 0.6);
 }
 
 /* Group headings */
@@ -287,6 +332,8 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
     top: auto;
     bottom: calc(40px + env(safe-area-inset-bottom, 0px));
     width: 228px;
+    /* Leave room for the top bar and the look buttons. */
+    max-height: calc(100dvh - 40px - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
   .hud-rows::before,
@@ -296,7 +343,7 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
   }
 }
 
-/* Short laptop screens: five layers only fit without the source lines. */
+/* Short laptop screens: the source lines go, so more layers fit before scrolling. */
 @media (min-width: 768px) and (min-height: 521px) and (max-height: 860px) {
   .hud-rows em {
     display: none !important;
