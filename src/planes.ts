@@ -1,5 +1,9 @@
 // Live aircraft layer, ported from Aegis Martin (MIT License).
-import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+//
+// The planes are drawn on their own canvas over the map, not as a MapLibre
+// layer. A GeoJSON layer is cut into tiles, and during a zoom MapLibre keeps
+// showing old tiles until new ones are ready, so planes freeze or vanish.
+import type { Map as MapLibreMap } from 'maplibre-gl';
 
 type Flight = {
   lat: number;
@@ -24,12 +28,10 @@ const LAYERS = [
 const REFRESH_MS = 120_000;
 const RETRY_MS = 20_000;
 
-/**
- * How often the planes move: once a second at every zoom, as in Aegis Martin
- * (src/lib/flight-glide.ts). Much faster and MapLibre keeps discarding tiles
- * that are still loading, so the planes vanish while zooming.
- */
-const TICK_MS = 1_000;
+/** How often the planes are redrawn while the map is still. While it moves, they redraw with every map frame. */
+const IDLE_FRAME_MS = 100;
+/** A request that takes longer than this is abandoned and retried. */
+const FETCH_TIMEOUT_MS = 75_000;
 /** How long a plane takes to ease from where it was drawn to where new data puts it. */
 const EASE_MS = 8_000;
 /** A plane missing from new data stays this long: one response often covers only some regions. */
@@ -59,7 +61,7 @@ function predict(f: Flight, seconds: number): [number, number] {
   return [lng, lat];
 }
 
-function icon(color: string, size = 24): ImageData {
+function icon(color: string, size = 48): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
@@ -72,7 +74,7 @@ function icon(color: string, size = 24): ImageData {
   for (const [x, y] of points) ctx.lineTo(size / 2 + x * size, size / 2 + y * size);
   ctx.closePath();
   ctx.fill();
-  return ctx.getImageData(0, 0, size, size);
+  return canvas;
 }
 
 /**
@@ -89,7 +91,7 @@ const AIRLINER_DETAILS =
   'M-15.5,-1.5 l3,7.6 4,-1.4 -1.5,-8.4 Z M15.5,-1.5 l-3,7.6 -4,-1.4 1.5,-8.4 Z ' +
   'M-1.6,33.5 L 1.6,33.5 L 1.6,40 L -1.6,40 Z';
 
-function airliner(): ImageData {
+function airliner(): HTMLCanvasElement {
   const size = 64;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -108,7 +110,7 @@ function airliner(): ImageData {
   ctx.shadowColor = 'transparent';
   ctx.stroke(body);
   ctx.fill(new Path2D(AIRLINER_DETAILS));
-  return ctx.getImageData(0, 0, size, size);
+  return canvas;
 }
 
 /** The military jet, from a 24-unit SVG, drawn 28 px wide. */
@@ -116,7 +118,7 @@ const FIGHTER =
   'M12 1.2L14.2 6.5L14.8 8.8L21.5 13.5L20.5 16.2L14.5 15.8L15.8 20.5L13.2 21.8L12 19.2' +
   'L10.8 21.8L8.2 20.5L9.5 15.8L3.5 16.2L2.5 13.5L9.2 8.8L9.8 6.5L12 1.2Z';
 
-function fighter(): ImageData {
+function fighter(): HTMLCanvasElement {
   const size = 56;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -124,11 +126,11 @@ function fighter(): ImageData {
   ctx.scale(size / 24, size / 24);
   ctx.fillStyle = '#f97316';
   ctx.fill(new Path2D(FIGHTER));
-  return ctx.getImageData(0, 0, size, size);
+  return canvas;
 }
 
 /** Four glowing cyan corners, drawn around each commercial and military plane. */
-function corners(): ImageData {
+function corners(): HTMLCanvasElement {
   const size = 96;
   const a = 14, b = size - a, arm = 17;
   const canvas = document.createElement('canvas');
@@ -145,13 +147,22 @@ function corners(): ImageData {
   ctx.stroke(path);
   ctx.shadowBlur = 4;
   ctx.stroke(path);
-  return ctx.getImageData(0, 0, size, size);
+  return canvas;
 }
 
-const BOX_ID = 'fl-box';
+/** Drawn width in CSS px at full size, for layers with their own artwork. */
+const ART_PX: Partial<Record<string, number>> = { 'fl-commercial': 32, 'fl-military': 28 };
+
+/** Icon scale for a zoom level: small on the whole globe, full size from zoom 10. */
+function scaleAt(zoom: number, far: number, mid: number): number {
+  if (zoom <= 1) return far;
+  if (zoom <= 5) return far + ((mid - far) * (zoom - 1)) / 4;
+  if (zoom <= 10) return mid + ((1 - mid) * (zoom - 5)) / 5;
+  return 1;
+}
 
 /** Layers with their own artwork and the four corners around it. */
-const ART: Partial<Record<string, () => ImageData>> = {
+const ART: Partial<Record<string, () => HTMLCanvasElement>> = {
   'fl-commercial': airliner,
   'fl-military': fighter,
 };
@@ -184,7 +195,8 @@ export function addPlanes(map: MapLibreMap): void {
     for (const { key } of LAYERS) {
       for (const f of feed[key] ?? []) drawn.set(idOf(f), position(f, now));
     }
-    const at = Date.parse(data.timestamp ?? '') || now;
+    // Never later than now: a device clock behind the server would freeze the planes.
+    const at = Math.min(now, Date.parse(data.timestamp ?? '') || now);
     const next: Feed = {};
     const seen = new Set<string>();
     for (const { key } of LAYERS) {
@@ -214,72 +226,74 @@ export function addPlanes(map: MapLibreMap): void {
     draw();
   }
 
+  const canvas = document.createElement('canvas');
+  canvas.id = 'planes-canvas';
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  map.getCanvasContainer().append(canvas);
+  const ctx = canvas.getContext('2d')!;
+
+  const art = new Map(LAYERS.map(({ id, color }) => [id, (ART[id] ?? (() => icon(color)))()]));
+  const box = corners();
+  let drawnAt = 0;
+
   function draw(): void {
-    const now = Date.now();
-    for (const { id, key, every } of LAYERS) {
-      const list = on ? (feed[key] ?? []) : [];
-      map.getSource<GeoJSONSource>(id)?.setData({
-        type: 'FeatureCollection',
-        features: list
-          .filter(f => hash(idOf(f)) % every === 0)
-          .map(f => ({
-            type: 'Feature',
-            geometry: { type: 'Point', coordinates: position(f, now) },
-            properties: { heading: f.heading ?? 0, callsign: f.callsign ?? '' },
-          })),
-      });
+    drawnAt = performance.now();
+    const ratio = window.devicePixelRatio || 1;
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
     }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!on) return;
+
+    const now = Date.now();
+    const zoom = map.getZoom();
+    for (const { id, key, every } of LAYERS) {
+      const image = art.get(id)!;
+      const framed = id in ART;
+      const scale = framed ? scaleAt(zoom, 0.42, 0.75) : scaleAt(zoom, 0.4, 0.7);
+      const size = (ART_PX[id] ?? 24) * scale;
+      for (const f of feed[key] ?? []) {
+        if (hash(idOf(f)) % every !== 0) continue;
+        const [lng, lat] = position(f, now);
+        const p = map.project([lng, lat]);
+        if (p.x < -40 || p.y < -40 || p.x > width + 40 || p.y > height + 40) continue;
+        // On the far side of the globe, the screen point belongs to somewhere else.
+        const front = map.unproject(p);
+        let dLng = front.lng - lng;
+        dLng -= 360 * Math.round(dLng / 360);
+        if (Math.abs(front.lat - lat) > 0.5 || Math.abs(dLng) * Math.cos((lat * Math.PI) / 180) > 0.5) continue;
+
+        ctx.setTransform(ratio, 0, 0, ratio, p.x * ratio, p.y * ratio);
+        if (framed) {
+          ctx.globalAlpha = Math.min(1, 0.6 + (0.4 * Math.max(0, zoom - 1)) / 3);
+          const b = 48 * scale;
+          ctx.drawImage(box, -b / 2, -b / 2, b, b);
+        }
+        // The heading as it looks on screen, which on a globe is not the compass angle.
+        const h = ((f.heading ?? 0) * Math.PI) / 180;
+        const ahead = map.project([
+          lng + (0.01 * Math.sin(h)) / Math.max(0.05, Math.cos((lat * Math.PI) / 180)),
+          lat + 0.01 * Math.cos(h),
+        ]);
+        ctx.rotate(Math.atan2(ahead.x - p.x, p.y - ahead.y));
+        ctx.globalAlpha = framed ? 1 : 0.85;
+        ctx.drawImage(image, -size / 2, -size / 2, size, size);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
-  // A new look replaces the whole style, so the layers go back in each time.
-  map.on('style.load', () => {
-    for (const { id, color } of LAYERS) {
-      const art = ART[id];
-      if (!map.hasImage(id)) {
-        if (art) map.addImage(id, art(), { pixelRatio: 2 });
-        else map.addImage(id, icon(color));
-      }
-      if (!map.getSource(id)) {
-        map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      }
-      // The corners stay square to the screen; only the plane inside turns.
-      if (art && !map.getLayer(`${id}-box`)) {
-        if (!map.hasImage(BOX_ID)) map.addImage(BOX_ID, corners(), { pixelRatio: 2 });
-        map.addLayer({
-          id: `${id}-box`,
-          type: 'symbol',
-          source: id,
-          layout: {
-            'icon-image': BOX_ID,
-            'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.42, 5, 0.75, 10, 1],
-            'icon-rotation-alignment': 'viewport',
-            'icon-allow-overlap': true,
-            'icon-ignore-placement': true,
-          },
-          paint: { 'icon-opacity': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 4, 1] },
-        });
-      }
-      if (!map.getLayer(id)) {
-        map.addLayer({
-          id,
-          type: 'symbol',
-          source: id,
-          layout: {
-            'icon-image': id,
-            'icon-size': art
-              ? ['interpolate', ['linear'], ['zoom'], 1, 0.42, 5, 0.75, 10, 1]
-              : ['interpolate', ['linear'], ['zoom'], 1, 0.4, 5, 0.7, 10, 1],
-            'icon-rotate': ['get', 'heading'],
-            'icon-rotation-alignment': 'map',
-            'icon-allow-overlap': true,
-            'icon-ignore-placement': true,
-          },
-          paint: { 'icon-opacity': art ? 1 : 0.85 },
-        });
-      }
-    }
-    draw();
-  });
+  // While the map moves or zooms, draw in the same frame as the map.
+  map.on('render', draw);
+  // While it is still, keep the planes gliding.
+  function animate(t: number): void {
+    if (on && !document.hidden && t - drawnAt >= IDLE_FRAME_MS) draw();
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
 
   async function load(): Promise<void> {
     window.clearTimeout(timer);
@@ -287,7 +301,7 @@ export function addPlanes(map: MapLibreMap): void {
     loading = true;
     let delay = RETRY_MS;
     try {
-      const res = await fetch('/api/flights');
+      const res = await fetch('/api/flights', { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (res.ok) {
         const data = (await res.json()) as Feed;
         if (data.total) {
@@ -301,10 +315,6 @@ export function addPlanes(map: MapLibreMap): void {
     loading = false;
     if (on && !document.hidden) timer = window.setTimeout(() => void load(), delay);
   }
-
-  window.setInterval(() => {
-    if (on && !document.hidden) draw();
-  }, TICK_MS);
 
   const button = document.createElement('button');
   button.id = 'planes';
