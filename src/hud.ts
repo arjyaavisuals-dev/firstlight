@@ -4,10 +4,10 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import './hud.css';
 import { createIntel } from './intel';
 
-type Key = 'planes' | 'wind' | 'temperature' | 'rain' | 'clouds' | 'bases' | 'fuds';
+type Key = 'planes' | 'wind' | 'temperature' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras';
 type State = 'wait' | 'load' | 'ok' | 'fail';
 
-const KEYS = ['planes', 'wind', 'temperature', 'rain', 'clouds', 'bases', 'fuds'] as const;
+const KEYS = ['planes', 'wind', 'temperature', 'rain', 'clouds', 'bases', 'fuds', 'cameras'] as const;
 const NAMES: Record<Key, string> = {
   planes: 'Aircraft',
   wind: 'Wind',
@@ -16,6 +16,7 @@ const NAMES: Record<Key, string> = {
   clouds: 'Clouds',
   bases: 'Military bases',
   fuds: 'Former defense sites',
+  cameras: 'Traffic cameras',
 };
 const SOURCES: Record<Key, string> = {
   planes: 'adsb.fi / adsb.lol',
@@ -25,9 +26,10 @@ const SOURCES: Record<Key, string> = {
   clouds: 'NOAA satellites',
   bases: 'MIRTA via USDOT BTS',
   fuds: 'USACE FUDS',
+  cameras: 'Nevada DOT',
 };
 /** The heading that opens each group of rows, above the first layer in it. */
-const GROUPS: Partial<Record<Key, string>> = { planes: 'Air traffic', wind: 'Weather', bases: 'Defense sites' };
+const GROUPS: Partial<Record<Key, string>> = { planes: 'Air traffic', wind: 'Weather', bases: 'Defense sites', cameras: 'Cameras' };
 const KINDS = [
   ['commercial_flights', 'Airline', '#ffffff'],
   ['private_flights', 'Private', '#ffd700'],
@@ -44,6 +46,8 @@ const ICONS: Record<Key, string> = {
   // A shield with a star.
   bases:
     '<path d="M12 2.8l7 2.6v5.6c0 4.4-2.9 8.2-7 9.8-4.1-1.6-7-5.4-7-9.8V5.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8.2l1.2 2.5 2.7.4-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.4z" fill="currentColor"/>',
+  cameras:
+    '<path d="M3 7h12v10H3zM15 10.5l6-3v9l-6-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7" cy="11" r="1.4" fill="currentColor"/>',
   // A dashed property line around a warning mark.
   fuds:
     '<path d="M4 7l8-4 8 4v10l-8 4-8-4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="3 2.4"/><path d="M12 8.5v4.5M12 15.6v.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
@@ -130,7 +134,7 @@ export function addHud(map: MapLibreMap): void {
                     ? 'Radar current'
                     : key === 'clouds'
                       ? 'Imagery current'
-                      : `${(counts[key] ?? 0).toLocaleString('en-US')} sites`;
+                      : `${(counts[key] ?? 0).toLocaleString('en-US')} ${key === 'cameras' ? 'cameras' : 'sites'}`;
     }
     intel.update({
       planesOn: active.planes,
@@ -192,7 +196,7 @@ export function addHud(map: MapLibreMap): void {
   // Temperature, Rain, Clouds and the defense layers draw through the map, so they report their own state.
   window.addEventListener('layer-status', event => {
     const { key, state: next, count } = (event as CustomEvent<{ key: Key; state: State; count?: number }>).detail;
-    if (key !== 'temperature' && key !== 'rain' && key !== 'clouds' && key !== 'bases' && key !== 'fuds') return;
+    if (key !== 'temperature' && key !== 'rain' && key !== 'clouds' && key !== 'bases' && key !== 'fuds' && key !== 'cameras') return;
     state[key] = next;
     if (typeof count === 'number') counts[key] = count;
     if (next === 'load') delete at[key];

@@ -1,0 +1,252 @@
+/* The video panel for a traffic camera. Same glass and cyan as the HUD. */
+#cam {
+  --line: rgba(130, 190, 215, 0.16);
+  --dim: rgba(150, 180, 195, 0.78);
+  --ink: #e3eef2;
+  --hot: #4fd8f5;
+  --warn: #ffad5c;
+  position: fixed;
+  z-index: 5;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  width: min(408px, calc(100vw - 32px));
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(12, 22, 32, 0.94), rgba(5, 10, 17, 0.94));
+  backdrop-filter: blur(18px);
+  box-shadow: inset 0 1px 0 rgba(190, 235, 250, 0.07), 0 24px 60px rgba(0, 0, 0, 0.55);
+  color: var(--dim);
+  font: 500 10px/1.5 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  scrollbar-width: thin;
+  animation: cam-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+#cam[hidden] { display: none; }
+
+#cam .cam-view {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #010306;
+}
+
+#cam .cam-view:fullscreen { aspect-ratio: auto; border-radius: 0; }
+
+#cam video,
+#cam .cam-view img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+#cam .cam-view [hidden] { display: none; }
+
+/* Viewfinder corners: they close in on the picture once it arrives. */
+#cam .cam-view::after {
+  content: '';
+  position: absolute;
+  inset: 16px;
+  pointer-events: none;
+  --c: rgba(79, 216, 245, 0.75);
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / 18px 1px,
+    linear-gradient(var(--c), var(--c)) 0 0 / 1px 18px,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 18px 1px,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 1px 18px,
+    linear-gradient(var(--c), var(--c)) 0 100% / 18px 1px,
+    linear-gradient(var(--c), var(--c)) 0 100% / 1px 18px,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 18px 1px,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 1px 18px;
+  background-repeat: no-repeat;
+  transition: inset 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+#cam[data-state='live'] .cam-view::after,
+#cam[data-state='still'] .cam-view::after { inset: 8px; }
+
+#cam .cam-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 32px;
+  text-align: center;
+  color: var(--ink);
+}
+
+#cam .cam-message:empty { display: none; }
+
+#cam .cam-status {
+  position: absolute;
+  z-index: 1;
+  left: 16px;
+  top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgba(3, 9, 17, 0.78);
+  backdrop-filter: blur(8px);
+  color: var(--ink);
+}
+
+#cam .cam-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+
+#cam[data-state='live'] .cam-status::before {
+  background: var(--hot);
+  box-shadow: 0 0 8px var(--hot);
+  animation: cam-pulse 1.8s ease-in-out infinite;
+}
+
+#cam[data-state='still'] .cam-status::before { background: var(--hot); }
+#cam[data-state='fail'] .cam-status::before { background: var(--warn); }
+
+#cam .cam-head {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: start;
+  gap: 6px;
+  padding: 12px 4px 10px 6px;
+}
+
+#cam h2 {
+  margin: 0;
+  font: 600 14px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+#cam .cam-head p { margin: 4px 0 0; }
+
+#cam button {
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: rgba(130, 190, 215, 0.06);
+  transition: background 0.18s, border-color 0.18s;
+}
+
+#cam button:hover {
+  background: rgba(79, 216, 245, 0.12);
+  border-color: rgba(79, 216, 245, 0.5);
+}
+
+#cam button:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 1px;
+}
+
+#cam .cam-head button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 9px;
+}
+
+#cam .cam-head svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#cam dl {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 6px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+#cam dl div:last-child { text-align: right; }
+#cam dt { font-size: 9px; }
+#cam dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+#cam h3 {
+  margin: 0 6px;
+  padding: 10px 0 4px;
+  border-top: 1px solid var(--line);
+  font: inherit;
+  font-size: 9px;
+}
+
+#cam .cam-near { display: grid; gap: 2px; }
+
+#cam .cam-near button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 6px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+
+#cam .cam-near span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#cam .cam-near span:last-child {
+  color: var(--hot);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes cam-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes cam-pulse {
+  50% { opacity: 0.35; }
+}
+
+@media (max-width: 767px) {
+  #cam {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-height: 76dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #cam,
+  #cam *,
+  #cam *::before,
+  #cam *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

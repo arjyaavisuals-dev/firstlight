@@ -61,6 +61,16 @@ off. The clouds thin out as you zoom in and are gone by street level. The
 browser fetches the imagery from NOAA itself, so this layer also works under
 `npm run dev`.
 
+## Traffic cameras
+
+Nevada DOT's public traffic cameras, about 600 of them, from nvroads.com (free,
+keyless), ported from Aegis Martin. Turn them on with the **Traffic cameras**
+row in the Data layers panel; it starts off. Click a dot to open the video
+panel. Video plays from NDOT's servers with hls.js, and a camera without a
+working stream shows its snapshot instead. The camera list comes through
+`api/cameras.ts`, a Vercel function, so like the planes the layer appears on the
+Vercel deployment or under `vercel dev`, not under plain `npm run dev`.
+
 ## Run it
 
 ```bash

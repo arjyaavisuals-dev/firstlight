@@ -1,0 +1,422 @@
+// The Traffic cameras layer: Nevada DOT's public cameras as dots on the globe,
+// and a video panel for the one you click. The list comes from api/cameras.ts.
+// Video plays straight from NDOT's HLS servers; a camera without a working
+// stream falls back to its JPEG snapshot, refreshed every few seconds.
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import './cameras.css';
+import type { SignalState } from './temperature-legend';
+
+type Camera = { id: number; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
+
+const SOURCE = 'cameras';
+const LAYERS = ['cameras-selected', 'cameras-glow', 'cameras-dot'];
+const REACH = 8;
+const RETRY_MS = 30_000;
+const SNAPSHOT_MS = 5_000;
+const STREAM_TIMEOUT_MS = 15_000;
+
+const report = (state: SignalState, count?: number) =>
+  window.dispatchEvent(new CustomEvent('layer-status', { detail: { key: 'cameras', state, count } }));
+
+function milesBetween(a: Camera, b: Camera): number {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
+  return 7917.6 * Math.asin(Math.sqrt(h));
+}
+
+function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed: () => void) {
+  const el = document.createElement('aside');
+  el.id = 'cam';
+  el.hidden = true;
+  el.setAttribute('role', 'dialog');
+  el.innerHTML = `
+    <div class="cam-view">
+      <video muted playsinline autoplay hidden></video>
+      <img alt="" referrerpolicy="no-referrer" hidden />
+      <p class="cam-message"></p>
+      <span class="cam-status" aria-live="polite"></span>
+    </div>
+    <div class="cam-head">
+      <div><h2></h2><p></p></div>
+      <button type="button" data-act="full" aria-label="Full screen" title="Full screen">
+        <svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+      </button>
+      <button type="button" data-act="close" aria-label="Close camera" title="Close (Esc)">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <dl>
+      <div><dt>Time in Nevada</dt><dd data-k="time"></dd></div>
+      <div><dt>Position</dt><dd data-k="at"></dd></div>
+    </dl>
+    <h3>Nearby cameras</h3>
+    <div class="cam-near"></div>`;
+  document.body.append(el);
+
+  const q = <T extends Element>(s: string) => el.querySelector<T>(s)!;
+  const view = q<HTMLElement>('.cam-view');
+  const video = q<HTMLVideoElement>('video');
+  const img = q<HTMLImageElement>('img');
+  const message = q<HTMLElement>('.cam-message');
+  const status = q<HTMLElement>('.cam-status');
+  const clock = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+
+  /** Undoes whatever the current feed started: players, timers, listeners. */
+  let stopFeed = () => {};
+  let clockTimer = 0;
+
+  function set(state: 'load' | 'live' | 'still' | 'fail', label: string, note = ''): void {
+    el.dataset.state = state;
+    status.textContent = label;
+    message.textContent = note;
+  }
+
+  function snapshot(cam: Camera): void {
+    stopFeed();
+    video.hidden = true;
+    if (!cam.image) {
+      img.hidden = true;
+      set('fail', 'No signal', 'This camera is not sending a picture right now. Try one nearby.');
+      return;
+    }
+    set('load', 'Connecting');
+    const show = () => {
+      img.hidden = false;
+      set('still', 'Snapshot');
+    };
+    const fail = () => {
+      img.hidden = true;
+      set('fail', 'No signal', 'This camera is not sending a picture right now. Try one nearby.');
+    };
+    const load = () => {
+      if (!document.hidden) img.src = `${cam.image}?t=${Date.now()}`;
+    };
+    img.addEventListener('load', show);
+    img.addEventListener('error', fail);
+    const timer = window.setInterval(load, SNAPSHOT_MS);
+    load();
+    stopFeed = () => {
+      window.clearInterval(timer);
+      img.removeEventListener('load', show);
+      img.removeEventListener('error', fail);
+      img.removeAttribute('src');
+      img.hidden = true;
+    };
+  }
+
+  function stream(cam: Camera, url: string): void {
+    stopFeed();
+    set('load', 'Connecting');
+    let gone = false;
+    let destroy = () => {};
+    const fallBack = () => {
+      if (!gone) snapshot(cam);
+    };
+    const playing = () => {
+      window.clearTimeout(timer);
+      video.hidden = false;
+      set('live', 'Live');
+    };
+    const timer = window.setTimeout(fallBack, STREAM_TIMEOUT_MS);
+    video.hidden = false;
+    video.addEventListener('playing', playing);
+    stopFeed = () => {
+      gone = true;
+      window.clearTimeout(timer);
+      video.removeEventListener('playing', playing);
+      video.removeEventListener('error', fallBack);
+      destroy();
+      video.removeAttribute('src');
+      video.load();
+      video.hidden = true;
+    };
+
+    // hls.js is only downloaded the first time someone opens a camera.
+    import('hls.js/light')
+      .then(({ default: Hls }) => {
+        if (gone) return;
+        if (Hls.isSupported()) {
+          const hls = new Hls();
+          destroy = () => hls.destroy();
+          hls.on(Hls.Events.ERROR, (_event, data) => {
+            if (data.fatal) fallBack();
+          });
+          hls.loadSource(url);
+          hls.attachMedia(video);
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.addEventListener('error', fallBack);
+          video.src = url;
+        } else {
+          fallBack();
+          return;
+        }
+        void video.play().catch(() => {});
+      })
+      .catch(fallBack);
+  }
+
+  function close(): void {
+    if (el.hidden) return;
+    stopFeed();
+    stopFeed = () => {};
+    window.clearInterval(clockTimer);
+    if (document.fullscreenElement === view) void document.exitFullscreen();
+    el.hidden = true;
+    closed();
+  }
+
+  function open(cam: Camera): void {
+    q('h2').textContent = cam.name;
+    q('.cam-head p').textContent = cam.road && cam.road !== cam.name ? `${cam.road}, Nevada DOT` : 'Nevada DOT';
+    q('[data-k="at"]').textContent = `${cam.lat.toFixed(4)}, ${cam.lng.toFixed(4)}`;
+    el.setAttribute('aria-label', `Traffic camera: ${cam.name}`);
+    const tick = () => {
+      q('[data-k="time"]').textContent = clock.format(Date.now());
+    };
+    tick();
+    window.clearInterval(clockTimer);
+    clockTimer = window.setInterval(tick, 1000);
+
+    const near = all()
+      .filter(c => c.id !== cam.id)
+      .map(c => ({ c, miles: milesBetween(cam, c) }))
+      .sort((a, b) => a.miles - b.miles)
+      .slice(0, 3);
+    q('.cam-near').replaceChildren(
+      ...near.map(({ c, miles }) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.title = c.name;
+        const name = document.createElement('span');
+        name.textContent = c.name;
+        const far = document.createElement('span');
+        far.textContent = `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
+        b.append(name, far);
+        b.addEventListener('click', () => select(c));
+        return b;
+      }),
+    );
+
+    el.hidden = false;
+    if (cam.video) stream(cam, cam.video);
+    else snapshot(cam);
+  }
+
+  q('[data-act="close"]').addEventListener('click', close);
+  const full = q<HTMLButtonElement>('[data-act="full"]');
+  full.hidden = !document.fullscreenEnabled;
+  full.addEventListener('click', () => void view.requestFullscreen().catch(() => {}));
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !document.fullscreenElement) close();
+  });
+
+  return { open, close };
+}
+
+export function addCameras(map: MapLibreMap): void {
+  let on = false;
+  let ready = false;
+  let loading = false;
+  let retryTimer = 0;
+  let cameras: Camera[] = [];
+  let selected = -1;
+  let hovering = false;
+
+  const panel = createPanel(
+    () => cameras,
+    cam => {
+      choose(cam);
+      map.easeTo({ center: [cam.lng, cam.lat], duration: 700 });
+    },
+    () => {
+      selected = -1;
+      mark();
+    },
+  );
+
+  function mark(): void {
+    if (map.getLayer('cameras-selected')) map.setFilter('cameras-selected', ['==', ['get', 'id'], selected]);
+  }
+
+  function choose(cam: Camera): void {
+    selected = cam.id;
+    mark();
+    panel.open(cam);
+  }
+
+  function ensure(): void {
+    const data = {
+      type: 'FeatureCollection' as const,
+      features: cameras.map(c => ({
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [c.lng, c.lat] },
+        properties: { id: c.id },
+      })),
+    };
+    const source = map.getSource<GeoJSONSource>(SOURCE);
+    if (source) source.setData(data);
+    else
+      map.addSource(SOURCE, {
+        type: 'geojson',
+        data,
+        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>',
+      });
+    if (!map.getLayer('cameras-selected'))
+      map.addLayer({
+        id: 'cameras-selected',
+        type: 'circle',
+        source: SOURCE,
+        filter: ['==', ['get', 'id'], selected],
+        paint: {
+          'circle-radius': 14,
+          'circle-color': 'rgba(79, 216, 245, 0.12)',
+          'circle-stroke-color': '#4fd8f5',
+          'circle-stroke-width': 1.5,
+        },
+      });
+    if (!map.getLayer('cameras-glow'))
+      map.addLayer({
+        id: 'cameras-glow',
+        type: 'circle',
+        source: SOURCE,
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 4, 12, 13],
+          'circle-color': '#4fd8f5',
+          'circle-opacity': 0.2,
+          'circle-blur': 0.8,
+        },
+      });
+    if (!map.getLayer('cameras-dot'))
+      map.addLayer({
+        id: 'cameras-dot',
+        type: 'circle',
+        source: SOURCE,
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 1.8, 12, 6],
+          'circle-color': '#4fd8f5',
+          'circle-stroke-color': '#03111a',
+          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 12, 1.5],
+        },
+      });
+  }
+
+  async function load(): Promise<void> {
+    if (cameras.length) {
+      ensure();
+      report('ok', cameras.length);
+      return;
+    }
+    if (loading) return;
+    loading = true;
+    report('load');
+    window.clearTimeout(retryTimer);
+    try {
+      const res = await fetch('/api/cameras', { signal: AbortSignal.timeout(45_000) });
+      if (!res.ok) throw new Error(String(res.status));
+      const body: unknown = await res.json();
+      if (!Array.isArray(body) || !body.length) throw new Error('no cameras');
+      cameras = body as Camera[];
+      if (on) {
+        ensure();
+        report('ok', cameras.length);
+      }
+    } catch (e) {
+      console.warn('[cameras]', e);
+      if (on) {
+        report('fail');
+        retryTimer = window.setTimeout(() => void load(), RETRY_MS);
+      }
+    } finally {
+      loading = false;
+    }
+  }
+
+  function start(): void {
+    void load();
+    // Every camera is in Nevada: go there, unless the view is already on it.
+    const { lng, lat } = map.getCenter();
+    if (map.getZoom() < 4.5 || lng < -120.5 || lng > -113.5 || lat < 34.5 || lat > 42.5) {
+      window.dispatchEvent(new Event('stop-spin'));
+      map.flyTo({ center: [-116.8, 38.8], zoom: 5.4, duration: 2200 });
+    }
+  }
+
+  function stop(): void {
+    window.clearTimeout(retryTimer);
+    panel.close();
+    if (hovering) map.getCanvas().style.cursor = '';
+    hovering = false;
+    for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id);
+    if (map.getSource(SOURCE)) map.removeSource(SOURCE);
+  }
+
+  /** The camera under a point, if any. */
+  function pick(point: { x: number; y: number }): Camera | undefined {
+    if (!on || !map.getLayer('cameras-dot')) return undefined;
+    const hits = map.queryRenderedFeatures(
+      [
+        [point.x - REACH, point.y - REACH],
+        [point.x + REACH, point.y + REACH],
+      ],
+      { layers: ['cameras-dot'] },
+    );
+    let best: Camera | undefined;
+    let bestDistance = Infinity;
+    for (const hit of hits) {
+      const cam = cameras.find(c => c.id === hit.properties?.id);
+      if (!cam) continue;
+      const p = map.project([cam.lng, cam.lat]);
+      const d = Math.hypot(p.x - point.x, p.y - point.y);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = cam;
+      }
+    }
+    return best;
+  }
+
+  map.once('style.load', () => {
+    ready = true;
+    if (on) start();
+  });
+  map.on('style.load', () => {
+    if (ready && on && cameras.length) ensure();
+  });
+
+  map.on('mousemove', e => {
+    if (!on) return;
+    if (pick(e.point)) {
+      map.getCanvas().style.cursor = 'pointer';
+      hovering = true;
+    } else if (hovering) {
+      map.getCanvas().style.cursor = '';
+      hovering = false;
+    }
+  });
+
+  map.on('click', e => {
+    const cam = pick(e.point);
+    if (cam) choose(cam);
+  });
+
+  const button = document.createElement('button');
+  button.id = 'cameras';
+  button.type = 'button';
+  button.textContent = 'Traffic cameras';
+  button.setAttribute('aria-pressed', 'false');
+  button.addEventListener('click', () => {
+    on = !on;
+    button.setAttribute('aria-pressed', String(on));
+    if (!ready) return;
+    if (on) start();
+    else stop();
+  });
+  document.body.append(button);
+}

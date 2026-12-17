@@ -8,7 +8,8 @@
     "api/flights.ts": { "maxDuration": 60 },
     "api/temperature.ts": { "maxDuration": 60 },
     "api/bases.ts": { "maxDuration": 30 },
-    "api/fuds.ts": { "maxDuration": 30 }
+    "api/fuds.ts": { "maxDuration": 30 },
+    "api/cameras.ts": { "maxDuration": 30 }
   },
   "headers": [
     {

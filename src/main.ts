@@ -2,6 +2,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { addHud } from './hud';
+import { addCameras } from './cameras';
 import { addClouds } from './clouds';
 import { addPlanes } from './planes';
 import { addRain } from './rain';
@@ -39,6 +40,7 @@ addClouds(map);
 addTemperature(map);
 addBases(map);
 addFuds(map);
+addCameras(map);
 
 // A new style comes in flat: make it a globe again.
 map.on('style.load', () => map.setProjection({ type: 'globe' }));
@@ -49,6 +51,8 @@ map.on('error', e => console.warn('[earth]', e.error?.message ?? e));
 
 let spinning = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stopSpinning = () => { spinning = false; };
+// A layer that flies the camera somewhere stops the turning first.
+window.addEventListener('stop-spin', stopSpinning);
 const surface = map.getCanvasContainer();
 for (const type of ['pointerdown', 'wheel', 'touchstart']) {
   surface.addEventListener(type, stopSpinning, { passive: true });
