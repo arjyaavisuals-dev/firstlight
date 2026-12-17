@@ -67,6 +67,65 @@ function icon(color: string, size = 24): ImageData {
   return ctx.getImageData(0, 0, size, size);
 }
 
+/**
+ * The commercial airliner: the `airliner` glyph from God's Eye View
+ * (src/data/aircraftIconArt.js), Copyright (c) 2026 Bilawal Sidhu, MIT License:
+ * https://github.com/bilawalsidhu/gods-eye-view
+ * Nose up, centred in a 96-unit box.
+ */
+const AIRLINER_BODY =
+  'M0,-42 C 3.8,-40 4.6,-34 4.6,-26 L 4.6,-14 L 32,4 L 34,6 L 34,10 L 31.4,9.2 L 4.6,2.4 ' +
+  'L 4.2,20 L 14,28 L 14,32 L 0,28.6 L -14,32 L -14,28 L -4.2,20 ' +
+  'L -4.6,2.4 L -31.4,9.2 L -34,10 L -34,6 L -32,4 L -4.6,-14 L -4.6,-26 C -4.6,-34 -3.8,-40 0,-42 Z';
+const AIRLINER_DETAILS =
+  'M-15.5,-1.5 l3,7.6 4,-1.4 -1.5,-8.4 Z M15.5,-1.5 l-3,7.6 -4,-1.4 1.5,-8.4 Z ' +
+  'M-1.6,33.5 L 1.6,33.5 L 1.6,40 L -1.6,40 Z';
+
+function airliner(): ImageData {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.translate(size / 2, size / 2);
+  ctx.scale(size / 100, size / 100);
+  const body = new Path2D(AIRLINER_BODY);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.lineWidth = 1.4;
+  ctx.lineJoin = 'round';
+  // A soft dark shadow keeps the white plane readable on the Light map.
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 3;
+  ctx.fill(body);
+  ctx.shadowColor = 'transparent';
+  ctx.stroke(body);
+  ctx.fill(new Path2D(AIRLINER_DETAILS));
+  return ctx.getImageData(0, 0, size, size);
+}
+
+/** Four glowing cyan corners, drawn around each commercial plane. */
+function corners(): ImageData {
+  const size = 96;
+  const a = 14, b = size - a, arm = 17;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const path = new Path2D(
+    `M${a},${a + arm} V${a} H${a + arm} M${b - arm},${a} H${b} V${a + arm} ` +
+    `M${b},${b - arm} V${b} H${b - arm} M${a + arm},${b} H${a} V${b - arm}`,
+  );
+  ctx.strokeStyle = '#5fe8ff';
+  ctx.shadowColor = '#00d4ff';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 2.6;
+  ctx.stroke(path);
+  ctx.shadowBlur = 4;
+  ctx.stroke(path);
+  return ctx.getImageData(0, 0, size, size);
+}
+
+const BOX_ID = 'fl-commercial-box';
+
 export function addPlanes(map: MapLibreMap): void {
   let on = true;
   let feed: Feed = {};
@@ -134,9 +193,30 @@ export function addPlanes(map: MapLibreMap): void {
   // A new look replaces the whole style, so the layers go back in each time.
   map.on('style.load', () => {
     for (const { id, color } of LAYERS) {
-      if (!map.hasImage(id)) map.addImage(id, icon(color));
+      const commercial = id === 'fl-commercial';
+      if (!map.hasImage(id)) {
+        if (commercial) map.addImage(id, airliner(), { pixelRatio: 2 });
+        else map.addImage(id, icon(color));
+      }
       if (!map.getSource(id)) {
         map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      }
+      // The corners stay square to the screen; only the plane inside turns.
+      if (commercial && !map.getLayer(BOX_ID)) {
+        if (!map.hasImage(BOX_ID)) map.addImage(BOX_ID, corners(), { pixelRatio: 2 });
+        map.addLayer({
+          id: BOX_ID,
+          type: 'symbol',
+          source: id,
+          layout: {
+            'icon-image': BOX_ID,
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.42, 5, 0.75, 10, 1],
+            'icon-rotation-alignment': 'viewport',
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          },
+          paint: { 'icon-opacity': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 4, 1] },
+        });
       }
       if (!map.getLayer(id)) {
         map.addLayer({
@@ -145,13 +225,15 @@ export function addPlanes(map: MapLibreMap): void {
           source: id,
           layout: {
             'icon-image': id,
-            'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.4, 5, 0.7, 10, 1],
+            'icon-size': commercial
+              ? ['interpolate', ['linear'], ['zoom'], 1, 0.42, 5, 0.75, 10, 1]
+              : ['interpolate', ['linear'], ['zoom'], 1, 0.4, 5, 0.7, 10, 1],
             'icon-rotate': ['get', 'heading'],
             'icon-rotation-alignment': 'map',
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
           },
-          paint: { 'icon-opacity': 0.85 },
+          paint: { 'icon-opacity': commercial ? 1 : 0.85 },
         });
       }
     }
