@@ -4,11 +4,16 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import './hud.css';
 import { createIntel } from './intel';
 
-type Key = 'planes' | 'wind';
+type Key = 'planes' | 'wind' | 'temperature';
 type State = 'wait' | 'load' | 'ok' | 'fail';
 
-const NAMES: Record<Key, string> = { planes: 'Aircraft', wind: 'Wind' };
-const SOURCES: Record<Key, string> = { planes: 'adsb.fi / adsb.lol', wind: 'NOAA GFS 10 m' };
+const KEYS = ['planes', 'wind', 'temperature'] as const;
+const NAMES: Record<Key, string> = { planes: 'Aircraft', wind: 'Wind', temperature: 'Temperature' };
+const SOURCES: Record<Key, string> = {
+  planes: 'adsb.fi / adsb.lol',
+  wind: 'NOAA GFS 10 m',
+  temperature: 'NOAA GFS 2 m',
+};
 const KINDS = [
   ['commercial_flights', 'Airline', '#ffffff'],
   ['private_flights', 'Private', '#ffd700'],
@@ -18,10 +23,12 @@ const KINDS = [
 const ICONS: Record<Key, string> = {
   planes: '<path d="M12 2l1.5 2v5l8 5v2l-8-2.5V19l2.5 2v1L12 21l-4 1v-1l2.5-2v-5.500L2.500 16v-2l8-5V4z"/>',
   wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  temperature:
+    '<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
 };
 
 export function addHud(map: MapLibreMap): void {
-  const state: Record<Key, State> = { planes: 'wait', wind: 'wait' };
+  const state: Record<Key, State> = { planes: 'wait', wind: 'wait', temperature: 'wait' };
   const at: Partial<Record<Key, number>> = {};
   let total = 0;
   let military = 0;
@@ -54,8 +61,8 @@ export function addHud(map: MapLibreMap): void {
     const now = Date.now();
     const busy: string[] = [];
     const failed: string[] = [];
-    const active: Record<Key, boolean> = { planes: false, wind: false };
-    for (const key of ['planes', 'wind'] as const) {
+    const active: Record<Key, boolean> = { planes: false, wind: false, temperature: false };
+    for (const key of KEYS) {
       const button = document.getElementById(key);
       if (!button) continue;
       const on = button.getAttribute('aria-pressed') === 'true';
@@ -65,13 +72,16 @@ export function addHud(map: MapLibreMap): void {
       if (on && s === 'fail') failed.push(NAMES[key]);
       const stamp = at[key];
       const age = stamp ? Math.round((now - stamp) / 1000) : 0;
+      const ago = age < 60 ? `${age}s` : `${Math.floor(age / 60)}m`;
       const value = key === 'planes' ? `${total.toLocaleString('en-US')} tracked` : `peak ${peak} m/s`;
       button.querySelector('small')!.textContent = !on
         ? 'Standby'
         : s === 'fail'
           ? 'No signal, retrying'
           : stamp
-            ? `${value}, ${age < 60 ? `${age}s` : `${Math.floor(age / 60)}m`} ago`
+            ? key === 'temperature'
+              ? 'Field current'
+              : `${value}, ${ago} ago`
             : 'Acquiring';
     }
     intel.update({
@@ -131,9 +141,19 @@ export function addHud(map: MapLibreMap): void {
     }
   };
 
+  // The Temperature layer draws through the map, not through fetch, so it reports its own state.
+  window.addEventListener('layer-status', event => {
+    const { key, state: next } = (event as CustomEvent<{ key: Key; state: State }>).detail;
+    if (key !== 'temperature') return;
+    state[key] = next;
+    if (next === 'load') delete at[key];
+    if (next === 'ok') at[key] = Date.now();
+    render();
+  });
+
   // The layers and look buttons are created right after this call: collect them then.
   queueMicrotask(() => {
-    for (const key of ['planes', 'wind'] as const) {
+    for (const key of KEYS) {
       const button = document.getElementById(key);
       if (!button) continue;
       button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[key]}</svg>

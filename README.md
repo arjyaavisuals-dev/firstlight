@@ -1,6 +1,6 @@
 # Earth
 
-A full-screen 3D globe with three looks and a live plane layer.
+A full-screen 3D globe with three looks and live plane, wind and temperature layers.
 
 It turns slowly until you touch it. Drag to turn it, scroll or pinch to zoom.
 
@@ -21,6 +21,24 @@ The **Planes** button turns the layer on and off. The data comes through
 `api/flights.ts`, a Vercel function, so planes appear on the Vercel deployment
 or under `vercel dev`, not under plain `npm run dev`. The first load after a
 cold start can take up to a minute.
+
+## Temperature
+
+Current air temperature, 2 m above ground, as a smooth colour field over the
+globe. It comes from the NOAA GFS model (free, keyless) and is ported from
+Aegis Martin. Turn it on with the **Temperature** row in the Data layers panel;
+it starts off.
+
+While it is on, a scale docks on the right: a ruler in degrees C or F (the
+switch is remembered), the colour bar, named bands from extreme cold to
+extreme heat, a dashed line at freezing, an opacity control, and the GFS run
+the field comes from. On a phone it shrinks to the ruler and the bar.
+
+The tiles are painted by `api/temperature.ts`, a Vercel function, so like the
+planes the layer appears on the Vercel deployment or under `vercel dev`, not
+under plain `npm run dev`. The colour ramp is in two places, that function
+and `src/temperature-scale.ts`, which draws the bar: change both together so
+the bar and the map keep agreeing.
 
 ## Run it
 

@@ -1,0 +1,407 @@
+/* The temperature scale. It sits on the right edge, a chamfered instrument:
+   a ruler, the colour bar and the named bands, with the freezing line drawn
+   across all three. Same glass and cyan as the left-hand HUD. */
+
+#thermo {
+  --line: rgba(130, 190, 215, 0.16);
+  --dim: rgba(150, 180, 195, 0.66);
+  --ink: #e3eef2;
+  --hot: #4fd8f5;
+  --scale: clamp(150px, 38vh, 300px);
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  top: 50%;
+  z-index: 1;
+  width: 212px;
+  padding: 1px;
+  transform: translateY(-50%);
+  /* The 1 px edge: lit along the top, quiet below. */
+  background: linear-gradient(180deg, rgba(79, 216, 245, 0.6), var(--line) 38%, var(--line));
+  /* Two corners cut at 45 degrees. */
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+}
+
+#thermo[hidden] {
+  display: none;
+}
+
+#thermo .thermo-in {
+  padding: 14px 14px 12px;
+  background: linear-gradient(180deg, rgba(12, 22, 32, 0.9), rgba(5, 10, 17, 0.92));
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+  font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  user-select: none;
+}
+
+#thermo header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#thermo h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+#thermo header p {
+  margin: 2px 0 0;
+  font-size: 9px;
+}
+
+/* Degrees C or F */
+#thermo .thermo-units {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+#thermo .thermo-units button {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 20px;
+  font-size: 10px;
+  color: var(--dim);
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+
+#thermo .thermo-units button + button {
+  border-left: 1px solid var(--line);
+}
+
+#thermo .thermo-units button:hover {
+  color: var(--ink);
+}
+
+#thermo .thermo-units button[aria-pressed='true'] {
+  color: var(--hot);
+  background: rgba(79, 216, 245, 0.14);
+}
+
+#thermo .thermo-units button:focus-visible,
+#thermo input[type='range']:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The scale: ruler, bar, bands. Every mark is placed by its percentage of the height. */
+#thermo .thermo-scale {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px 14px 1fr;
+  column-gap: 6px;
+  height: var(--scale);
+  margin: 18px 0 16px;
+}
+
+#thermo .thermo-ruler,
+#thermo .thermo-bands {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#thermo .thermo-ruler li,
+#thermo .thermo-bands li {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+#thermo .thermo-ruler span,
+#thermo .thermo-bands span {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#thermo .thermo-ruler li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 3px;
+  height: 1px;
+  background: rgba(190, 235, 250, 0.45);
+}
+
+#thermo .thermo-ruler li.major::after {
+  width: 6px;
+  background: rgba(190, 235, 250, 0.8);
+}
+
+#thermo .thermo-ruler span {
+  right: 10px;
+  font-size: 9px;
+  color: var(--dim);
+}
+
+#thermo .thermo-bands li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -6px;
+  width: 6px;
+  height: 1px;
+  background: rgba(190, 235, 250, 0.45);
+}
+
+#thermo .thermo-bands span {
+  left: 4px;
+  font-size: 10px;
+  color: var(--ink);
+}
+
+#thermo .thermo-bands li.datum::before {
+  background: var(--hot);
+}
+
+#thermo .thermo-bands li.datum span {
+  font-weight: 600;
+  color: var(--hot);
+}
+
+#thermo .thermo-bar {
+  position: relative;
+  box-shadow: 0 0 0 1px rgba(190, 235, 250, 0.2), 0 0 18px rgba(79, 216, 245, 0.12);
+}
+
+/* Turning the layer on charges the bar from cold to hot, a bright edge leading. */
+#thermo .thermo-fill {
+  position: absolute;
+  inset: 0;
+  animation: thermo-charge 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+#thermo .thermo-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -5px;
+  right: -5px;
+  height: 1px;
+  background: #e8fbff;
+  box-shadow: 0 0 8px var(--hot);
+  opacity: 0;
+  animation: thermo-edge 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* Freezing, across the ruler, the bar and the band's leader. */
+#thermo .thermo-datum {
+  position: absolute;
+  left: 24px;
+  width: 32px;
+  height: 0;
+  border-top: 1px dashed #e8fbff;
+  pointer-events: none;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+}
+
+/* Opacity */
+#thermo .thermo-opacity {
+  display: grid;
+  grid-template-columns: auto 1fr 4ch;
+  align-items: center;
+  gap: 10px;
+}
+
+#thermo .thermo-opacity output {
+  text-align: right;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+#thermo input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+#thermo input[type='range']::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(90deg, var(--hot) var(--fill, 50%), var(--line) var(--fill, 50%));
+}
+
+#thermo input[type='range']::-moz-range-track {
+  height: 2px;
+  background: var(--line);
+}
+
+#thermo input[type='range']::-moz-range-progress {
+  height: 2px;
+  background: var(--hot);
+}
+
+#thermo input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 6px;
+  height: 14px;
+  margin-top: -6px;
+  border: 1px solid var(--hot);
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 8px rgba(79, 216, 245, 0.6);
+}
+
+#thermo input[type='range']::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 6px;
+  height: 14px;
+  border: 1px solid var(--hot);
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 8px rgba(79, 216, 245, 0.6);
+}
+
+/* Signal, source, model run */
+#thermo .thermo-meta {
+  display: grid;
+  grid-template-columns: 66px 1fr;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+#thermo .thermo-meta dt,
+#thermo .thermo-meta dd {
+  margin: 0;
+  font-size: 9px;
+}
+
+#thermo .thermo-meta dd {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+#thermo .thermo-state i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--hot);
+  box-shadow: 0 0 8px var(--hot);
+}
+
+#thermo .thermo-state[data-state='load'] i {
+  animation: thermo-pulse 1.2s ease-in-out infinite;
+}
+
+#thermo .thermo-state[data-state='fail'] {
+  color: #ffad5c;
+}
+
+#thermo .thermo-state[data-state='fail'] i {
+  background: #ffad5c;
+  box-shadow: 0 0 8px #ffad5c;
+}
+
+@keyframes thermo-charge {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes thermo-edge {
+  from {
+    top: 100%;
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    top: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes thermo-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #thermo *,
+  #thermo *::before,
+  #thermo *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Short screens: drop the model details, keep the scale. */
+@media (max-height: 520px) {
+  #thermo .thermo-meta {
+    display: none;
+  }
+}
+
+/* Phones: a slim strip, ruler and bar only, clear of the card at the bottom left. */
+@media (max-width: 767px) {
+  #thermo {
+    width: 112px;
+    --scale: clamp(150px, 32vh, 240px);
+  }
+
+  #thermo .thermo-in {
+    padding: 12px 10px 10px;
+  }
+
+  #thermo header {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  #thermo header p,
+  #thermo .thermo-bands,
+  #thermo .thermo-meta,
+  #thermo .thermo-opacity > span,
+  #thermo .thermo-opacity output {
+    display: none;
+  }
+
+  #thermo .thermo-scale {
+    grid-template-columns: 30px 14px;
+    margin: 16px 0 12px;
+  }
+
+  #thermo .thermo-datum {
+    width: 26px;
+  }
+
+  #thermo .thermo-opacity {
+    grid-template-columns: 1fr;
+  }
+}

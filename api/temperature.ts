@@ -1,0 +1,480 @@
+// Global 2 m air temperature from NOAA GFS, painted as map tiles. Ported from
+// Aegis Martin (MIT License): src/lib/temperature-field.ts and
+// src/app/api/temperature/tile/route.ts, with the GRIB2 reader from
+// src/lib/wind-field.ts, in one file so this Vercel function at
+// /api/temperature has no local imports. The PNG encoder is new: it uses the
+// CompressionStream the runtime already has, so there is nothing to install.
+//
+// The colour ramp below is also in src/temperature-scale.ts, which draws the
+// scale beside the map. Change the two together.
+//
+//   GET /api/temperature?z=&x=&y=   one 256 px PNG tile
+//   GET /api/temperature            which GFS run the field comes from
+
+export interface GribField {
+  /** WMO parameter category and number: 0/0 is temperature. */
+  category: number;
+  parameter: number;
+  ni: number;
+  nj: number;
+  la1: number;
+  lo1: number;
+  di: number;
+  dj: number;
+  values: Float32Array;
+}
+
+/** GRIB2 stores signed integers as sign and magnitude, not two's complement. */
+function signMag(value: number, bits: number): number {
+  const top = 2 ** (bits - 1);
+  return value >= top ? -(value - top) : value;
+}
+
+class Bits {
+  private bit = 0;
+  private buf: Uint8Array;
+  private byte: number;
+  constructor(buf: Uint8Array, byte: number) {
+    this.buf = buf;
+    this.byte = byte;
+  }
+  read(n: number): number {
+    let out = 0;
+    for (let i = 0; i < n; i++) {
+      const b = (this.buf[this.byte] >> (7 - this.bit)) & 1;
+      out = out * 2 + b;
+      if (++this.bit === 8) { this.bit = 0; this.byte++; }
+    }
+    return out;
+  }
+  align(): void {
+    if (this.bit) { this.bit = 0; this.byte++; }
+  }
+}
+
+function readUint(buf: Uint8Array, at: number, n: number): number {
+  let out = 0;
+  for (let i = 0; i < n; i++) out = out * 256 + buf[at + i];
+  return out;
+}
+
+/** Template 5.3 / 7.3: grouped values, then the spatial differencing undone. */
+function unpackComplex(buf: Uint8Array, s5: number, s7: number, s7len: number): Float32Array {
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const count = readUint(buf, s5 + 5, 4);
+  const R = view.getFloat32(s5 + 11);
+  const E = signMag(readUint(buf, s5 + 15, 2), 16);
+  const D = signMag(readUint(buf, s5 + 17, 2), 16);
+  const refBits = buf[s5 + 19];
+  const missingMgmt = buf[s5 + 22];
+  const NG = readUint(buf, s5 + 31, 4);
+  const widthRef = buf[s5 + 35];
+  const widthBits = buf[s5 + 36];
+  const lenRef = readUint(buf, s5 + 37, 4);
+  const lenInc = buf[s5 + 41];
+  const lastLen = readUint(buf, s5 + 42, 4);
+  const lenBits = buf[s5 + 46];
+  const order = buf[s5 + 47];
+  const extraOctets = buf[s5 + 48];
+  if (missingMgmt !== 0) throw new Error('GRIB2: missing-value groups are not supported');
+  if (order !== 1 && order !== 2) throw new Error(`GRIB2: spatial differencing order ${order}`);
+
+  let at = s7 + 5;
+  const extra = (): number => {
+    const v = signMag(readUint(buf, at, extraOctets), extraOctets * 8);
+    at += extraOctets;
+    return v;
+  };
+  const ival1 = extra();
+  const ival2 = order === 2 ? extra() : 0;
+  const minsd = extra();
+
+  const bits = new Bits(buf, at);
+  const refs = new Array<number>(NG);
+  for (let g = 0; g < NG; g++) refs[g] = bits.read(refBits);
+  bits.align();
+  const widths = new Array<number>(NG);
+  for (let g = 0; g < NG; g++) widths[g] = widthRef + bits.read(widthBits);
+  bits.align();
+  const lens = new Array<number>(NG);
+  for (let g = 0; g < NG; g++) lens[g] = lenRef + lenInc * bits.read(lenBits);
+  lens[NG - 1] = lastLen;
+  bits.align();
+
+  const ifld = new Float64Array(count);
+  let n = 0;
+  for (let g = 0; g < NG; g++) {
+    const w = widths[g];
+    for (let k = 0; k < lens[g] && n < count; k++) ifld[n++] = refs[g] + (w ? bits.read(w) : 0);
+  }
+  if (n !== count) throw new Error(`GRIB2: unpacked ${n} of ${count} values`);
+  if (at > s7 + s7len) throw new Error('GRIB2: data section overrun');
+
+  if (order === 1) {
+    ifld[0] = ival1;
+    for (let i = 1; i < count; i++) ifld[i] = ifld[i] + minsd + ifld[i - 1];
+  } else {
+    ifld[0] = ival1;
+    ifld[1] = ival2;
+    for (let i = 2; i < count; i++) ifld[i] = ifld[i] + minsd + 2 * ifld[i - 1] - ifld[i - 2];
+  }
+
+  const out = new Float32Array(count);
+  const bin = 2 ** E;
+  const dec = 10 ** -D;
+  for (let i = 0; i < count; i++) out[i] = (R + ifld[i] * bin) * dec;
+  return out;
+}
+
+/** Every field in a GRIB2 file, one per message. */
+export function decodeGrib2(input: Uint8Array): GribField[] {
+  const buf = input;
+  const fields: GribField[] = [];
+  let offset = 0;
+  while (offset + 16 <= buf.length) {
+    if (String.fromCharCode(buf[offset], buf[offset + 1], buf[offset + 2], buf[offset + 3]) !== 'GRIB') {
+      throw new Error(`GRIB2: no message at byte ${offset}`);
+    }
+    if (buf[offset + 7] !== 2) throw new Error('GRIB2: not edition 2');
+    const total = readUint(buf, offset + 8, 8);
+    const end = offset + total;
+    let p = offset + 16;
+    let grid: Omit<GribField, 'category' | 'parameter' | 'values'> | null = null;
+    let category = -1;
+    let parameter = -1;
+    let s5 = -1;
+    while (p + 5 <= end - 4) {
+      const len = readUint(buf, p, 4);
+      const num = buf[p + 4];
+      if (num === 3) {
+        const template = readUint(buf, p + 12, 2);
+        if (template !== 0) throw new Error(`GRIB2: grid template ${template}`);
+        if (buf[p + 71] !== 0) throw new Error('GRIB2: unexpected scanning mode');
+        grid = {
+          ni: readUint(buf, p + 30, 4),
+          nj: readUint(buf, p + 34, 4),
+          la1: signMag(readUint(buf, p + 46, 4), 32) / 1e6,
+          lo1: signMag(readUint(buf, p + 50, 4), 32) / 1e6,
+          di: readUint(buf, p + 63, 4) / 1e6,
+          dj: readUint(buf, p + 67, 4) / 1e6,
+        };
+      } else if (num === 4) {
+        category = buf[p + 9];
+        parameter = buf[p + 10];
+      } else if (num === 5) {
+        const template = readUint(buf, p + 9, 2);
+        if (template !== 3) throw new Error(`GRIB2: data template ${template}`);
+        s5 = p;
+      } else if (num === 6) {
+        if (buf[p + 5] !== 255) throw new Error('GRIB2: bitmaps are not supported');
+      } else if (num === 7) {
+        if (!grid || s5 < 0) throw new Error('GRIB2: data before its grid');
+        fields.push({ ...grid, category, parameter, values: unpackComplex(buf, s5, p, len) });
+      }
+      p += len;
+    }
+    offset = end;
+  }
+  return fields;
+}
+
+/* ── The field ──────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * The data is a coarse, regular lat/lng grid of 2 m air temperatures. A tile is
+ * painted by reading the grid straight at each pixel (bilinear, wrapping at the
+ * antimeridian) and colouring it, so the field is smooth at any zoom and needs
+ * no intermediate image, land mask or reprojection step.
+ */
+
+/** Degrees between grid points: the grid of the GFS file downloaded below. */
+export const GRID_STEP = 1;
+/** The grid, and the field, stop at this latitude either side of the equator. */
+export const LAT_MAX = 80;
+export const TILE = 256;
+
+export type Rgb = [number, number, number];
+
+/** C to colour. Cold blues and violets, a pale middle, then oranges to dark red. */
+export const RAMP: ReadonlyArray<readonly [number, Rgb]> = [
+  [-40, [58, 12, 120]],
+  [-25, [48, 60, 170]],
+  [-10, [40, 130, 220]],
+  [0, [120, 200, 240]],
+  [10, [150, 225, 170]],
+  [18, [250, 245, 200]],
+  [25, [250, 200, 90]],
+  [32, [240, 120, 40]],
+  [40, [200, 30, 30]],
+  [48, [120, 0, 30]],
+];
+
+/** The ramp's colour at a temperature; beyond either end, the end colour. */
+export function colorAt(t: number): Rgb {
+  if (t <= RAMP[0][0]) return [...RAMP[0][1]];
+  const last = RAMP[RAMP.length - 1];
+  if (t >= last[0]) return [...last[1]];
+  for (let i = 1; i < RAMP.length; i++) {
+    const [t1, c1] = RAMP[i];
+    if (t > t1) continue;
+    const [t0, c0] = RAMP[i - 1];
+    const f = (t - t0) / (t1 - t0);
+    return [0, 1, 2].map(k => Math.round(c0[k] + (c1[k] - c0[k]) * f)) as Rgb;
+  }
+  return [...last[1]];
+}
+
+export function gridDims(step = GRID_STEP): { rows: number; cols: number } {
+  return { rows: Math.floor((2 * LAT_MAX) / step) + 1, cols: Math.round(360 / step) };
+}
+
+/**
+ * A global GFS 2 m temperature field (kelvin, rows north to south from 90 degrees,
+ * columns eastward from 0 degrees) as the grid sample() reads: degrees C, south
+ * to north from -LAT_MAX, west to east from -180 degrees.
+ */
+export function gridFromGfs(field: { ni: number; nj: number; la1: number; lo1: number; values: ArrayLike<number> }): Float32Array {
+  const { rows, cols } = gridDims();
+  const { ni, nj, la1, lo1, values } = field;
+  if (ni !== cols || nj !== 180 / GRID_STEP + 1 || la1 !== 90 || lo1 !== 0 || values.length !== ni * nj) {
+    throw new Error('Unexpected GFS grid');
+  }
+  const out = new Float32Array(rows * cols);
+  for (let r = 0; r < rows; r++) {
+    const north = Math.round((90 - (-LAT_MAX + r * GRID_STEP)) / GRID_STEP);
+    for (let c = 0; c < cols; c++) out[r * cols + c] = values[north * ni + ((c + cols / 2) % cols)] - 273.15;
+  }
+  return out;
+}
+
+/**
+ * The field at a point: bilinear between the four surrounding grid values,
+ * wrapping in longitude. Missing (NaN) corners are left out and the rest
+ * re-weighted; NaN if none of the four is known or the point is past LAT_MAX.
+ */
+export function sample(values: ArrayLike<number>, lat: number, lng: number, step = GRID_STEP): number {
+  const { rows, cols } = gridDims(step);
+  if (!(lat >= -LAT_MAX && lat <= LAT_MAX)) return NaN;
+  const fy = (lat + LAT_MAX) / step;
+  const y0 = Math.min(rows - 2, Math.floor(fy));
+  const ty = fy - y0;
+  const fx = ((((lng + 180) / step) % cols) + cols) % cols;
+  const x0 = Math.floor(fx) % cols;
+  const x1 = (x0 + 1) % cols;
+  const tx = fx - Math.floor(fx);
+
+  const corners: [number, number][] = [
+    [values[y0 * cols + x0], (1 - tx) * (1 - ty)],
+    [values[y0 * cols + x1], tx * (1 - ty)],
+    [values[(y0 + 1) * cols + x0], (1 - tx) * ty],
+    [values[(y0 + 1) * cols + x1], tx * ty],
+  ];
+  let sum = 0;
+  let weight = 0;
+  for (const [v, w] of corners) {
+    if (Number.isFinite(v) && w > 0) { sum += v * w; weight += w; }
+  }
+  return weight > 0 ? sum / weight : NaN;
+}
+
+/** Latitude (degrees) of a Web-Mercator tile row, `fy` being the row in tile units. */
+export function mercatorLat(fy: number, z: number): number {
+  const n = 2 ** z;
+  return (Math.atan(Math.sinh(Math.PI * (1 - (2 * fy) / n))) * 180) / Math.PI;
+}
+
+/** One 256 px Web-Mercator tile as RGBA bytes. Pixels with no data are transparent. */
+export function renderTileRGBA(values: ArrayLike<number>, z: number, x: number, y: number, step = GRID_STEP): Uint8Array {
+  const n = 2 ** z;
+  const out = new Uint8Array(TILE * TILE * 4);
+  for (let py = 0; py < TILE; py++) {
+    const lat = mercatorLat(y + (py + 0.5) / TILE, z);
+    // Fade out over the last few degrees so the field doesn't end in a hard line.
+    const edge = Math.min(1, Math.max(0, (LAT_MAX - Math.abs(lat)) / 4));
+    if (edge <= 0) continue;
+    for (let px = 0; px < TILE; px++) {
+      const lng = ((x + (px + 0.5) / TILE) / n) * 360 - 180;
+      const t = sample(values, lat, lng, step);
+      if (!Number.isFinite(t)) continue;
+      const [r, g, b] = colorAt(t);
+      const i = (py * TILE + px) * 4;
+      out[i] = r;
+      out[i + 1] = g;
+      out[i + 2] = b;
+      out[i + 3] = Math.round(255 * edge);
+    }
+  }
+  return out;
+}
+
+/* ── PNG ────────────────────────────────────────────────────────────────────────────────────── */
+
+const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** A PNG chunk: length, type, data, and the checksum of type and data. */
+function chunk(type: string, data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(12 + data.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+
+/** zlib, which is what a PNG's image data is. */
+async function deflate(data: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** A square RGBA image as a PNG. Each row is stored as its difference from the pixel to its left, which packs smooth colour well. */
+export async function encodePng(rgba: Uint8Array, size: number): Promise<Uint8Array> {
+  const stride = size * 4;
+  const raw = new Uint8Array((stride + 1) * size);
+  for (let y = 0; y < size; y++) {
+    const row = y * (stride + 1);
+    raw[row] = 1; // filter type 1: Sub
+    for (let i = 0; i < stride; i++) {
+      const left = i >= 4 ? rgba[y * stride + i - 4] : 0;
+      raw[row + 1 + i] = (rgba[y * stride + i] - left) & 0xff;
+    }
+  }
+  const header = new Uint8Array(13);
+  const view = new DataView(header.buffer);
+  view.setUint32(0, size);
+  view.setUint32(4, size);
+  header[8] = 8; // bits per channel
+  header[9] = 6; // colour type: RGBA
+  const parts = [PNG_SIGNATURE, chunk('IHDR', header), chunk('IDAT', await deflate(raw)), chunk('IEND', new Uint8Array(0))];
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+/* ── The data ───────────────────────────────────────────────────────────────────────────────── */
+
+const HOUR = 3600_000;
+/** One download serves every tile for this long. */
+const TTL_MS = 60 * 60 * 1000;
+const FETCH_TIMEOUT = 30_000;
+const MAX_Z = 8;
+
+/** NOMADS' filter for one GFS file, cut down to the 2 m temperature. */
+function gfsUrl(cycle: number, fh: number): string {
+  const t = new Date(cycle);
+  const ymd = t.toISOString().slice(0, 10).replace(/-/g, '');
+  const hh = String(t.getUTCHours()).padStart(2, '0');
+  const fff = String(fh).padStart(3, '0');
+  return 'https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_1p00.pl'
+    + `?dir=%2Fgfs.${ymd}%2F${hh}%2Fatmos&file=gfs.t${hh}z.pgrb2.1p00.f${fff}`
+    + '&var_TMP=on&lev_2_m_above_ground=on';
+}
+
+/**
+ * The newest GFS runs worth asking for, newest first. A run lands on NOMADS
+ * about four hours after its nominal time, so start five hours back.
+ */
+function gfsRuns(now: number, count = 3): number[] {
+  const start = Math.floor((now - 5 * HOUR) / (6 * HOUR)) * 6 * HOUR;
+  return Array.from({ length: count }, (_, i) => start - i * 6 * HOUR);
+}
+
+type Grid = { values: Float32Array; at: number; run: number; valid: number };
+let cached: Grid | null = null;
+let inflight: Promise<Grid> | null = null;
+
+/** The forecast for now from the newest GFS run that NOMADS has. */
+async function build(): Promise<Grid> {
+  const now = Date.now();
+  for (const cycle of gfsRuns(now)) {
+    // The 1 degree files come every three forecast hours.
+    const fh = Math.round((now - cycle) / (3 * HOUR)) * 3;
+    const res = await fetch(gfsUrl(cycle, fh), { signal: AbortSignal.timeout(FETCH_TIMEOUT), cache: 'no-store' });
+    // 403 and 404: not posted yet, so try the run before.
+    if (res.status === 403 || res.status === 404) continue;
+    if (!res.ok) throw new Error(`NOMADS ${res.status}`);
+    const field = decodeGrib2(new Uint8Array(await res.arrayBuffer())).find(f => f.category === 0 && f.parameter === 0);
+    if (!field) throw new Error('No temperature in the GFS file');
+    return { values: gridFromGfs(field), at: now, run: cycle, valid: cycle + fh * HOUR };
+  }
+  throw new Error('No GFS run available');
+}
+
+/** A fresh grid if we have one; else fetch it (once, however many tiles ask); else the stale one. */
+async function getGrid(): Promise<Grid> {
+  if (cached && Date.now() - cached.at < TTL_MS) return cached;
+  inflight ??= build()
+    .then(grid => (cached = grid))
+    .finally(() => { inflight = null; });
+  try {
+    return await inflight;
+  } catch (e) {
+    if (cached) return cached;
+    throw e;
+  }
+}
+
+function int(raw: string | null): number | null {
+  return raw !== null && /^\d{1,3}$/.test(raw) ? Number(raw) : null;
+}
+
+const iso = (t: number) => new Date(t).toISOString();
+
+export async function GET(request: Request) {
+  const q = new URL(request.url, 'http://localhost').searchParams;
+
+  // No tile asked for: say which model run the field comes from.
+  if (!q.has('z') && !q.has('x') && !q.has('y')) {
+    try {
+      const grid = await getGrid();
+      return Response.json({ run: iso(grid.run), valid: iso(grid.valid), updated: iso(grid.at) }, {
+        headers: { 'Cache-Control': 'public, max-age=300' },
+      });
+    } catch (e) {
+      console.warn('[temperature]', e);
+      return Response.json({ error: 'Temperature data unavailable' }, { status: 502 });
+    }
+  }
+
+  const z = int(q.get('z'));
+  const x = int(q.get('x'));
+  const y = int(q.get('y'));
+  if (z === null || x === null || y === null || z > MAX_Z || x >= 2 ** z || y >= 2 ** z) {
+    return Response.json({ error: 'Bad tile' }, { status: 400 });
+  }
+  try {
+    const { values, at } = await getGrid();
+    const png = await encodePng(renderTileRGBA(values, z, x, y), TILE);
+    return new Response(png, {
+      headers: {
+        'Content-Type': 'image/png',
+        'Cache-Control': 'public, max-age=600, s-maxage=1800, stale-while-revalidate=3600',
+        'X-Temperature-Updated': iso(at),
+      },
+    });
+  } catch (e) {
+    console.warn('[temperature]', e);
+    return Response.json({ error: 'Temperature data unavailable' }, { status: 503 });
+  }
+}
