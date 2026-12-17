@@ -1,0 +1,269 @@
+/* The rain time strip: along the bottom between the data layers and the
+   temperature scale. Same glass, cyan and cut corners as that scale. */
+
+#rain-panel {
+  --line: rgba(130, 190, 215, 0.16);
+  --dim: rgba(150, 180, 195, 0.66);
+  --ink: #e3eef2;
+  --hot: #4fd8f5;
+  position: fixed;
+  left: 50%;
+  bottom: calc(42px + env(safe-area-inset-bottom, 0px));
+  z-index: 1;
+  width: 440px;
+  padding: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(79, 216, 245, 0.6), var(--line) 38%, var(--line));
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  font: 500 10px/1.5 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  user-select: none;
+}
+
+#rain-panel[hidden],
+#rain-panel [hidden] {
+  display: none;
+}
+
+#rain-panel .rain-in {
+  padding: 10px 14px;
+  background: linear-gradient(180deg, rgba(12, 22, 32, 0.92), rgba(5, 10, 17, 0.94));
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+}
+
+#rain-panel h2,
+#rain-panel p,
+#rain-panel ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#rain-panel header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+#rain-panel h2 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+#rain-panel .rain-time {
+  margin-left: auto;
+  text-align: right;
+}
+
+#rain-panel time {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+#rain-panel[data-live='true'] .rain-time span {
+  color: var(--hot);
+}
+
+#rain-panel .rain-centre:not(:empty)::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border: 1px solid var(--line);
+  background: var(--c);
+}
+
+#rain-panel button {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+#rain-panel button:hover:not(:disabled) {
+  background: rgba(79, 216, 245, 0.14);
+}
+
+#rain-panel button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+#rain-panel button:focus-visible,
+#rain-panel input:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+
+#rain-panel button svg {
+  width: 12px;
+  height: 12px;
+}
+
+#rain-panel .rain-transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* One tick per radar frame; it lights when that frame's tiles are in. */
+#rain-panel .rain-track {
+  position: relative;
+  flex: 1;
+  min-width: 60px;
+  height: 26px;
+  margin: 0 6px;
+}
+
+#rain-panel .rain-track ol {
+  position: absolute;
+  inset: 0 3px;
+  border-bottom: 1px solid var(--line);
+}
+
+#rain-panel .rain-track li {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 7px;
+  background: var(--line);
+}
+
+#rain-panel .rain-track li.in {
+  background: var(--hot);
+}
+
+#rain-panel .rain-track input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+#rain-panel .rain-track input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 6px;
+  height: 22px;
+  border: 1px solid var(--hot);
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 8px rgba(79, 216, 245, 0.6);
+}
+
+#rain-panel .rain-track input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 6px;
+  height: 22px;
+  border: 1px solid var(--hot);
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+#rain-panel[data-open='false'] .rain-options {
+  display: none;
+}
+
+#rain-panel .rain-options {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+#rain-panel .rain-key {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+#rain-panel .rain-key ol {
+  display: flex;
+  height: 7px;
+}
+
+#rain-panel .rain-key li {
+  flex: 1;
+}
+
+#rain-panel .rain-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#rain-panel label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#rain-panel label input {
+  accent-color: var(--hot);
+  margin: 0;
+}
+
+#rain-panel input[type='range'][data-a='opacity'] {
+  width: 90px;
+}
+
+/* Keep clear of the data layers on the left and the temperature scale on the right. */
+@media (min-width: 768px) and (max-width: 1099px) {
+  #rain-panel {
+    left: 304px;
+    right: 16px;
+    width: auto;
+    transform: none;
+  }
+
+  body:has(#thermo:not([hidden])) #rain-panel {
+    right: 244px;
+  }
+
+  #rain-panel .rain-transport {
+    flex-wrap: wrap;
+  }
+}
+
+/* Phones: under the look buttons; the data layers have the bottom. */
+@media (max-width: 767px), (max-height: 520px) {
+  #rain-panel {
+    top: calc(104px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    width: min(440px, calc(100vw - 24px));
+    /* Opened, it may reach down over the top of the temperature scale. */
+    z-index: 2;
+  }
+
+  #rain-panel .rain-track {
+    margin: 0 2px;
+  }
+}
+
+/* Landscape phones: no room for the colour key. */
+@media (max-height: 520px) {
+  #rain-panel .rain-key {
+    display: none;
+  }
+}

@@ -1,6 +1,6 @@
 # Earth
 
-A full-screen 3D globe with three looks and live plane, wind and temperature layers.
+A full-screen 3D globe with three looks and live plane, wind, temperature and rain layers.
 
 It turns slowly until you touch it. Drag to turn it, scroll or pinch to zoom.
 
@@ -39,6 +39,18 @@ planes the layer appears on the Vercel deployment or under `vercel dev`, not
 under plain `npm run dev`. The colour ramp is in two places, that function
 and `src/temperature-scale.ts`, which draws the bar: change both together so
 the bar and the map keep agreeing.
+
+## Rain
+
+Weather radar for the last two hours, a frame every ten minutes, from
+RainViewer (free, keyless) and ported from Aegis Martin. Turn it on with the
+**Rain** row in the Data layers panel; it starts off.
+
+While it is on, a strip shows the time of the frame, play and step buttons, a
+timeline and the rain at the middle of the map. **+** opens the colour key,
+opacity, snow colouring and loop speed. The frame list comes through
+`api/rain.ts`, a Vercel function, so like the planes the layer appears on the
+Vercel deployment or under `vercel dev`, not under plain `npm run dev`.
 
 ## Run it
 

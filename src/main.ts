@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { addHud } from './hud';
 import { addPlanes } from './planes';
+import { addRain } from './rain';
 import { addTemperature } from './temperature';
 import { addWind } from './wind';
 import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
@@ -31,6 +32,7 @@ map.touchZoomRotate.disableRotation();
 addHud(map);
 addPlanes(map);
 addWind(map);
+addRain(map);
 addTemperature(map);
 
 // A new style comes in flat: make it a globe again.
