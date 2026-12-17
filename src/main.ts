@@ -5,6 +5,7 @@ import { addHud } from './hud';
 import { addClouds } from './clouds';
 import { addPlanes } from './planes';
 import { addRain } from './rain';
+import { addBases, addFuds } from './sites';
 import { addTemperature } from './temperature';
 import { addWind } from './wind';
 import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
@@ -36,6 +37,8 @@ addWind(map);
 addRain(map);
 addClouds(map);
 addTemperature(map);
+addBases(map);
+addFuds(map);
 
 // A new style comes in flat: make it a globe again.
 map.on('style.load', () => map.setProjection({ type: 'globe' }));
