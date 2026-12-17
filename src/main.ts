@@ -94,7 +94,8 @@ async function showLook(name: LookName): Promise<void> {
   }
   current = name;
   markCurrent();
-  map.setStyle(style);
+  // No diffing: a diffed style fires no 'style.load', which is what makes it a globe again.
+  map.setStyle(style, { diff: false });
   window.history.replaceState(null, '', `#${name}`);
 }
 
