@@ -33,42 +33,63 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   el.id = 'cam';
   el.hidden = true;
   el.setAttribute('role', 'dialog');
+  // The feed comes first and carries its own controls, so they survive full screen.
+  // Text inside the picture is on-screen display, the way a recorder burns it in.
   el.innerHTML = `
-    <div class="cam-view">
+    <div class="cam-view" aria-busy="true">
       <video muted playsinline autoplay hidden></video>
       <img alt="" referrerpolicy="no-referrer" hidden />
-      <p class="cam-message"></p>
-      <span class="cam-status" aria-live="polite"></span>
+      <div class="cam-bars" aria-hidden="true"></div>
+      <div class="cam-scan" aria-hidden="true"></div>
+      <div class="cam-message" aria-live="polite"><p></p></div>
+      <span class="osd osd-id" data-k="cam"></span>
+      <span class="osd cam-status" aria-live="polite"><span class="cam-lamp" aria-hidden="true"></span><span data-k="label"></span></span>
+      <span class="osd osd-time" data-k="time" role="timer" aria-label="Camera local time"></span>
+      <div class="cam-ctl">
+        <button type="button" data-act="pause" aria-label="Pause" title="Pause" hidden>
+          <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5v13M15 5.5v13"/></svg>
+          <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13l10-6.5-10-6.5z"/></svg>
+        </button>
+        <button type="button" data-act="full" aria-label="Full screen" title="Full screen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+        </button>
+      </div>
     </div>
-    <div class="cam-head">
-      <div><h2></h2><p></p></div>
-      <button type="button" data-act="full" aria-label="Full screen" title="Full screen">
-        <svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
-      </button>
+    <header class="cam-head">
+      <div class="cam-title">
+        <h2></h2>
+        <p class="cam-road"></p>
+        <p class="cam-geo" data-k="at"></p>
+      </div>
       <button type="button" data-act="close" aria-label="Close camera" title="Close (Esc)">
-        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
-    </div>
-    <div class="cam-why" hidden>
+    </header>
+    <div class="cam-why" role="status" hidden>
       <p data-k="why"></p>
       <button type="button" data-act="retry">Try live video</button>
     </div>
-    <dl>
-      <div><dt>Local time</dt><dd data-k="time"></dd></div>
-      <div><dt>Position</dt><dd data-k="at"></dd></div>
-    </dl>
-    <h3>Nearby cameras</h3>
-    <div class="cam-near"></div>`;
+    <div class="cam-chans" role="group" aria-label="Nearby cameras"></div>`;
   document.body.append(el);
 
   const q = <T extends Element>(s: string) => el.querySelector<T>(s)!;
   const view = q<HTMLElement>('.cam-view');
   const video = q<HTMLVideoElement>('video');
   const img = q<HTMLImageElement>('img');
-  const message = q<HTMLElement>('.cam-message');
-  const status = q<HTMLElement>('.cam-status');
-  const clockFor = (timeZone = 'America/Los_Angeles') =>
-    new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
+  const message = q<HTMLElement>('.cam-message p');
+  const status = q<HTMLElement>('[data-k="label"]');
+  const pause = q<HTMLButtonElement>('[data-act="pause"]');
+  // 2026-12-18 17:15:27 PST: year first and 24-hour, as on a recorder.
+  const clockFor = (timeZone = 'America/Los_Angeles') => {
+    const f = new Intl.DateTimeFormat('en-US', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short',
+    });
+    return (t: number) => {
+      const o = Object.fromEntries(f.formatToParts(t).map(x => [x.type, x.value]));
+      return `${o.year}-${o.month}-${o.day} ${o.hour}:${o.minute}:${o.second} ${o.timeZoneName}`;
+    };
+  };
 
   const retry = q<HTMLButtonElement>('[data-act="retry"]');
   let current: Camera | null = null;
@@ -78,13 +99,40 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
 
   /** Undoes whatever the current feed started: players, timers, listeners. */
   let stopFeed = () => {};
+  /** Jumps a paused live stream back to the live edge. */
+  let goLive = () => {};
   let clockTimer = 0;
 
   function set(state: 'load' | 'live' | 'still' | 'fail', label: string, note = ''): void {
     el.dataset.state = state;
+    delete el.dataset.paused;
     status.textContent = label;
     message.textContent = note;
+    view.setAttribute('aria-busy', String(state === 'load'));
+    // Only live video can be paused; a snapshot is already a still.
+    pause.hidden = state !== 'live';
+    syncPause();
   }
+
+  /** Keeps the pause button, the badge and the lamp in step with the video. */
+  function syncPause(): void {
+    const paused = el.dataset.state === 'live' && video.paused;
+    if (paused) el.dataset.paused = 'true';
+    else delete el.dataset.paused;
+    if (el.dataset.state === 'live') status.textContent = paused ? 'Paused' : 'Live';
+    const label = paused ? 'Resume live video' : 'Pause';
+    pause.setAttribute('aria-label', label);
+    pause.title = label;
+  }
+
+  pause.addEventListener('click', () => {
+    if (video.paused) {
+      goLive();
+      void video.play().catch(() => {});
+    } else video.pause();
+  });
+  video.addEventListener('pause', syncPause);
+  video.addEventListener('play', syncPause);
 
   function snapshot(cam: Camera, why: string): void {
     stopFeed();
@@ -148,6 +196,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     video.addEventListener('playing', playing);
     stopFeed = () => {
       gone = true;
+      goLive = () => {};
       window.clearTimeout(timer);
       video.removeEventListener('playing', playing);
       video.removeEventListener('error', videoError);
@@ -164,6 +213,9 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
         if (Hls.isSupported()) {
           const hls = new Hls({ enableWorker: false });
           destroy = () => hls.destroy();
+          goLive = () => {
+            if (hls.liveSyncPosition != null) video.currentTime = hls.liveSyncPosition;
+          };
           hls.on(Hls.Events.ERROR, (_event, data) => {
             if (!data.fatal) return;
             const code = data.response?.code;
@@ -174,6 +226,9 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
           hls.attachMedia(video);
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
           video.addEventListener('error', videoError);
+          goLive = () => {
+            if (video.seekable.length) video.currentTime = video.seekable.end(video.seekable.length - 1);
+          };
           video.src = url;
           void video.play().catch(() => {});
         } else {
@@ -196,12 +251,13 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   function open(cam: Camera): void {
     current = cam;
     q('h2').textContent = cam.name;
-    q('.cam-head p').textContent = cam.road && cam.road !== cam.name ? `${cam.road}, ${cam.agency}` : cam.agency;
+    q('[data-k="cam"]').textContent = `CAM ${String(cam.id).padStart(4, '0')}`;
+    q('.cam-road').textContent = cam.road && cam.road !== cam.name ? `${cam.road}, ${cam.agency}` : cam.agency;
     q('[data-k="at"]').textContent = `${cam.lat.toFixed(4)}, ${cam.lng.toFixed(4)}`;
     el.setAttribute('aria-label', `Traffic camera: ${cam.name}`);
     const clock = clockFor(cam.tz);
     const tick = () => {
-      q('[data-k="time"]').textContent = clock.format(Date.now());
+      q('[data-k="time"]').textContent = clock(Date.now());
     };
     tick();
     window.clearInterval(clockTimer);
@@ -212,16 +268,30 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
       .map(c => ({ c, miles: milesBetween(cam, c) }))
       .sort((a, b) => a.miles - b.miles)
       .slice(0, 3);
-    q('.cam-near').replaceChildren(
+    q('.cam-chans').replaceChildren(
       ...near.map(({ c, miles }) => {
+        const away = `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
         const b = document.createElement('button');
         b.type = 'button';
         b.title = c.name;
+        b.setAttribute('aria-label', `${c.name}, ${away} away`);
+        const thumb = document.createElement('span');
+        thumb.className = 'cam-thumb';
+        if (c.image) {
+          // Three stills, fetched when the panel opens; a camera that will not give one keeps the hatch.
+          const pic = new Image();
+          pic.alt = '';
+          pic.referrerPolicy = 'no-referrer';
+          pic.addEventListener('load', () => thumb.append(pic));
+          pic.src = c.image;
+        }
         const name = document.createElement('span');
+        name.className = 'cam-chan-name';
         name.textContent = c.name;
         const far = document.createElement('span');
-        far.textContent = `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
-        b.append(name, far);
+        far.className = 'cam-chan-far';
+        far.textContent = away;
+        b.append(thumb, name, far);
         b.addEventListener('click', () => select(c));
         return b;
       }),
