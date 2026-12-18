@@ -8,12 +8,15 @@
 // While the view is open:
 //  - the map switches from globe to mercator, because the model is placed with the mercator
 //    matrix and only there does it sit exactly where the camera expects (it is put back on exit);
-//  - the map may tilt up to 85°, and the arrow keys turn the camera round the plane, not pan the map;
+//  - the map may tilt up to 85°;
 //  - the sky above the horizon is blue (the map's own sky is put back on exit);
-//  - dragging, scrolling or pinching the map leaves the view.
+//  - the view is free: dragging turns the camera round the plane, scrolling or pinching moves it
+//    closer or further, and the arrow keys turn it in steps. The map's own pan and zoom are off,
+//    so the plane stays in the middle; the 3D view button or Esc leaves.
 import type { Map as MapLibreMap, SkySpecification } from 'maplibre-gl';
 import {
-  approachPose, blendPlans, chasePlan, easeLook, lookKeyStep, LOOK_REST, MAX_PITCH_DEG, MODEL_SCALE, poseAt, stepLook,
+  approachPose, blendPlans, chasePlan, clampLookPitch, easeLook, lookKeyStep, LOOK_REST, MAX_PITCH_DEG, MODEL_SCALE, poseAt,
+  stepLook, wrapLookYaw,
   type CameraPlan, type Look, type Plane3DState, type Pose,
 } from './plane-3d-camera';
 import { createPlaneLayer } from './plane-3d-layer';
@@ -24,6 +27,15 @@ const FLY_IN_MS = 1400;
 /** The map's own tilt when it is at rest (see main.ts). */
 const REST_PITCH = 20;
 const REST_EASE_MS = 800;
+
+/** Degrees the camera turns per pixel of drag. */
+const DRAG_YAW_PER_PX = 0.4;
+const DRAG_PITCH_PER_PX = 0.3;
+/** How far the camera may be moved in and out, as a share of its usual distance. */
+const MIN_DISTANCE = 0.3;
+const MAX_DISTANCE = 6;
+/** Distance change per pixel of wheel travel (exponential, so it feels the same at every distance). */
+const WHEEL_RATE = 0.0015;
 
 /** The sky seen above the horizon in the 3D view: deep blue overhead, pale blue toward the horizon. */
 const PLANE_SKY: SkySpecification = {
@@ -45,11 +57,16 @@ const NO_SKY: SkySpecification = {
   'atmosphere-blend': 0,
 };
 
+/** The map's own ways of moving, all turned off while the view is free. */
+const HANDLERS = ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'boxZoom'] as const;
+type HandlerName = (typeof HANDLERS)[number];
+
 let flat = false;
 /** Whether the 3D view has the map flat (mercator) right now: main.ts asks before it makes the map a globe again. */
 export const plane3DIsFlat = (): boolean => flat;
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
+const clampDistance = (d: number) => Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, d));
 
 export type Plane3D = {
   /** Open the view on the plane described by `state`. */
@@ -72,11 +89,16 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   let lastFrame = 0;
   let lookTarget: Look = LOOK_REST;
   let shownLook: Look = LOOK_REST;
+  /** How far the camera is from the plane, as a multiple of its usual distance. */
+  let distance = 1;
   let before: {
     projection: 'globe' | 'mercator';
     maxPitch: number;
     keyboard: boolean;
     sky: SkySpecification | undefined;
+    handlers: Partial<Record<HandlerName, boolean>>;
+    touchAction: string;
+    cursor: string;
   } | null = null;
 
   const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -104,7 +126,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     if (map.getMaxPitch() < MAX_PITCH_DEG) map.setMaxPitch(MAX_PITCH_DEG);
     const height = map.getCanvas().clientHeight || 800;
     const model = manifest ? entryFor(manifest, state.typeCode, state.helicopter) : null;
-    const plan = chasePlan(shown, (model?.lengthM ?? PLACEHOLDER_LENGTH_M) * MODEL_SCALE, height, shownLook);
+    // The camera keeps a number of model lengths back, so scaling the length moves it in or out.
+    const plan = chasePlan(shown, (model?.lengthM ?? PLACEHOLDER_LENGTH_M) * MODEL_SCALE * distance, height, shownLook);
 
     const t = entry && !still ? Math.min(1, (now - entry.at) / FLY_IN_MS) : 1;
     const cam = entry && t < 1 ? blendPlans(entry.from, plan, smoothstep(t)) : plan;
@@ -116,24 +139,95 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     raf = requestAnimationFrame(frame);
   };
 
+  // ── Free view: drag to turn, scroll or pinch to move in and out ────────────────────────────
+  const container = map.getCanvasContainer();
+  const pointers = new Map<number, { x: number; y: number }>();
+
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (!on) return;
+    if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    container.style.cursor = 'grabbing';
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    const last = pointers.get(e.pointerId);
+    if (!on || !last) return;
+    if (pointers.size >= 2) {
+      // Two fingers: the change in how far apart they are moves the camera in or out.
+      const was = spread();
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const now = spread();
+      if (was > 0 && now > 0) distance = clampDistance(distance * (was / now));
+      return;
+    }
+    const dx = e.clientX - last.x;
+    const dy = e.clientY - last.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // Dragging right turns the plane toward you, which is the camera going left round it.
+    lookTarget = {
+      yawDeg: wrapLookYaw(lookTarget.yawDeg - dx * DRAG_YAW_PER_PX),
+      pitchDeg: clampLookPitch(lookTarget.pitchDeg - dy * DRAG_PITCH_PER_PX),
+    };
+  };
+
+  const onPointerEnd = (e: PointerEvent) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      container.style.cursor = on ? 'grab' : '';
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
+    }
+  };
+
+  const onWheel = (e: WheelEvent) => {
+    if (!on) return;
+    e.preventDefault();
+    // deltaMode 1 is lines, not pixels.
+    const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    distance = clampDistance(distance * Math.exp(px * WHEEL_RATE));
+  };
+
+  container.addEventListener('pointerdown', onPointerDown);
+  container.addEventListener('wheel', onWheel, { passive: false });
+
   function open(s: Omit<Plane3DState, 'receivedAt'>): void {
     if (on) return;
     on = true;
     flat = true;
     state = { ...s, receivedAt: performance.now() };
+    const handlers: Partial<Record<HandlerName, boolean>> = {};
+    for (const name of HANDLERS) handlers[name] = map[name]?.isEnabled?.() ?? false;
     before = {
       projection: map.getProjection?.()?.type === 'mercator' ? 'mercator' : 'globe',
       maxPitch: map.getMaxPitch(),
       keyboard: map.keyboard.isEnabled(),
       sky: map.getSky?.(),
+      handlers,
+      touchAction: container.style.touchAction,
+      cursor: container.style.cursor,
     };
     map.setProjection({ type: 'mercator' });
     map.setSky(PLANE_SKY);
     map.setMaxPitch(MAX_PITCH_DEG);
-    // The arrow keys turn the camera round the plane; they must not pan the map as well.
+    // The view is ours now: the map's own pan and zoom would move the plane off the middle, and
+    // the arrow keys turn the camera round the plane instead of panning.
+    for (const name of HANDLERS) map[name]?.disable?.();
     map.keyboard.disable();
+    container.style.touchAction = 'none';
+    container.style.cursor = 'grab';
     lookTarget = LOOK_REST;
     shownLook = LOOK_REST;
+    distance = 1;
     shown = null;
     lastFrame = 0;
     addLayer();
@@ -154,6 +248,10 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     shown = null;
     state = null;
     lastFrame = 0;
+    pointers.clear();
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerEnd);
+    window.removeEventListener('pointercancel', onPointerEnd);
     layer.setPose(null);
     layer.setModel(null, false);
     try {
@@ -171,7 +269,10 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
       } catch {
         /* the style is being replaced */
       }
+      for (const name of HANDLERS) if (was.handlers[name]) map[name]?.enable?.();
       if (was.keyboard) map.keyboard.enable();
+      container.style.touchAction = was.touchAction;
+      container.style.cursor = was.cursor;
     }
     // Nothing else in the app can tilt the map back up, so put it at rest.
     const settle = () => {
@@ -180,16 +281,11 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         if (!on && was) map.setMaxPitch(was.maxPitch);
       });
     };
-    // If the viewer is in the middle of a drag or a zoom, wait for them to finish.
+    // If the map is still moving, wait for it to finish.
     if (map.isMoving()) map.once('moveend', settle);
     else settle();
     if (notify) hooks.onExit();
   }
-
-  // A move with an originalEvent is the viewer's; ours has none.
-  map.on('movestart', (e: { originalEvent?: unknown }) => {
-    if (on && e.originalEvent) close(true);
-  });
 
   // A new style takes the layer, the projection and the sky with it.
   map.on('style.load', () => {
