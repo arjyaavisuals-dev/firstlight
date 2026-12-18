@@ -65,13 +65,21 @@ browser fetches the imagery from NOAA itself, so this layer also works under
 
 Public traffic cameras, free and keyless: about 600 statewide from Nevada DOT
 (nvroads.com, ported from Aegis Martin), the San Francisco cameras with live
-video from Caltrans (cwwp2.dot.ca.gov) and the Manhattan snapshot cameras from
-NYC DOT (webcams.nyctmc.org). Turn them on with the **Traffic cameras**
+video from Caltrans (cwwp2.dot.ca.gov), the Manhattan snapshot cameras from
+NYC DOT (webcams.nyctmc.org), and in South Korea about 500 live cameras from
+Seoul's transport centre (topis.seoul.go.kr) and about 180 from Daegu
+(car.daegu.go.kr), both ported from Aegis Martin. Turn them on with the **Traffic cameras**
 row in the Data layers panel; it starts off. Click a camera icon to open the video
 panel. Video plays from the agencies' servers with hls.js, and a camera without a
 working stream shows its snapshot instead. The camera list comes through
 `api/cameras.ts`, a Vercel function, so like the planes the layer appears on the
 Vercel deployment or under `vercel dev`, not under plain `npm run dev`.
+
+Seoul's list names every camera but not its stream, which the city's map looks up
+when a camera is opened. `api/camera-stream.ts` does the same: it finds the
+stream, checks it is on the city's or the police's servers, and redirects the
+player there. Daegu's streams are on the city's own server and play directly.
+Seoul and Daegu name their cameras in Korean, as the cities do.
 
 ## Run it
 

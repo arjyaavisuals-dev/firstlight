@@ -1,5 +1,5 @@
 // The Traffic cameras layer: public cameras from Nevada DOT, Caltrans (San
-// Francisco) and NYC DOT (Manhattan) as icons on the globe, and a video panel for the one you click. The
+// Francisco), NYC DOT (Manhattan), Seoul TOPIS and Daegu as icons on the globe, and a video panel for the one you click. The
 // list comes from api/cameras.ts. Video plays straight from the agency's HLS
 // servers; a camera without a working stream falls back to its JPEG snapshot,
 // refreshed every few seconds.
@@ -8,7 +8,7 @@ import './cameras.css';
 import { ICON, ICON_RATIO, ICON_SELECTED, iconImages } from './camera-icon';
 import type { SignalState } from './temperature-legend';
 
-type Camera = { id: number; agency: string; tz?: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
+type Camera = { id: number; agency: string; tz?: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string; code?: string };
 
 const SOURCE = 'cameras';
 const LAYERS = ['cameras-glow', 'cameras-icon', 'cameras-selected'];
@@ -362,7 +362,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   function open(cam: Camera): void {
     current = cam;
     q('h2').textContent = cam.name;
-    q('[data-k="cam"]').textContent = `CAM ${String(cam.id).padStart(4, '0')}`;
+    q('[data-k="cam"]').textContent = cam.code ?? `CAM ${String(cam.id).padStart(4, '0')}`;
     q('.cam-road').textContent = cam.road && cam.road !== cam.name ? `${cam.road}, ${cam.agency}` : cam.agency;
     q('[data-k="at"]').textContent = `${cam.lat.toFixed(4)}, ${cam.lng.toFixed(4)}`;
     el.setAttribute('aria-label', `Traffic camera: ${cam.name}`);
@@ -466,7 +466,7 @@ export function addCameras(map: MapLibreMap): void {
       map.addSource(SOURCE, {
         type: 'geojson',
         data,
-        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>, <a href="https://cwwp2.dot.ca.gov" target="_blank" rel="noopener">Caltrans</a>, <a href="https://webcams.nyctmc.org" target="_blank" rel="noopener">NYC DOT</a>',
+        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>, <a href="https://cwwp2.dot.ca.gov" target="_blank" rel="noopener">Caltrans</a>, <a href="https://webcams.nyctmc.org" target="_blank" rel="noopener">NYC DOT</a>, <a href="https://topis.seoul.go.kr" target="_blank" rel="noopener">Seoul TOPIS</a>, <a href="https://car.daegu.go.kr" target="_blank" rel="noopener">Daegu</a>',
       });
     // A new look drops the style's images along with its layers.
     for (const [id, image] of iconImages()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: ICON_RATIO });
@@ -544,11 +544,12 @@ export function addCameras(map: MapLibreMap): void {
 
   function start(): void {
     void load();
-    // Frame both coasts, unless the view is already close in on one of the camera areas.
+    // Frame both coasts, unless the view is already close in on one of the camera areas (or on Korea).
     const { lng, lat } = map.getCenter();
     const west = lng > -123.2 && lng < -113.5 && lat > 34.5 && lat < 42.5;
     const newYork = lng > -74.6 && lng < -73.4 && lat > 40.3 && lat < 41.2;
-    if (map.getZoom() < 4.5 || (!west && !newYork)) {
+    const korea = lng > 126.2 && lng < 129.6 && lat > 35 && lat < 38.2;
+    if (map.getZoom() < 4.5 || (!west && !newYork && !korea)) {
       window.dispatchEvent(new Event('stop-spin'));
       map.flyTo({ center: [-98, 39], zoom: 3.2, duration: 2200 });
     }
