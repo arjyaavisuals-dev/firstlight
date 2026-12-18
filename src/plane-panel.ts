@@ -27,6 +27,22 @@ export type PlaneView = {
   ageS: number;
   /** No plane with this id is in the feed any more. */
   lost: boolean;
+  /** Where it is flying from and to: null with no callsign to ask about. */
+  route: PlaneRoute | 'loading' | 'none' | null;
+};
+
+type Airport = { code: string; city: string; name: string };
+
+/** A flight's two airports and how far along it is, as the panel draws them. */
+export type PlaneRoute = {
+  from: Airport;
+  to: Airport;
+  /** 0 at the origin, 1 at the destination. */
+  progress: number;
+  km: number;
+  /** ms since epoch, estimated from the plane's speed; null if unknown. */
+  departure: number | null;
+  arrival: number | null;
 };
 
 /** Common type codes in plain words; anything else shows its code. */
@@ -72,6 +88,11 @@ const GLYPH =
   'L 4.2,20 L 14,28 L 14,32 L 0,28.6 L -14,32 L -14,28 L -4.2,20 ' +
   'L -4.6,2.4 L -31.4,9.2 L -34,10 L -34,6 L -32,4 L -4.6,-14 L -4.6,-26 C -4.6,-34 -3.8,-40 0,-42 Z';
 
+function clock(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms)) return '—';
+  return new Date(ms).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' });
+}
+
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>';
 
 export function createPlanePanel(handlers: { close: () => void; track: (on: boolean) => void }) {
@@ -97,6 +118,28 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       <span class="pl-chip pl-phase" data-k="phase"></span>
       <span class="pl-fresh" data-k="fresh"></span>
     </div>
+    <section class="pl-route" aria-label="Route" hidden>
+      <div class="pl-ends">
+        <div>
+          <span class="pl-lbl">From</span>
+          <b data-k="from"></b>
+          <small data-k="fromcity"></small>
+        </div>
+        <svg class="pl-leg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 6l6 6-6 6"/></svg>
+        <div class="pl-to">
+          <span class="pl-lbl">To</span>
+          <b data-k="to"></b>
+          <small data-k="tocity"></small>
+        </div>
+      </div>
+      <span class="pl-bar"><i data-k="routebar"></i></span>
+      <div class="pl-times">
+        <span data-k="dep"></span>
+        <span data-k="routepct"></span>
+        <span data-k="arr"></span>
+      </div>
+      <p class="pl-routenote" data-k="routenote"></p>
+    </section>
     <section class="pl-main" aria-label="Flight data">
       <div class="pl-stat">
         <span class="pl-lbl">Altitude</span>
@@ -152,6 +195,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   };
   const glyph = el.querySelector<SVGElement>('.pl-glyph')!;
   const emerg = el.querySelector<HTMLElement>('.pl-emerg')!;
+  const routeBox = el.querySelector<HTMLElement>('.pl-route')!;
   const track = el.querySelector<HTMLButtonElement>('[data-act="track"]')!;
   const copy = el.querySelector<HTMLButtonElement>('[data-act="copy"]')!;
   const link = (k: string) => el.querySelector<HTMLAnchorElement>(`[data-link="${k}"]`)!;
@@ -240,6 +284,33 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     if (em) {
       text('emcode', `Squawk ${v.squawk}`);
       text('emtext', em);
+    }
+
+    // The route: the destination is what most people want to know about a plane.
+    const r = v.route;
+    routeBox.hidden = r === null;
+    routeBox.dataset.state = r === null ? '' : typeof r === 'string' ? r : 'ready';
+    if (r && typeof r === 'object') {
+      text('from', r.from.code);
+      text('fromcity', r.from.city || r.from.name);
+      text('to', r.to.code);
+      text('tocity', r.to.city || r.to.name);
+      const pct = Math.round(clamp(r.progress) * 100);
+      node('routebar').style.width = `${pct}%`;
+      text('dep', `Dep ${clock(r.departure)}`);
+      text('routepct', `${pct}% · ${int(r.km)} km`);
+      text('arr', `Arr ${clock(r.arrival)}`);
+      text('routenote', '');
+    } else if (r) {
+      text('from', '—');
+      text('fromcity', '');
+      text('to', '—');
+      text('tocity', '');
+      node('routebar').style.width = '0%';
+      text('dep', '');
+      text('routepct', '');
+      text('arr', '');
+      text('routenote', r === 'loading' ? 'Looking up the route…' : 'Route not available for this flight');
     }
 
     // Links only change when the aircraft does.

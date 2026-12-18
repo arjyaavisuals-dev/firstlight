@@ -22,6 +22,13 @@ The **Planes** button turns the layer on and off. The data comes through
 or under `vercel dev`, not under plain `npm run dev`. The first load after a
 cold start can take up to a minute.
 
+Click a plane to open its panel. When the flight is known, the panel shows where it
+is flying from and to, how far along it is, and estimated departure and arrival
+times. The route comes through `api/flight-route.ts`, which asks ADSBDB, HexDB and
+airplanes.live (all free, keyless) at once and uses the first answer that fits the
+plane's position. It is also ported from Aegis Martin. Some flights, such as private
+and military ones, have no published schedule, and the panel says so.
+
 ## Temperature
 
 Current air temperature, 2 m above ground, as a smooth colour field over the

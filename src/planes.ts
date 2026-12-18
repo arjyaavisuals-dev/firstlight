@@ -6,7 +6,8 @@
 // Because of that the map cannot tell us which plane was clicked: pick() works it
 // out from the same positions the canvas is drawn from.
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { createPlanePanel, type PlaneView } from './plane-panel';
+import { haversineKm } from '../api/_route-math';
+import { createPlanePanel, type PlaneRoute, type PlaneView } from './plane-panel';
 
 type Flight = {
   lat: number;
@@ -57,6 +58,18 @@ const REACH_PX = 14;
 const REACH_TOUCH_PX = 24;
 
 type Selection = { id: string; color: string; label: string };
+
+/** What /api/flight-route answers when it knows the flight. */
+type RouteAnswer = {
+  found: boolean;
+  origin: { iata?: string; icao: string; city?: string; name?: string; lat: number; lng: number };
+  destination: { iata?: string; icao: string; city?: string; name?: string; lat: number; lng: number };
+  totalDistanceKm: number;
+  departureTime?: string | null;
+  arrivalTime?: string | null;
+};
+/** The route lookup asks three free services, so it is allowed a little longer than one. */
+const ROUTE_TIMEOUT_MS = 12_000;
 
 const idOf = (f: Flight) => f.icao24 || f.callsign || `${f.lat},${f.lng}`;
 
@@ -204,6 +217,9 @@ export function addPlanes(map: MapLibreMap): void {
   let lastView: PlaneView | null = null;
   let panelTimer = 0;
   let watchingCamera = false;
+  /** The chosen plane's route: null with no callsign to ask about, until the answer arrives. */
+  let route: 'loading' | 'none' | null = null;
+  let routeAnswer: RouteAnswer | null = null;
 
   const panel = createPlanePanel({
     close: () => deselect(),
@@ -430,6 +446,7 @@ export function addPlanes(map: MapLibreMap): void {
       lng,
       ageS: age(f, now),
       lost: false,
+      route: routeAnswer ? routeFor(routeAnswer, lat, lng) : route,
     };
     return lastView;
   }
@@ -447,6 +464,57 @@ export function addPlanes(map: MapLibreMap): void {
     }).observe(cam, { attributes: true, attributeFilter: ['hidden'] });
   }
 
+  const airport = (a: RouteAnswer['origin']) => ({ code: a.iata || a.icao, city: a.city ?? '', name: a.name ?? '' });
+  const ms = (t?: string | null) => {
+    const n = t ? Date.parse(t) : NaN;
+    return Number.isFinite(n) ? n : null;
+  };
+
+  /** The route as the panel draws it. How far along the plane is follows it as it moves. */
+  function routeFor(r: RouteAnswer, lat: number, lng: number): PlaneRoute {
+    const total = haversineKm(r.origin.lat, r.origin.lng, r.destination.lat, r.destination.lng);
+    const done = haversineKm(r.origin.lat, r.origin.lng, lat, lng);
+    return {
+      from: airport(r.origin),
+      to: airport(r.destination),
+      progress: total > 0 ? Math.min(1, Math.max(0, done / total)) : 0,
+      km: r.totalDistanceKm,
+      departure: ms(r.departureTime),
+      arrival: ms(r.arrivalTime),
+    };
+  }
+
+  /** Ask where the chosen plane is going. A late answer for a plane no longer chosen is dropped. */
+  function loadRoute(f: Flight): void {
+    routeAnswer = null;
+    const hex = f.icao24 ?? '';
+    const callsign = f.callsign && f.callsign.toLowerCase() !== hex.toLowerCase() ? f.callsign.trim() : '';
+    if (!callsign) {
+      route = null;
+      return;
+    }
+    route = 'loading';
+    const id = idOf(f);
+    const [lng, lat] = position(f, Date.now());
+    const q = new URLSearchParams({
+      callsign,
+      icao24: hex,
+      lat: String(lat),
+      lng: String(lng),
+      speed: String(f.speed_knots ?? 0),
+    });
+    fetch(`/api/flight-route?${q}`, { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) })
+      .then(r => (r.ok ? (r.json() as Promise<RouteAnswer>) : null))
+      .then(d => {
+        if (selected?.id !== id) return;
+        if (d?.found && d.origin && d.destination) routeAnswer = d;
+        else route = 'none';
+      })
+      .catch(() => {
+        if (selected?.id === id) route = 'none';
+      });
+  }
+
   function select(hit: { f: Flight; key: string }): void {
     const layer = LAYERS.find(l => l.key === hit.key)!;
     selected = { id: idOf(hit.f), color: layer.color, label: layer.label };
@@ -454,6 +522,7 @@ export function addPlanes(map: MapLibreMap): void {
     lastView = null;
     closeCamera();
     watchCamera();
+    loadRoute(hit.f);
     const v = view();
     if (!v) return;
     panel.open(v);
@@ -473,6 +542,8 @@ export function addPlanes(map: MapLibreMap): void {
     selected = null;
     tracking = false;
     lastView = null;
+    route = null;
+    routeAnswer = null;
     window.clearInterval(panelTimer);
     panel.hide();
     draw();
