@@ -365,10 +365,11 @@ export function addPlanes(map: MapLibreMap): void {
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!on) return;
+    // In the 3D view only the chosen plane is shown, as the model: no flat icons, not even its own.
+    if (view3d.isOn()) return;
 
     const now = Date.now();
     const zoom = map.getZoom();
-    const in3D = view3d.isOn();
     for (const { id, key, every } of LAYERS) {
       const image = art.get(id)!;
       const framed = id in ART;
@@ -376,8 +377,6 @@ export function addPlanes(map: MapLibreMap): void {
       const size = (ART_PX[id] ?? 24) * scale;
       for (const f of feed[key] ?? []) {
         if (hash(idOf(f)) % every !== 0) continue;
-        // In the 3D view the chosen plane is the model, not a flat icon.
-        if (in3D && idOf(f) === selected?.id) continue;
         const [lng, lat] = position(f, now);
         if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
         const p = map.project([lng, lat]);
@@ -406,7 +405,7 @@ export function addPlanes(map: MapLibreMap): void {
     // The chosen plane gets a ring in its own colour and four ticks, on top of the rest.
     const sel = selected;
     const hit = sel ? index.get(sel.id) : undefined;
-    if (sel && hit && !in3D) {
+    if (sel && hit) {
       const [lng, lat] = position(hit.f, now);
       const p = map.project([lng, lat]);
       if (Number.isFinite(p.x) && Number.isFinite(p.y) && onFront(lng, lat, p)) {
@@ -437,7 +436,8 @@ export function addPlanes(map: MapLibreMap): void {
 
   /** The plane nearest a screen point, within reach, among those that are drawn. */
   function pick(point: { x: number; y: number }): { f: Flight; key: string } | null {
-    if (!on) return null;
+    // Nothing is drawn in the 3D view, so there is nothing to pick.
+    if (!on || view3d.isOn()) return null;
     const now = Date.now();
     let best: { f: Flight; key: string } | null = null;
     let bestDistance = window.matchMedia('(pointer: coarse)').matches ? REACH_TOUCH_PX : REACH_PX;
@@ -592,7 +592,7 @@ export function addPlanes(map: MapLibreMap): void {
   map.on('click', e => {
     const hit = pick(e.point);
     if (hit) select(hit);
-    else if (selected) deselect();
+    else if (selected && !view3d.isOn()) deselect();
   });
 
   // Dragging the map ends tracking: the person has taken the wheel.
