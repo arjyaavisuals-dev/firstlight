@@ -186,7 +186,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
           <span data-k="view3dlabel">3D view</span>
         </button>
       </div>
-      <p class="pl-hint" data-k="hint3d" hidden>Arrow keys turn the view round the plane. Drag or scroll the map, or press Esc, to leave.</p>
+      <p class="pl-hint" data-k="hint3d" hidden>Drag to turn the view round the plane, scroll or pinch to move closer or further. Arrow keys turn it too. Press Esc or the 3D view button to leave.</p>
       <nav class="pl-links" aria-label="Open elsewhere">
         <a data-link="fa" target="_blank" rel="noopener noreferrer">FlightAware ${ARROW}</a>
         <a data-link="adsb" target="_blank" rel="noopener noreferrer">ADS-B Exchange ${ARROW}</a>
