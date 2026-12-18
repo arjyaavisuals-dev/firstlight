@@ -14,6 +14,12 @@
 //
 // The mercator matrix is exact only on the mercator projection, which is why plane-3d.ts
 // switches the map from globe to mercator while the 3D view is open.
+//
+// Precision: the matrix maps mercator units (0..1 across the whole world) to the screen, so at
+// the zoom of the chase camera its entries are in the millions, and a 32-bit float can only say
+// them to within a pixel or more. The model would then shiver on screen as the camera moves.
+// MapLibre also hands over the same matrix in 64 bits (modelViewProjectionMatrix); this uses
+// that one when it agrees with the 32-bit one, and the 32-bit one otherwise.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
 import { MercatorCoordinate } from 'maplibre-gl';
 import type * as ThreeNS from 'three';
@@ -27,6 +33,18 @@ export interface PlaneLayer extends CustomLayerInterface {
   setPose(pose: Pose | null): void;
 }
 
+/** Whether two 4×4 matrices are the same one, to within the rounding of a 32-bit float. */
+function agree(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
+  if (a.length < 16 || b.length < 16) return false;
+  let big = 0;
+  let diff = 0;
+  for (let i = 0; i < 16; i++) {
+    big = Math.max(big, Math.abs(a[i]), Math.abs(b[i]));
+    diff = Math.max(diff, Math.abs(a[i] - b[i]));
+  }
+  return big > 0 && diff <= 1e-4 * big;
+}
+
 export function createPlaneLayer(id: string): PlaneLayer {
   let map: MapLibreMap | null = null;
   let gl: WebGL2RenderingContext | null = null;
@@ -34,6 +52,10 @@ export function createPlaneLayer(id: string): PlaneLayer {
   let renderer: ThreeNS.WebGLRenderer | null = null;
   let scene: ThreeNS.Scene | null = null;
   let camera: ThreeNS.PerspectiveCamera | null = null;
+  // Kept between frames so that drawing one allocates nothing.
+  let place: ThreeNS.Matrix4 | null = null;
+  let scaling: ThreeNS.Matrix4 | null = null;
+  let swap: ThreeNS.Matrix4 | null = null;
   let current: Built | null = null;
   let entry: ModelEntry | null = null;
   let show = false;
@@ -93,6 +115,10 @@ export function createPlaneLayer(id: string): PlaneLayer {
           renderer.autoClear = false;
           scene = new mod.Scene();
           camera = new mod.PerspectiveCamera();
+          place = new mod.Matrix4();
+          scaling = new mod.Matrix4();
+          // Scene (east, up, south) onto mercator (east, south, up).
+          swap = new mod.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
           scene.add(new mod.HemisphereLight(0xdde8ff, 0x2a3340, 1.5));
           const sun = new mod.DirectionalLight(0xffffff, 2.4);
           sun.position.set(0.5, 1, 0.35);
@@ -113,6 +139,9 @@ export function createPlaneLayer(id: string): PlaneLayer {
       renderer = null;
       scene = null;
       camera = null;
+      place = null;
+      scaling = null;
+      swap = null;
       three = null;
       gl = null;
       map = null;
@@ -131,19 +160,18 @@ export function createPlaneLayer(id: string): PlaneLayer {
     },
 
     render(_context: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput) {
-      if (!three || !renderer || !scene || !camera || !current || !pose || !gl) return;
+      if (!three || !renderer || !scene || !camera || !place || !scaling || !swap || !current || !pose || !gl) return;
       const proj = args?.defaultProjectionData;
-      const matrix = proj?.fallbackMatrix ?? proj?.mainMatrix;
+      const single: ArrayLike<number> | undefined = proj?.fallbackMatrix ?? proj?.mainMatrix;
+      const double = (args as unknown as { modelViewProjectionMatrix?: ArrayLike<number> } | undefined)
+        ?.modelViewProjectionMatrix;
+      const matrix = double && single && agree(double, single) ? double : single;
       if (!matrix) return;
 
       const at = MercatorCoordinate.fromLngLat({ lng: pose.lng, lat: pose.lat }, Math.max(pose.altM, 0));
       const s = at.meterInMercatorCoordinateUnits() * MODEL_SCALE;
-      const place = new three.Matrix4()
-        .makeTranslation(at.x, at.y, at.z)
-        .multiply(new three.Matrix4().makeScale(s, s, s))
-        // Scene (east, up, south) onto mercator (east, south, up).
-        .multiply(new three.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1));
-      camera.projectionMatrix.fromArray(Array.from(matrix as ArrayLike<number>)).multiply(place);
+      place.makeTranslation(at.x, at.y, at.z).multiply(scaling.makeScale(s, s, s)).multiply(swap);
+      camera.projectionMatrix.fromArray(matrix as number[]).multiply(place);
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
       current.object.rotation.y = yawForHeading(pose.headingDeg);
