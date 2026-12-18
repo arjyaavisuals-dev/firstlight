@@ -426,6 +426,19 @@
   margin: 12px 16px 0;
 }
 
+#plane .pl-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+#plane .pl-hint {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 #plane .pl-track {
   display: flex;
   align-items: center;

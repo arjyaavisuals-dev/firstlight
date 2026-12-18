@@ -11,9 +11,11 @@
   },
   "dependencies": {
     "hls.js": "1.6.16",
-    "maplibre-gl": "5.1.0"
+    "maplibre-gl": "5.1.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
+    "@types/three": "0.187.0",
     "typescript": "5.7.2",
     "vite": "6.0.7",
     "vitest": "2.1.8"

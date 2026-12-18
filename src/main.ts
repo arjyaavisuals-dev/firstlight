@@ -5,6 +5,7 @@ import { addHud } from './hud';
 import { addCameras } from './cameras';
 import { addClouds } from './clouds';
 import { addPlanes } from './planes';
+import { plane3DIsFlat } from './plane-3d';
 import { addRain } from './rain';
 import { addBases, addFuds } from './sites';
 import { addTemperature } from './temperature';
@@ -42,8 +43,8 @@ addBases(map);
 addFuds(map);
 addCameras(map);
 
-// A new style comes in flat: make it a globe again.
-map.on('style.load', () => map.setProjection({ type: 'globe' }));
+// A new style comes in flat: make it a globe again (the 3D view keeps the map flat while it is open).
+map.on('style.load', () => map.setProjection({ type: plane3DIsFlat() ? 'mercator' : 'globe' }));
 // A tile that does not load is not worth a message.
 map.on('error', e => console.warn('[earth]', e.error?.message ?? e));
 

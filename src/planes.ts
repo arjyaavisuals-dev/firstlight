@@ -7,6 +7,7 @@
 // out from the same positions the canvas is drawn from.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { haversineKm } from '../api/_route-math';
+import { createPlane3D } from './plane-3d';
 import { createPlanePanel, type PlaneRoute, type PlaneView } from './plane-panel';
 
 type Flight = {
@@ -225,8 +226,40 @@ export function addPlanes(map: MapLibreMap): void {
     close: () => deselect(),
     track: on => {
       tracking = on;
+      // Tracking keeps the map's view; the 3D view takes the camera. Only one at a time.
+      if (on && view3d.isOn()) leave3D();
     },
+    view3d: on => (on ? enter3D() : view3d.exit()),
   });
+  const view3d = createPlane3D(map, { onExit: () => panel.setView3d(false) });
+
+  const stateOf = (v: PlaneView) => ({
+    lng: v.lng,
+    lat: v.lat,
+    altM: v.onGround ? 0 : (v.altFt ?? 0) * 0.3048,
+    headingDeg: v.heading ?? 0,
+    speedKt: v.speedKt,
+    onGround: v.onGround,
+    typeCode: v.type,
+    helicopter: v.category === 'Helicopter',
+  });
+
+  function enter3D(): void {
+    const v = view();
+    if (!v || v.lost) {
+      panel.setView3d(false);
+      return;
+    }
+    tracking = false;
+    panel.setTrack(false);
+    window.dispatchEvent(new Event('stop-spin'));
+    view3d.enter(stateOf(v));
+  }
+
+  function leave3D(): void {
+    view3d.exit();
+    panel.setView3d(false);
+  }
 
   const age = (f: Flight, now: number) => Math.min(MAX_AGE_S, Math.max(0, (now - (f.at ?? now)) / 1000));
   function easeLeft(now: number): number {
@@ -335,6 +368,7 @@ export function addPlanes(map: MapLibreMap): void {
 
     const now = Date.now();
     const zoom = map.getZoom();
+    const in3D = view3d.isOn();
     for (const { id, key, every } of LAYERS) {
       const image = art.get(id)!;
       const framed = id in ART;
@@ -342,6 +376,8 @@ export function addPlanes(map: MapLibreMap): void {
       const size = (ART_PX[id] ?? 24) * scale;
       for (const f of feed[key] ?? []) {
         if (hash(idOf(f)) % every !== 0) continue;
+        // In the 3D view the chosen plane is the model, not a flat icon.
+        if (in3D && idOf(f) === selected?.id) continue;
         const [lng, lat] = position(f, now);
         if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
         const p = map.project([lng, lat]);
@@ -370,7 +406,7 @@ export function addPlanes(map: MapLibreMap): void {
     // The chosen plane gets a ring in its own colour and four ticks, on top of the rest.
     const sel = selected;
     const hit = sel ? index.get(sel.id) : undefined;
-    if (sel && hit) {
+    if (sel && hit && !in3D) {
       const [lng, lat] = position(hit.f, now);
       const p = map.project([lng, lat]);
       if (Number.isFinite(p.x) && Number.isFinite(p.y) && onFront(lng, lat, p)) {
@@ -517,6 +553,7 @@ export function addPlanes(map: MapLibreMap): void {
 
   function select(hit: { f: Flight; key: string }): void {
     const layer = LAYERS.find(l => l.key === hit.key)!;
+    view3d.exit();
     selected = { id: idOf(hit.f), color: layer.color, label: layer.label };
     tracking = false;
     lastView = null;
@@ -529,7 +566,9 @@ export function addPlanes(map: MapLibreMap): void {
     window.clearInterval(panelTimer);
     panelTimer = window.setInterval(() => {
       const next = view();
-      if (next) panel.update(next);
+      if (!next) return;
+      panel.update(next);
+      if (view3d.isOn() && !next.lost) view3d.publish(stateOf(next));
     }, 1000);
     // Bring it to the middle without zooming in on a whole-globe view.
     window.dispatchEvent(new Event('stop-spin'));
@@ -539,6 +578,7 @@ export function addPlanes(map: MapLibreMap): void {
 
   function deselect(): void {
     if (!selected) return;
+    view3d.exit();
     selected = null;
     tracking = false;
     lastView = null;

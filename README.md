@@ -30,6 +30,18 @@ plane's position. It is also ported from Aegis Martin, including its `stealthFet
 header rotation. Some flights, such as private
 and military ones, have no published schedule, and the panel says so.
 
+### 3D view
+
+The **3D view** button in a plane's panel flies the camera behind and above that plane
+and draws a 3D model of it at its real position, altitude and heading, ported from Aegis
+Martin. The arrow keys turn the camera round the plane (Shift for bigger steps). Dragging
+or scrolling the map, or pressing Esc, leaves the view. While it is open the map is flat
+(mercator) instead of a globe, so the model sits exactly where the camera expects.
+
+The models are GLB files you provide in `public/models/aircraft/`, picked by aircraft
+type; see the README there. Until they are added, a plain placeholder aeroplane is drawn.
+The 3D view uses three.js, so run `npm install` after pulling.
+
 ## Temperature
 
 Current air temperature, 2 m above ground, as a smooth colour field over the

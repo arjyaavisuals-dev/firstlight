@@ -95,7 +95,7 @@ function clock(ms: number | null): string {
 
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>';
 
-export function createPlanePanel(handlers: { close: () => void; track: (on: boolean) => void }) {
+export function createPlanePanel(handlers: { close: () => void; track: (on: boolean) => void; view3d: (on: boolean) => void }) {
   const el = document.createElement('aside');
   el.id = 'plane';
   el.hidden = true;
@@ -176,10 +176,17 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       <div class="pl-wide"><dt>Position</dt><dd data-k="pos"></dd></div>
     </dl>
     <div class="pl-actions">
-      <button type="button" class="pl-track" data-act="track" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
-        <span data-k="tracklabel">Track aircraft</span>
-      </button>
+      <div class="pl-modes">
+        <button type="button" class="pl-track" data-act="track" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+          <span data-k="tracklabel">Track aircraft</span>
+        </button>
+        <button type="button" class="pl-track" data-act="view3d" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+          <span data-k="view3dlabel">3D view</span>
+        </button>
+      </div>
+      <p class="pl-hint" data-k="hint3d" hidden>Arrow keys turn the view round the plane. Drag or scroll the map, or press Esc, to leave.</p>
       <nav class="pl-links" aria-label="Open elsewhere">
         <a data-link="fa" target="_blank" rel="noopener noreferrer">FlightAware ${ARROW}</a>
         <a data-link="adsb" target="_blank" rel="noopener noreferrer">ADS-B Exchange ${ARROW}</a>
@@ -197,6 +204,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   const emerg = el.querySelector<HTMLElement>('.pl-emerg')!;
   const routeBox = el.querySelector<HTMLElement>('.pl-route')!;
   const track = el.querySelector<HTMLButtonElement>('[data-act="track"]')!;
+  const view3d = el.querySelector<HTMLButtonElement>('[data-act="view3d"]')!;
   const copy = el.querySelector<HTMLButtonElement>('[data-act="copy"]')!;
   const link = (k: string) => el.querySelector<HTMLAnchorElement>(`[data-link="${k}"]`)!;
 
@@ -210,6 +218,11 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     setTrack(on);
     handlers.track(on);
   });
+  view3d.addEventListener('click', () => {
+    const on = view3d.getAttribute('aria-pressed') !== 'true';
+    setView3d(on);
+    handlers.view3d(on);
+  });
   copy.addEventListener('click', () => {
     if (!hex) return;
     void navigator.clipboard?.writeText(hex).then(() => {
@@ -222,6 +235,12 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   function setTrack(on: boolean): void {
     track.setAttribute('aria-pressed', String(on));
     text('tracklabel', on ? 'Tracking' : 'Track aircraft');
+  }
+
+  function setView3d(on: boolean): void {
+    view3d.setAttribute('aria-pressed', String(on));
+    text('view3dlabel', on ? 'In 3D view' : '3D view');
+    node('hint3d').hidden = !on;
   }
 
   function update(v: PlaneView): void {
@@ -330,13 +349,16 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   return {
     open(v: PlaneView): void {
       setTrack(false);
+      setView3d(false);
       shown = '';
       update(v);
       el.hidden = false;
     },
     update,
     setTrack,
+    setView3d,
     hide(): void {
+      setView3d(false);
       el.hidden = true;
       shown = '';
     },

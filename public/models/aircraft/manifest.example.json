@@ -1,0 +1,9 @@
+{
+  "default":    { "file": "airliner.glb",   "lengthM": 40, "nose": "+z" },
+  "helicopter": { "file": "helicopter.glb", "lengthM": 14, "nose": "+z" },
+  "types": {
+    "B738": { "file": "b737-800.glb", "lengthM": 39.5, "nose": "+z" },
+    "A320": { "file": "a320.glb",     "lengthM": 37.6, "nose": "+z" },
+    "C172": { "file": "c172.glb",     "lengthM": 8.3,  "nose": "+z" }
+  }
+}

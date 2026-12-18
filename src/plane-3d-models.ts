@@ -1,0 +1,167 @@
+// The aircraft models for the 3D view.
+//
+// The models are GLB files in public/models/aircraft/, described by a manifest there
+// (manifest.json, see that folder's README). A type code picks a model; a helicopter and
+// anything unlisted fall back to the manifest's own entries. With no manifest, or a file that
+// will not load, a plain placeholder aeroplane is drawn so the view still works.
+//
+// Whatever the file's own axes and size, the model that comes out is in the layer's frame:
+// +X the nose, +Y up, centred on its bounding box and scaled to the length the manifest gives.
+import type * as ThreeNS from 'three';
+
+type Three = typeof ThreeNS;
+
+/** Which way a file's own nose points. glTF's convention is +Z. */
+export type Nose = '+x' | '-x' | '+z' | '-z';
+
+export type ModelEntry = {
+  /** Path under /models/aircraft/. */
+  file: string;
+  /** The real length of the aircraft, metres: the model is scaled to it. */
+  lengthM: number;
+  nose: Nose;
+};
+
+export type Manifest = { default: ModelEntry | null; helicopter: ModelEntry | null; types: Record<string, ModelEntry> };
+
+export const MODELS_DIR = '/models/aircraft';
+/** The length the placeholder is drawn at, and the camera's guess until a model is known. */
+export const PLACEHOLDER_LENGTH_M = 35;
+
+const NOSES: readonly Nose[] = ['+x', '-x', '+z', '-z'];
+const FALLBACK_LENGTH_M = 40;
+/** Give up on a model file after this long and draw the placeholder instead. */
+const LOAD_TIMEOUT_MS = 25_000;
+
+const EMPTY: Manifest = { default: null, helicopter: null, types: {} };
+
+/** A manifest entry, or null if it does not describe a model file. */
+export function parseEntry(raw: unknown): ModelEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const file = typeof r.file === 'string' ? r.file.trim() : '';
+  // The folder is the only place a file may come from.
+  if (!file || file.startsWith('/') || file.includes('..') || file.includes(':') || file.includes('\\')) return null;
+  const lengthM = typeof r.lengthM === 'number' && Number.isFinite(r.lengthM) && r.lengthM > 0 ? r.lengthM : FALLBACK_LENGTH_M;
+  const nose = typeof r.nose === 'string' && (NOSES as readonly string[]).includes(r.nose.toLowerCase()) ? (r.nose.toLowerCase() as Nose) : '+z';
+  return { file, lengthM, nose };
+}
+
+export function parseManifest(raw: unknown): Manifest {
+  if (!raw || typeof raw !== 'object') return EMPTY;
+  const r = raw as Record<string, unknown>;
+  const types: Record<string, ModelEntry> = {};
+  if (r.types && typeof r.types === 'object') {
+    for (const [code, value] of Object.entries(r.types as Record<string, unknown>)) {
+      const entry = parseEntry(value);
+      if (entry) types[code.toUpperCase()] = entry;
+    }
+  }
+  return { default: parseEntry(r.default), helicopter: parseEntry(r.helicopter), types };
+}
+
+/** The model for an aircraft: its own type's, else the helicopter's or the default, else none. */
+export function entryFor(m: Manifest, typeCode: string | null | undefined, helicopter: boolean): ModelEntry | null {
+  const own = typeCode ? m.types[typeCode.toUpperCase()] : undefined;
+  return own ?? (helicopter ? m.helicopter : null) ?? m.default;
+}
+
+/** The turn about the vertical that points a model whose nose is on `nose` along +X. */
+export function noseYaw(nose: Nose): number {
+  switch (nose) {
+    case '+x': return 0;
+    case '-x': return Math.PI;
+    case '+z': return Math.PI / 2;
+    case '-z': return -Math.PI / 2;
+  }
+}
+
+let manifestPromise: Promise<Manifest> | null = null;
+
+/** The manifest, fetched once; a missing or broken one is an empty manifest, not an error. */
+export function loadManifest(): Promise<Manifest> {
+  manifestPromise ??= fetch(`${MODELS_DIR}/manifest.json`, { cache: 'no-cache' })
+    .then(async r => (r.ok ? parseManifest(await r.json()) : EMPTY))
+    .catch(() => EMPTY);
+  return manifestPromise;
+}
+
+export type Built = { object: ThreeNS.Object3D; dispose: () => void };
+
+const files = new Map<string, Promise<ThreeNS.Object3D | null>>();
+
+/** A GLB's scene, fetched once and cloned per use. null if it cannot be had. */
+function loadFile(file: string): Promise<ThreeNS.Object3D | null> {
+  let p = files.get(file);
+  if (!p) {
+    const load = (async () => {
+      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+        import('three/examples/jsm/loaders/GLTFLoader.js'),
+        import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+      ]);
+      const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      return (await loader.loadAsync(`${MODELS_DIR}/${file}`)).scene;
+    })();
+    p = Promise.race([load, new Promise<null>(resolve => setTimeout(() => resolve(null), LOAD_TIMEOUT_MS))]).catch(e => {
+      console.warn(`[plane-3d] could not load ${file}`, e instanceof Error ? e.message : e);
+      return null;
+    }).then(scene => {
+      if (!scene) files.delete(file); // a failure may be tried again later
+      return scene;
+    });
+    files.set(file, p);
+  }
+  return p;
+}
+
+/** A plain aeroplane of the given length, nose along +X, for when there is no model. */
+function placeholder(THREE: Three, lengthM: number): Built {
+  const L = lengthM;
+  const material = new THREE.MeshStandardMaterial({ color: 0xd9dee6, roughness: 0.6, metalness: 0.1 });
+  const fin = new THREE.MeshStandardMaterial({ color: 0xff9500, roughness: 0.6, metalness: 0.1 });
+  const geometries: ThreeNS.BufferGeometry[] = [];
+  const part = (g: ThreeNS.BufferGeometry, m: ThreeNS.Material, x: number, y: number, z: number) => {
+    geometries.push(g);
+    const mesh = new THREE.Mesh(g, m);
+    mesh.position.set(x, y, z);
+    return mesh;
+  };
+  const body = part(new THREE.CapsuleGeometry(L * 0.055, L * 0.89, 4, 16), material, 0, 0, 0);
+  body.rotation.z = -Math.PI / 2; // the capsule's axis is Y: turn it to X
+  const group = new THREE.Group();
+  group.add(
+    body,
+    part(new THREE.BoxGeometry(L * 0.16, L * 0.012, L * 0.9), material, L * 0.02, -L * 0.01, 0), // wings
+    part(new THREE.BoxGeometry(L * 0.09, L * 0.01, L * 0.3), material, -L * 0.42, 0, 0), // tailplane
+    part(new THREE.BoxGeometry(L * 0.11, L * 0.15, L * 0.012), fin, -L * 0.41, L * 0.08, 0), // fin: the tail is the orange end
+  );
+  return {
+    object: group,
+    dispose: () => {
+      geometries.forEach(g => g.dispose());
+      material.dispose();
+      fin.dispose();
+    },
+  };
+}
+
+/** The model for an entry, or the placeholder if there is none or it will not load. */
+export async function buildModel(THREE: Three, entry: ModelEntry | null): Promise<Built> {
+  if (!entry) return placeholder(THREE, PLACEHOLDER_LENGTH_M);
+  const scene = await loadFile(entry.file);
+  if (!scene) return placeholder(THREE, entry.lengthM);
+
+  const wrapper = new THREE.Group();
+  wrapper.rotation.y = noseYaw(entry.nose);
+  wrapper.add(scene.clone(true));
+  const outer = new THREE.Group();
+  outer.add(wrapper);
+  outer.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(outer);
+  const size = box.getSize(new THREE.Vector3());
+  wrapper.position.sub(box.getCenter(new THREE.Vector3()));
+  outer.scale.setScalar(entry.lengthM / Math.max(0.001, size.x));
+  // Geometry and materials are shared between uses, so there is nothing to free.
+  return { object: outer, dispose: () => {} };
+}
