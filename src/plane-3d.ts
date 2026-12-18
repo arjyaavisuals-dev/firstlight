@@ -15,8 +15,8 @@
 //    so the plane stays in the middle; the 3D view button or Esc leaves.
 import type { Map as MapLibreMap, SkySpecification } from 'maplibre-gl';
 import {
-  approachPose, blendPlans, chasePlan, clampLookPitch, easeLook, lookKeyStep, LOOK_REST, MAX_PITCH_DEG, MODEL_SCALE, poseAt,
-  stepLook, wrapLookYaw,
+  blendPlans, chasePlan, clampLookPitch, easeLook, lerpAngleDeg, lookKeyStep, LOOK_REST, MAX_PITCH_DEG, MODEL_SCALE, poseAt,
+  stepLook, travel, wrapLookYaw,
   type CameraPlan, type Look, type Plane3DState, type Pose,
 } from './plane-3d-camera';
 import { createPlaneLayer } from './plane-3d-layer';
@@ -36,6 +36,47 @@ const MIN_DISTANCE = 0.3;
 const MAX_DISTANCE = 6;
 /** Distance change per pixel of wheel travel (exponential, so it feels the same at every distance). */
 const WHEEL_RATE = 0.0015;
+
+// ── Smooth flight ──────────────────────────────────────────────────────────────────────────
+// The drawn plane carries on at its own speed every frame, and is only nudged toward the
+// published position, so a fresh position (once a second, and a bigger one every two minutes)
+// is absorbed over a second or two instead of arriving as a jolt. The rates are per second.
+const POSITION_RATE = 1.2;
+const ALTITUDE_RATE = 0.6;
+const HEADING_RATE = 2.5;
+/** A plane this far from where it should be is a different plane or a bad fix: jump to it. */
+const SNAP_M = 5000;
+/** The longest step of time one frame is allowed to take, so a stalled tab does not leap. */
+const MAX_STEP_S = 0.1;
+const KT_TO_MS = 1852 / 3600;
+const M_PER_DEG = 111_195;
+
+const wrap180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+const wrap360 = (deg: number) => ((deg % 360) + 360) % 360;
+const rate = (perSecond: number, dt: number) => 1 - Math.exp(-perSecond * Math.max(0, dt));
+
+/** The plane carried on `dt` seconds along its heading at its speed. */
+function carryOn(p: Pose, s: Plane3DState, dt: number): Pose {
+  if (s.onGround || s.speedKt === null || !(s.speedKt > 0) || dt <= 0) return p;
+  const next = travel(p.lat, p.lng, p.headingDeg, s.speedKt * KT_TO_MS * dt);
+  return { ...p, lat: next.lat, lng: next.lng };
+}
+
+/** `from` moved a little of the way to `to`; position, altitude and heading each at their own pace. */
+function settle(from: Pose, to: Pose, dt: number): Pose {
+  const dLng = wrap180(to.lng - from.lng);
+  const dLat = to.lat - from.lat;
+  if (Math.hypot(dLat * M_PER_DEG, dLng * M_PER_DEG * Math.cos((to.lat * Math.PI) / 180)) > SNAP_M) return to;
+  const kp = rate(POSITION_RATE, dt);
+  const ka = rate(ALTITUDE_RATE, dt);
+  const kh = rate(HEADING_RATE, dt);
+  return {
+    lng: wrap180(from.lng + dLng * kp),
+    lat: from.lat + dLat * kp,
+    altM: from.altM + (to.altM - from.altM) * ka,
+    headingDeg: wrap360(lerpAngleDeg(from.headingDeg, to.headingDeg, kh)),
+  };
+}
 
 /** The sky seen above the horizon in the 3D view: deep blue overhead, pale blue toward the horizon. */
 const PLANE_SKY: SkySpecification = {
@@ -116,10 +157,12 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     raf = 0;
     if (!on || !state) return;
 
-    const dt = lastFrame ? Math.min(0.25, (now - lastFrame) / 1000) : 0;
+    const dt = lastFrame ? Math.min(MAX_STEP_S, Math.max(0, (now - lastFrame) / 1000)) : 0;
     lastFrame = now;
     const still = reducedMotion();
-    shown = approachPose(shown, poseAt(state, now), dt);
+    const target = poseAt(state, now);
+    // Carry the drawn plane on at its own speed, then nudge it toward where it should be.
+    shown = shown ? settle(carryOn(shown, state, dt), target, dt) : target;
     shownLook = easeLook(shownLook, lookTarget, dt * 1000, still);
 
     // A tilt near the horizon needs more than the map's usual limit.
@@ -275,15 +318,15 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
       container.style.cursor = was.cursor;
     }
     // Nothing else in the app can tilt the map back up, so put it at rest.
-    const settle = () => {
+    const settleMap = () => {
       map.easeTo({ pitch: REST_PITCH, bearing: 0, duration: reducedMotion() ? 0 : REST_EASE_MS });
       map.once('moveend', () => {
         if (!on && was) map.setMaxPitch(was.maxPitch);
       });
     };
     // If the map is still moving, wait for it to finish.
-    if (map.isMoving()) map.once('moveend', settle);
-    else settle();
+    if (map.isMoving()) map.once('moveend', settleMap);
+    else settleMap();
     if (notify) hooks.onExit();
   }
 
