@@ -426,6 +426,11 @@ export function addCameras(map: MapLibreMap): void {
   let loading = false;
   let retryTimer = 0;
   let cameras: Camera[] = [];
+  /** The US and Korean lists come from separate functions, so a slow one does not hold up the other. */
+  const LISTS: { url: string; cameras: Camera[] }[] = [
+    { url: '/api/cameras', cameras: [] },
+    { url: '/api/cameras-korea', cameras: [] },
+  ];
   let selected = -1;
   let hovering = false;
 
@@ -512,7 +517,8 @@ export function addCameras(map: MapLibreMap): void {
   }
 
   async function load(): Promise<void> {
-    if (cameras.length) {
+    const missing = LISTS.filter(l => !l.cameras.length);
+    if (!missing.length) {
       ensure();
       report('ok', cameras.length);
       return;
@@ -521,25 +527,32 @@ export function addCameras(map: MapLibreMap): void {
     loading = true;
     report('load');
     window.clearTimeout(retryTimer);
-    try {
-      const res = await fetch('/api/cameras', { signal: AbortSignal.timeout(45_000) });
-      if (!res.ok) throw new Error(String(res.status));
-      const body: unknown = await res.json();
-      if (!Array.isArray(body) || !body.length) throw new Error('no cameras');
-      cameras = body as Camera[];
-      if (on) {
-        ensure();
-        report('ok', cameras.length);
-      }
-    } catch (e) {
-      console.warn('[cameras]', e);
-      if (on) {
-        report('fail');
-        retryTimer = window.setTimeout(() => void load(), RETRY_MS);
-      }
-    } finally {
-      loading = false;
-    }
+    let failed = false;
+    // Each list lands on the map as soon as it arrives, so a slow one never holds up the other.
+    await Promise.all(
+      missing.map(async list => {
+        try {
+          const res = await fetch(list.url, { signal: AbortSignal.timeout(45_000) });
+          if (!res.ok) throw new Error(String(res.status));
+          const body: unknown = await res.json();
+          if (!Array.isArray(body) || !body.length) throw new Error('no cameras');
+          list.cameras = body as Camera[];
+          cameras = LISTS.flatMap(l => l.cameras);
+          if (on) {
+            ensure();
+            report('ok', cameras.length);
+          }
+        } catch (e) {
+          console.warn('[cameras]', list.url, e);
+          failed = true;
+        }
+      }),
+    );
+    loading = false;
+    if (!on || !failed) return;
+    // The layer is only lost if nothing came; otherwise just the missing list is asked for again.
+    if (!cameras.length) report('fail');
+    retryTimer = window.setTimeout(() => void load(), RETRY_MS);
   }
 
   function start(): void {

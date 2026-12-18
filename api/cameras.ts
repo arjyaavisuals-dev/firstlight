@@ -1,15 +1,11 @@
-// The traffic cameras for the Traffic cameras layer, from five public sources,
-// none of which needs a key:
+// The US traffic cameras for the Traffic cameras layer, from three public
+// sources, none of which needs a key (South Korea's are in cameras-korea.ts, so a
+// slow Korean server never holds these up):
 //   - Nevada DOT, the statewide list from nvroads.com
 //   - Caltrans, the District 4 feed from its Commercial Wholesale Web Portal
 //     (https://cwwp2.dot.ca.gov), kept to San Francisco cameras with a stream
 //   - NYC DOT, the Manhattan cameras from webcams.nyctmc.org (snapshots only:
 //     the city publishes no video stream)
-//   - Seoul TOPIS (topis.seoul.go.kr), about 500 cameras on the expressways and
-//     main roads, ported from Aegis Martin. The list does not say where a
-//     camera's stream is: /api/camera-stream looks it up when a camera is opened
-//   - Daegu (car.daegu.go.kr), about 180 cameras at the main crossings, each a
-//     live stream on the city's own server, ported from Aegis Martin
 //
 // Video and snapshots load in the browser straight from each agency's servers.
 // One source being down does not take the others with it.
@@ -27,15 +23,8 @@ const NYC_ID = 100_000_000;
 const CALTRANS = 'https://cwwp2.dot.ca.gov/data/d4/cctv/cctvStatusD04.json';
 /** Keeps Caltrans ids clear of NDOT's, which are small numbers. */
 const CALTRANS_ID = 10_000_000;
-const SEOUL_LIST = 'https://topis.seoul.go.kr/map/cctv/selectCctvList.do';
-const DAEGU_LIST = 'https://car.daegu.go.kr/map/ajax/getCCTVList/';
-/** NYC's hashed ids run up to about 4.4 billion, so the Korean ids start above that. */
-const SEOUL_ID = 5_000_000_000;
-const DAEGU_ID = 5_100_000_000;
-const KOREA = 'Asia/Seoul';
-const UA = 'Mozilla/5.0 (compatible; FirstLight/1.0)';
 
-type Camera = { id: number; agency: string; tz: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string; code?: string };
+type Camera = { id: number; agency: string; tz: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
 type Row = {
   id?: unknown;
   roadway?: unknown;
@@ -209,87 +198,8 @@ async function manhattan(): Promise<Camera[]> {
   return out;
 }
 
-type TopisRow = { camId?: unknown; camName?: unknown; lat?: unknown; lng?: unknown };
-
-async function seoul(): Promise<Camera[]> {
-  const res = await fetch(SEOUL_LIST, {
-    method: 'POST',
-    headers: { 'User-Agent': UA, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-    signal: AbortSignal.timeout(15_000),
-    cache: 'no-store',
-  });
-  if (!res.ok) throw new Error(`Seoul TOPIS ${res.status}`);
-  const data = await res.json();
-  const byId = new Map<number, Camera>();
-  for (const row of (Array.isArray(data?.rows) ? data.rows : []) as TopisRow[]) {
-    const id = String(row?.camId ?? '').trim();
-    if (!/^\d{1,6}$/.test(id)) continue;
-    const lat = row.lat;
-    const lng = row.lng;
-    // Seoul, padded: a row outside it is mis-geocoded.
-    if (typeof lat !== 'number' || typeof lng !== 'number' || !(lat > 37.4 && lat < 37.75 && lng > 126.7 && lng < 127.25)) continue;
-    byId.set(SEOUL_ID + Number(id), {
-      id: SEOUL_ID + Number(id),
-      agency: 'Seoul TOPIS',
-      tz: KOREA,
-      name: text(row.camName).replace(/\s+/g, ' ') || `Seoul camera ${id}`,
-      road: '',
-      lat,
-      lng,
-      video: `/api/camera-stream?src=seoul&cam=${id}`,
-      code: `SEOUL ${id.padStart(4, '0')}`,
-    });
-  }
-  if (!byId.size) throw new Error('Seoul TOPIS: no cameras');
-  return [...byId.values()];
-}
-
-type DaeguRow = { facTypCd?: unknown; facNm?: unknown; useYn?: unknown; coordX?: unknown; coordY?: unknown; cctv?: unknown };
-
-/** A channel's stream: the city's server splits its channels over four applications. */
-function daeguStream(channel: number): string | undefined {
-  if (!Number.isInteger(channel) || channel < 1 || channel > 300) return undefined;
-  const app = channel <= 75 ? 1 : channel <= 150 ? 2 : channel <= 255 ? 3 : 4;
-  return `https://carcctv.daegu.go.kr/live${app}/_definst_/ch${channel}.stream/playlist.m3u8`;
-}
-
-async function daegu(): Promise<Camera[]> {
-  const res = await fetch(DAEGU_LIST, {
-    method: 'POST',
-    headers: { 'User-Agent': UA, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-    // Type 04 is a traffic camera; the list's type 05 are mostly forest-fire lookouts with no stream.
-    body: 'fac_typ_cd=04',
-    signal: AbortSignal.timeout(15_000),
-    cache: 'no-store',
-  });
-  if (!res.ok) throw new Error(`Daegu ${res.status}`);
-  const data = await res.json();
-  const byId = new Map<number, Camera>();
-  for (const row of (Array.isArray(data?.result) ? data.result : []) as DaeguRow[]) {
-    if (row?.facTypCd !== '04' || row.useYn !== 'Y') continue;
-    const channel = Number(row.cctv);
-    const video = daeguStream(channel);
-    const lat = row.coordY;
-    const lng = row.coordX;
-    if (!video || typeof lat !== 'number' || typeof lng !== 'number' || !(lat > 35.55 && lat < 36.35 && lng > 128.3 && lng < 128.85)) continue;
-    byId.set(DAEGU_ID + channel, {
-      id: DAEGU_ID + channel,
-      agency: 'Daegu Metropolitan City',
-      tz: KOREA,
-      name: text(row.facNm).replace(/\s+/g, ' ') || `Daegu camera ${channel}`,
-      road: '',
-      lat,
-      lng,
-      video,
-      code: `DAEGU ${String(channel).padStart(4, '0')}`,
-    });
-  }
-  if (!byId.size) throw new Error('Daegu: no cameras');
-  return [...byId.values()];
-}
-
 async function build(): Promise<{ body: Camera[]; ttl: number }> {
-  const results = await Promise.allSettled([nevada(), sanFrancisco(), manhattan(), seoul(), daegu()]);
+  const results = await Promise.allSettled([nevada(), sanFrancisco(), manhattan()]);
   const body: Camera[] = [];
   for (const r of results) {
     if (r.status === 'fulfilled') body.push(...r.value);
