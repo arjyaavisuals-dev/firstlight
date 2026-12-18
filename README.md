@@ -26,7 +26,8 @@ Click a plane to open its panel. When the flight is known, the panel shows where
 is flying from and to, how far along it is, and estimated departure and arrival
 times. The route comes through `api/flight-route.ts`, which asks ADSBDB, HexDB and
 airplanes.live (all free, keyless) at once and uses the first answer that fits the
-plane's position. It is also ported from Aegis Martin. Some flights, such as private
+plane's position. It is also ported from Aegis Martin, including its `stealthFetch`
+header rotation. Some flights, such as private
 and military ones, have no published schedule, and the panel says so.
 
 ## Temperature

@@ -7,18 +7,17 @@
 //   2. HexDB         callsign -> route
 //   3. airplanes.live  hex or callsign -> aircraft record, sometimes with a route
 //
-// Etiquette: these are free community services, so requests carry an honest
-// User-Agent and a source that answers 429 is left alone for three minutes.
-// (Aegis Martin rotates browser user agents here; firstlight does not.)
+// Rate limits: requests go through stealthFetch (api/_stealth-fetch.ts), which varies the
+// User-Agent and client address, and a source that answers 429 is left alone for three minutes.
 //
 // Schedule data is keyed by callsign, and a callsign is reused for several legs of an
 // aircraft's day, so an answer is checked against where the plane actually is and thrown
 // away when it is nowhere near either end.
 
 import { lookupAirport, lookupAirportAsync, type Airport } from './_airports.js';
+import { stealthFetch } from './_stealth-fetch.js';
 import { estimateTimes, haversineKm, plausible } from './_route-math.js';
 
-const UA = 'firstlight/1.0 (+https://github.com/arjyaavisuals-dev/firstlight)';
 const FETCH_TIMEOUT_MS = 4000;
 const HIT_TTL_MS = 30 * 60 * 1000;
 const MISS_TTL_MS = 2 * 60 * 1000;
@@ -35,8 +34,8 @@ const cooledDown = (src: string) => (cooldowns.get(src) ?? 0) > Date.now();
 
 async function get(src: string, url: string): Promise<any> {
   if (cooledDown(src)) throw new Error(`${src} cooling down`);
-  const res = await fetch(url, {
-    headers: { 'User-Agent': UA, Accept: 'application/json' },
+  const res = await stealthFetch(url, {
+    headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (res.status === 429) {
