@@ -9,8 +9,9 @@
 //  - the map switches from globe to mercator, because the model is placed with the mercator
 //    matrix and only there does it sit exactly where the camera expects (it is put back on exit);
 //  - the map may tilt up to 85°, and the arrow keys turn the camera round the plane, not pan the map;
+//  - the sky above the horizon is blue (the map's own sky is put back on exit);
 //  - dragging, scrolling or pinching the map leaves the view.
-import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { Map as MapLibreMap, SkySpecification } from 'maplibre-gl';
 import {
   approachPose, blendPlans, chasePlan, easeLook, lookKeyStep, LOOK_REST, MAX_PITCH_DEG, MODEL_SCALE, poseAt, stepLook,
   type CameraPlan, type Look, type Plane3DState, type Pose,
@@ -23,6 +24,26 @@ const FLY_IN_MS = 1400;
 /** The map's own tilt when it is at rest (see main.ts). */
 const REST_PITCH = 20;
 const REST_EASE_MS = 800;
+
+/** The sky seen above the horizon in the 3D view: deep blue overhead, pale blue toward the horizon. */
+const PLANE_SKY: SkySpecification = {
+  'sky-color': '#2f7fe8',
+  'horizon-color': '#bfe0ff',
+  'fog-color': '#dcefff',
+  'sky-horizon-blend': 0.6,
+  'horizon-fog-blend': 0.5,
+  // 1 keeps the haze behind the map, so the ground itself is not washed out.
+  'fog-ground-blend': 1,
+  'atmosphere-blend': 1,
+};
+
+/** A sky that draws nothing: used to take the blue sky away when the style had none of its own. */
+const NO_SKY: SkySpecification = {
+  'sky-color': 'rgba(0,0,0,0)',
+  'horizon-color': 'rgba(0,0,0,0)',
+  'fog-color': 'rgba(0,0,0,0)',
+  'atmosphere-blend': 0,
+};
 
 let flat = false;
 /** Whether the 3D view has the map flat (mercator) right now: main.ts asks before it makes the map a globe again. */
@@ -51,7 +72,12 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   let lastFrame = 0;
   let lookTarget: Look = LOOK_REST;
   let shownLook: Look = LOOK_REST;
-  let before: { projection: 'globe' | 'mercator'; maxPitch: number; keyboard: boolean } | null = null;
+  let before: {
+    projection: 'globe' | 'mercator';
+    maxPitch: number;
+    keyboard: boolean;
+    sky: SkySpecification | undefined;
+  } | null = null;
 
   const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -99,8 +125,10 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
       projection: map.getProjection?.()?.type === 'mercator' ? 'mercator' : 'globe',
       maxPitch: map.getMaxPitch(),
       keyboard: map.keyboard.isEnabled(),
+      sky: map.getSky?.(),
     };
     map.setProjection({ type: 'mercator' });
+    map.setSky(PLANE_SKY);
     map.setMaxPitch(MAX_PITCH_DEG);
     // The arrow keys turn the camera round the plane; they must not pan the map as well.
     map.keyboard.disable();
@@ -137,6 +165,12 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     before = null;
     if (was) {
       map.setProjection({ type: was.projection });
+      // Put the style's own sky back, or none at all if it had none.
+      try {
+        map.setSky(was.sky ?? NO_SKY);
+      } catch {
+        /* the style is being replaced */
+      }
       if (was.keyboard) map.keyboard.enable();
     }
     // Nothing else in the app can tilt the map back up, so put it at rest.
@@ -157,10 +191,11 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     if (on && e.originalEvent) close(true);
   });
 
-  // A new style takes the layer and the projection with it.
+  // A new style takes the layer, the projection and the sky with it.
   map.on('style.load', () => {
     if (!on) return;
     map.setProjection({ type: 'mercator' });
+    map.setSky(PLANE_SKY);
     addLayer();
   });
 
