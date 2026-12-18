@@ -1,6 +1,7 @@
 {
   "default": { "file": "cute-airplane.glb", "lengthM": 45, "nose": "+z" },
   "types": {
+    "C17": { "file": "c-17_globemaster_iii__low_poly_3d_aircraft.glb", "lengthM": 53, "nose": "+z" },
     "F35": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
     "F16": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
     "F15": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
