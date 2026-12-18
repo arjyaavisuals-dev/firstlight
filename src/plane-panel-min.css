@@ -1,0 +1,16 @@
+/* The aircraft panel while the 3D view is open: it shrinks to the plane's name and the two mode
+   buttons so the view is not hidden behind it. The chevron in the header opens it up again.
+   Loaded after plane-panel.css, which has the panel's base look. */
+#plane[data-in3d='true'] .pl-head { grid-template-columns: auto 1fr auto auto; }
+
+#plane .pl-head > button[data-act='min'] svg { transition: transform 0.2s var(--ease); }
+#plane[data-min='true'] .pl-head > button[data-act='min'] svg { transform: rotate(180deg); }
+
+#plane[data-min='true'] .pl-tags,
+#plane[data-min='true'] .pl-route,
+#plane[data-min='true'] .pl-main,
+#plane[data-min='true'] .pl-grid,
+#plane[data-min='true'] .pl-links { display: none !important; }
+
+#plane[data-min='true'] { padding-bottom: 12px; }
+#plane[data-min='true'] .pl-actions { margin-top: 10px; }
