@@ -3,7 +3,10 @@
 // The planes are drawn on their own canvas over the map, not as a MapLibre
 // layer. A GeoJSON layer is cut into tiles, and during a zoom MapLibre keeps
 // showing old tiles until new ones are ready, so planes freeze or vanish.
+// Because of that the map cannot tell us which plane was clicked: pick() works it
+// out from the same positions the canvas is drawn from.
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { createPlanePanel, type PlaneView } from './plane-panel';
 
 type Flight = {
   lat: number;
@@ -12,17 +15,26 @@ type Flight = {
   callsign?: string;
   icao24?: string;
   speed_knots?: number | null;
+  /** Altitude in metres. */
+  alt?: number;
+  /** The ICAO type code. */
+  model?: string;
+  registration?: string;
+  squawk?: string;
+  airline_code?: string;
+  aircraft_category?: string;
+  grounded?: boolean;
   /** When this position was true (ms since epoch). Set here, not by the feed. */
   at?: number;
 };
 type Feed = Partial<Record<string, Flight[]>> & { total?: number; timestamp?: string };
 
-/** One entry per layer: feed key, icon colour, and "draw every Nth aircraft". */
+/** One entry per layer: feed key, icon colour, name, and "draw every Nth aircraft". */
 const LAYERS = [
-  { id: 'fl-commercial', key: 'commercial_flights', color: '#00e5ff', every: 10 },
-  { id: 'fl-private', key: 'private_flights', color: '#ffd700', every: 2 },
-  { id: 'fl-jets', key: 'private_jets', color: '#ff9500', every: 2 },
-  { id: 'fl-military', key: 'military_flights', color: '#ff0000', every: 1 },
+  { id: 'fl-commercial', key: 'commercial_flights', color: '#00e5ff', label: 'Commercial', every: 10 },
+  { id: 'fl-private', key: 'private_flights', color: '#ffd700', label: 'General aviation', every: 2 },
+  { id: 'fl-jets', key: 'private_jets', color: '#ff9500', label: 'Business jet', every: 2 },
+  { id: 'fl-military', key: 'military_flights', color: '#ff0000', label: 'Military', every: 1 },
 ];
 
 const REFRESH_MS = 120_000;
@@ -40,6 +52,11 @@ const KEEP_MS = 360_000;
 const MAX_AGE_S = 600;
 /** A correction bigger than this (degrees) is a bad fix or a long absence: don't slide across the map. */
 const MAX_EASE_DEG = 3;
+/** How close (CSS px) a click must be to a plane to pick it. Fingers get more room. */
+const REACH_PX = 14;
+const REACH_TOUCH_PX = 24;
+
+type Selection = { id: string; color: string; label: string };
 
 const idOf = (f: Flight) => f.icao24 || f.callsign || `${f.lat},${f.lng}`;
 
@@ -180,6 +197,20 @@ export function addPlanes(map: MapLibreMap): void {
   /** Per plane: how far the drawing was from the new data when it arrived. Fades to zero. */
   let offsets = new Map<string, [number, number]>();
   let easeStart = 0;
+  /** Every plane in the feed by id, so the open panel finds its plane without a search. */
+  let index = new Map<string, { f: Flight; key: string }>();
+  let selected: Selection | null = null;
+  let tracking = false;
+  let lastView: PlaneView | null = null;
+  let panelTimer = 0;
+  let watchingCamera = false;
+
+  const panel = createPlanePanel({
+    close: () => deselect(),
+    track: on => {
+      tracking = on;
+    },
+  });
 
   const age = (f: Flight, now: number) => Math.min(MAX_AGE_S, Math.max(0, (now - (f.at ?? now)) / 1000));
   function easeLeft(now: number): number {
@@ -216,6 +247,8 @@ export function addPlanes(map: MapLibreMap): void {
       next[key]!.push(...kept);
     }
     feed = next;
+    index = new Map();
+    for (const { key } of LAYERS) for (const f of feed[key] ?? []) index.set(idOf(f), { f, key });
     offsets = new Map();
     easeStart = now;
     for (const { key } of LAYERS) {
@@ -241,6 +274,17 @@ export function addPlanes(map: MapLibreMap): void {
   const art = new Map(LAYERS.map(({ id, color }) => [id, (ART[id] ?? (() => icon(color)))()]));
   const box = corners();
   let drawnAt = 0;
+
+  /**
+   * Whether a point the map projected to the screen really is on the side of the
+   * globe we see. On the far side, the screen point belongs to somewhere else.
+   */
+  function onFront(lng: number, lat: number, p: ReturnType<MapLibreMap['project']>): boolean {
+    const front = map.unproject(p);
+    let dLng = front.lng - lng;
+    dLng -= 360 * Math.round(dLng / 360);
+    return !(Math.abs(front.lat - lat) > 0.5 || Math.abs(dLng) * Math.cos((lat * Math.PI) / 180) > 0.5);
+  }
 
   /**
    * Draws every plane. It runs inside the map's own render event, so it must
@@ -287,11 +331,7 @@ export function addPlanes(map: MapLibreMap): void {
         const p = map.project([lng, lat]);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         if (p.x < -40 || p.y < -40 || p.x > width + 40 || p.y > height + 40) continue;
-        // On the far side of the globe, the screen point belongs to somewhere else.
-        const front = map.unproject(p);
-        let dLng = front.lng - lng;
-        dLng -= 360 * Math.round(dLng / 360);
-        if (Math.abs(front.lat - lat) > 0.5 || Math.abs(dLng) * Math.cos((lat * Math.PI) / 180) > 0.5) continue;
+        if (!onFront(lng, lat, p)) continue;
 
         ctx.setTransform(ratio, 0, 0, ratio, p.x * ratio, p.y * ratio);
         if (framed) {
@@ -310,14 +350,178 @@ export function addPlanes(map: MapLibreMap): void {
         ctx.drawImage(image, -size / 2, -size / 2, size, size);
       }
     }
+
+    // The chosen plane gets a ring in its own colour and four ticks, on top of the rest.
+    const sel = selected;
+    const hit = sel ? index.get(sel.id) : undefined;
+    if (sel && hit) {
+      const [lng, lat] = position(hit.f, now);
+      const p = map.project([lng, lat]);
+      if (Number.isFinite(p.x) && Number.isFinite(p.y) && onFront(lng, lat, p)) {
+        const r = 22;
+        ctx.setTransform(ratio, 0, 0, ratio, p.x * ratio, p.y * ratio);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = sel.color;
+        ctx.lineWidth = 1.6;
+        ctx.shadowColor = sel.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        for (let i = 0; i < 4; i++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(0, -r - 3);
+          ctx.lineTo(0, -r - 9);
+          ctx.stroke();
+        }
+        ctx.shadowColor = 'transparent';
+      }
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
   }
+
+  /** The plane nearest a screen point, within reach, among those that are drawn. */
+  function pick(point: { x: number; y: number }): { f: Flight; key: string } | null {
+    if (!on) return null;
+    const now = Date.now();
+    let best: { f: Flight; key: string } | null = null;
+    let bestDistance = window.matchMedia('(pointer: coarse)').matches ? REACH_TOUCH_PX : REACH_PX;
+    for (const { key, every } of LAYERS) {
+      for (const f of feed[key] ?? []) {
+        if (hash(idOf(f)) % every !== 0) continue;
+        const [lng, lat] = position(f, now);
+        if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+        const p = map.project([lng, lat]);
+        const d = Math.hypot(p.x - point.x, p.y - point.y);
+        if (!(d < bestDistance) || !onFront(lng, lat, p)) continue;
+        best = { f, key };
+        bestDistance = d;
+      }
+    }
+    return best;
+  }
+
+  /** What the panel shows for the chosen plane, as of now. */
+  function view(): PlaneView | null {
+    if (!selected) return null;
+    const hit = index.get(selected.id);
+    if (!hit) return lastView && { ...lastView, lost: true };
+    const { f } = hit;
+    const now = Date.now();
+    const [lng, lat] = position(f, now);
+    const hex = f.icao24 ?? '';
+    lastView = {
+      callsign: f.callsign && f.callsign.toLowerCase() !== hex.toLowerCase() ? f.callsign : '',
+      registration: f.registration && f.registration !== 'N/A' ? f.registration : '',
+      type: f.model && f.model !== 'Unknown' ? f.model : '',
+      category: f.aircraft_category === 'heli' ? 'Helicopter' : selected.label,
+      color: selected.color,
+      airline: f.airline_code ?? '',
+      icao24: hex,
+      squawk: f.squawk ?? '',
+      altFt: typeof f.alt === 'number' ? f.alt / 0.3048 : null,
+      onGround: !!f.grounded,
+      speedKt: typeof f.speed_knots === 'number' ? f.speed_knots : null,
+      heading: typeof f.heading === 'number' ? f.heading : null,
+      lat,
+      lng,
+      ageS: age(f, now),
+      lost: false,
+    };
+    return lastView;
+  }
+
+  /** The camera panel and this one share a corner: only one is open at a time. */
+  function closeCamera(): void {
+    document.querySelector<HTMLButtonElement>('#cam:not([hidden]) [data-act="close"]')?.click();
+  }
+  function watchCamera(): void {
+    const cam = document.getElementById('cam');
+    if (watchingCamera || !cam) return;
+    watchingCamera = true;
+    new MutationObserver(() => {
+      if (!cam.hidden) deselect();
+    }).observe(cam, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  function select(hit: { f: Flight; key: string }): void {
+    const layer = LAYERS.find(l => l.key === hit.key)!;
+    selected = { id: idOf(hit.f), color: layer.color, label: layer.label };
+    tracking = false;
+    lastView = null;
+    closeCamera();
+    watchCamera();
+    const v = view();
+    if (!v) return;
+    panel.open(v);
+    window.clearInterval(panelTimer);
+    panelTimer = window.setInterval(() => {
+      const next = view();
+      if (next) panel.update(next);
+    }, 1000);
+    // Bring it to the middle without zooming in on a whole-globe view.
+    window.dispatchEvent(new Event('stop-spin'));
+    map.easeTo({ center: [v.lng, v.lat], zoom: Math.max(map.getZoom(), 4), duration: 900 });
+    draw();
+  }
+
+  function deselect(): void {
+    if (!selected) return;
+    selected = null;
+    tracking = false;
+    lastView = null;
+    window.clearInterval(panelTimer);
+    panel.hide();
+    draw();
+  }
+
+  map.on('click', e => {
+    const hit = pick(e.point);
+    if (hit) select(hit);
+    else if (selected) deselect();
+  });
+
+  // Dragging the map ends tracking: the person has taken the wheel.
+  map.on('dragstart', () => {
+    if (!tracking) return;
+    tracking = false;
+    panel.setTrack(false);
+  });
+
+  // A pointer over a plane says it can be clicked.
+  let hoverAt = 0;
+  let hovering = false;
+  map.on('mousemove', e => {
+    const t = performance.now();
+    if (t - hoverAt < 60) return;
+    hoverAt = t;
+    if (pick(e.point)) {
+      map.getCanvas().style.cursor = 'pointer';
+      hovering = true;
+    } else if (hovering) {
+      map.getCanvas().style.cursor = '';
+      hovering = false;
+    }
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && selected && !document.fullscreenElement) deselect();
+  });
 
   // While the map moves or zooms, draw in the same frame as the map.
   map.on('render', draw);
   // While it is still, keep the planes gliding.
   function animate(t: number): void {
+    if (tracking && selected && !document.hidden) {
+      const hit = index.get(selected.id);
+      if (hit) {
+        const [lng, lat] = position(hit.f, Date.now());
+        if (Number.isFinite(lng) && Number.isFinite(lat)) map.jumpTo({ center: [lng, lat] });
+      }
+    }
     if (on && !document.hidden && t - drawnAt >= IDLE_FRAME_MS) draw();
     requestAnimationFrame(animate);
   }
@@ -354,6 +558,7 @@ export function addPlanes(map: MapLibreMap): void {
   button.addEventListener('click', () => {
     on = !on;
     button.setAttribute('aria-pressed', String(on));
+    if (!on) deselect();
     draw();
     void load();
   });
