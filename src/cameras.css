@@ -376,7 +376,8 @@
   transition: outline-color 0.15s;
 }
 
-#cam .cam-thumb img {
+#cam .cam-thumb img,
+#cam .cam-thumb video {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -386,8 +387,22 @@
   transition: filter 0.15s;
 }
 
+/* A channel that is playing video, not showing a still, carries the same round red dot as the main feed. */
+#cam .cam-thumb[data-live]::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rec);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.75);
+}
+
 #cam .cam-chans button:hover .cam-thumb { outline-color: var(--mark); }
-#cam .cam-chans button:hover .cam-thumb img { filter: none; }
+#cam .cam-chans button:hover .cam-thumb img,
+#cam .cam-chans button:hover .cam-thumb video { filter: none; }
 
 #cam .cam-chans button:focus-visible { outline: none; }
 #cam .cam-chans button:focus-visible .cam-thumb { outline-color: var(--mark); }

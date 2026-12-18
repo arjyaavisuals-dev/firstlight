@@ -28,6 +28,113 @@ function milesBetween(a: Camera, b: Camera): number {
   return 7917.6 * Math.asin(Math.sqrt(h));
 }
 
+const bust = (url: string) => `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+
+/**
+ * Keeps one channel thumbnail alive. A camera with a stream plays it, muted and at its lowest
+ * quality, so three of them cost little next to the main feed; one that only publishes stills
+ * (or whose stream fails) shows its still, fetched again every few seconds. Returns a stop function.
+ */
+function liveThumb(cam: Camera, thumb: HTMLElement): () => void {
+  let stopped = false;
+  let teardown = () => {};
+
+  const stills = () => {
+    if (!cam.image || stopped) return;
+    const pic = new Image();
+    pic.alt = '';
+    pic.referrerPolicy = 'no-referrer';
+    let waiting = false;
+    const refresh = () => {
+      // Never start a picture while one is still on its way, and not at all in a hidden tab.
+      if (document.hidden || waiting || stopped) return;
+      waiting = true;
+      const probe = new Image();
+      probe.referrerPolicy = 'no-referrer';
+      probe.onload = () => {
+        waiting = false;
+        pic.src = probe.src;
+        if (!pic.isConnected) thumb.append(pic);
+      };
+      probe.onerror = () => {
+        waiting = false;
+      };
+      probe.src = bust(cam.image!);
+    };
+    const timer = window.setInterval(refresh, SNAPSHOT_MS);
+    teardown = () => {
+      window.clearInterval(timer);
+      pic.remove();
+    };
+    refresh();
+  };
+
+  if (!cam.video) {
+    stills();
+    return () => {
+      stopped = true;
+      teardown();
+    };
+  }
+
+  const url = cam.video;
+  const video = document.createElement('video');
+  video.muted = true;
+  video.autoplay = true;
+  video.playsInline = true;
+  // Invisible until the first frame, so the hatch shows while it connects.
+  video.style.opacity = '0';
+  thumb.append(video);
+  let destroy = () => {};
+  const fallBack = () => {
+    if (stopped) return;
+    teardown();
+    delete thumb.dataset.live;
+    stills();
+  };
+  const timer = window.setTimeout(fallBack, STREAM_TIMEOUT_MS);
+  const playing = () => {
+    window.clearTimeout(timer);
+    video.style.opacity = '1';
+    thumb.dataset.live = 'true';
+  };
+  video.addEventListener('playing', playing);
+  teardown = () => {
+    window.clearTimeout(timer);
+    video.removeEventListener('playing', playing);
+    video.removeEventListener('error', fallBack);
+    destroy();
+    video.removeAttribute('src');
+    video.load();
+    video.remove();
+  };
+
+  import('hls.js')
+    .then(({ default: Hls }) => {
+      if (stopped) return;
+      if (Hls.isSupported()) {
+        const hls = new Hls({ enableWorker: false, startLevel: 0, capLevelToPlayerSize: true, maxBufferLength: 4, maxMaxBufferLength: 8 });
+        destroy = () => hls.destroy();
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) fallBack();
+        });
+        hls.on(Hls.Events.MANIFEST_PARSED, () => void video.play().catch(() => {}));
+        hls.loadSource(url);
+        hls.attachMedia(video);
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.addEventListener('error', fallBack);
+        video.src = url;
+        void video.play().catch(() => {});
+      } else fallBack();
+    })
+    .catch(fallBack);
+
+  return () => {
+    stopped = true;
+    teardown();
+  };
+}
+
 function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed: () => void) {
   const el = document.createElement('aside');
   el.id = 'cam';
@@ -102,6 +209,8 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   /** Jumps a paused live stream back to the live edge. */
   let goLive = () => {};
   let clockTimer = 0;
+  /** Stops the channel thumbnails' streams and refresh timers. */
+  let stopThumbs = () => {};
 
   function set(state: 'load' | 'live' | 'still' | 'fail', label: string, note = ''): void {
     el.dataset.state = state;
@@ -242,6 +351,8 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     if (el.hidden) return;
     stopFeed();
     stopFeed = () => {};
+    stopThumbs();
+    stopThumbs = () => {};
     window.clearInterval(clockTimer);
     if (document.fullscreenElement === view) void document.exitFullscreen();
     el.hidden = true;
@@ -268,6 +379,8 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
       .map(c => ({ c, miles: milesBetween(cam, c) }))
       .sort((a, b) => a.miles - b.miles)
       .slice(0, 3);
+    stopThumbs();
+    const stops: (() => void)[] = [];
     q('.cam-chans').replaceChildren(
       ...near.map(({ c, miles }) => {
         const away = `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
@@ -277,14 +390,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
         b.setAttribute('aria-label', `${c.name}, ${away} away`);
         const thumb = document.createElement('span');
         thumb.className = 'cam-thumb';
-        if (c.image) {
-          // Three stills, fetched when the panel opens; a camera that will not give one keeps the hatch.
-          const pic = new Image();
-          pic.alt = '';
-          pic.referrerPolicy = 'no-referrer';
-          pic.addEventListener('load', () => thumb.append(pic));
-          pic.src = c.image;
-        }
+        stops.push(liveThumb(c, thumb));
         const name = document.createElement('span');
         name.className = 'cam-chan-name';
         name.textContent = c.name;
@@ -296,6 +402,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
         return b;
       }),
     );
+    stopThumbs = () => stops.forEach(stop => stop());
 
     el.hidden = false;
     if (cam.video) stream(cam, cam.video);
