@@ -1,3 +1,24 @@
 {
-  "default": { "file": "cute-airplane.glb", "lengthM": 45, "nose": "+z" }
+  "default": { "file": "cute-airplane.glb", "lengthM": 45, "nose": "+z" },
+  "types": {
+    "F35": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "F16": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "F15": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "F22": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "F18H": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "F18S": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "F14": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "F4": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "F5": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "A10": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "EUFI": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "RFAL": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "GRIF": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "TORN": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "SU27": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "SU30": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "SU35": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "MG29": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
+    "MIR2": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" }
+  }
 }
