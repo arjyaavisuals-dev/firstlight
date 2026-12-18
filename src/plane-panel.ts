@@ -3,6 +3,7 @@
 // like the traffic camera panel. It only draws what planes.ts hands it; every second
 // planes.ts calls update() with fresh numbers.
 import './plane-panel.css';
+import './plane-panel-min.css';
 
 export type PlaneView = {
   callsign: string;
@@ -109,6 +110,9 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
         <h2 data-k="call"></h2>
         <p data-k="model"></p>
       </div>
+      <button type="button" data-act="min" aria-label="Minimize panel" aria-expanded="true" title="Minimize" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
       <button type="button" data-act="close" aria-label="Close aircraft" title="Close (Esc)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -205,6 +209,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   const routeBox = el.querySelector<HTMLElement>('.pl-route')!;
   const track = el.querySelector<HTMLButtonElement>('[data-act="track"]')!;
   const view3d = el.querySelector<HTMLButtonElement>('[data-act="view3d"]')!;
+  const minimize = el.querySelector<HTMLButtonElement>('[data-act="min"]')!;
   const copy = el.querySelector<HTMLButtonElement>('[data-act="copy"]')!;
   const link = (k: string) => el.querySelector<HTMLAnchorElement>(`[data-link="${k}"]`)!;
 
@@ -223,6 +228,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     setView3d(on);
     handlers.view3d(on);
   });
+  minimize.addEventListener('click', () => setMinimized(el.dataset.min !== 'true'));
   copy.addEventListener('click', () => {
     if (!hex) return;
     void navigator.clipboard?.writeText(hex).then(() => {
@@ -237,10 +243,22 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     text('tracklabel', on ? 'Tracking' : 'Track aircraft');
   }
 
+  /** Shrink the panel to its name and mode buttons, or open it up again. */
+  function setMinimized(min: boolean): void {
+    el.dataset.min = String(min);
+    minimize.setAttribute('aria-expanded', String(!min));
+    minimize.setAttribute('aria-label', min ? 'Expand panel' : 'Minimize panel');
+    minimize.title = min ? 'Expand' : 'Minimize';
+  }
+
   function setView3d(on: boolean): void {
     view3d.setAttribute('aria-pressed', String(on));
     text('view3dlabel', on ? 'In 3D view' : '3D view');
     node('hint3d').hidden = !on;
+    // The 3D view needs the screen, so the panel starts out small; the chevron opens it again.
+    el.dataset.in3d = String(on);
+    minimize.hidden = !on;
+    setMinimized(on);
   }
 
   function update(v: PlaneView): void {
