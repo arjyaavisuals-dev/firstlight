@@ -31,6 +31,8 @@ export interface PlaneLayer extends CustomLayerInterface {
   setModel(entry: ModelEntry | null, show?: boolean): void;
   /** Where the plane is and which way it points; null draws none. */
   setPose(pose: Pose | null): void;
+  /** The sun's place in the sky and the light it gives, so the model is lit as the ground is. */
+  setSun(sun: { azimuthDeg: number; elevationDeg: number; color: string; power: number; ambient: number }): void;
 }
 
 /** Whether two 4×4 matrices are the same one, to within the rounding of a 32-bit float. */
@@ -64,6 +66,21 @@ export function createPlaneLayer(id: string): PlaneLayer {
   let token = 0;
   let pose: Pose | null = null;
   let gone = true;
+  let sky: ThreeNS.HemisphereLight | null = null;
+  let sun: ThreeNS.DirectionalLight | null = null;
+  let light: { azimuthDeg: number; elevationDeg: number; color: string; power: number; ambient: number } | null = null;
+
+  const applySun = () => {
+    if (!light || !sun || !sky) return;
+    const az = (light.azimuthDeg * Math.PI) / 180;
+    const el = (Math.max(light.elevationDeg, 2) * Math.PI) / 180;
+    // Scene frame: east, up, south.
+    sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+    sun.color.set(light.color);
+    sun.intensity = light.power;
+    sky.color.set(light.color);
+    sky.intensity = light.ambient;
+  };
 
   const clear = () => {
     if (current && scene) scene.remove(current.object);
@@ -119,10 +136,12 @@ export function createPlaneLayer(id: string): PlaneLayer {
           scaling = new mod.Matrix4();
           // Scene (east, up, south) onto mercator (east, south, up).
           swap = new mod.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
-          scene.add(new mod.HemisphereLight(0xdde8ff, 0x2a3340, 1.5));
-          const sun = new mod.DirectionalLight(0xffffff, 2.4);
+          sky = new mod.HemisphereLight(0xdde8ff, 0x2a3340, 1.5);
+          scene.add(sky);
+          sun = new mod.DirectionalLight(0xffffff, 2.4);
           sun.position.set(0.5, 1, 0.35);
           scene.add(sun);
+          applySun();
           rebuild();
           map.triggerRepaint();
         })
@@ -142,6 +161,8 @@ export function createPlaneLayer(id: string): PlaneLayer {
       place = null;
       scaling = null;
       swap = null;
+      sky = null;
+      sun = null;
       three = null;
       gl = null;
       map = null;
@@ -151,6 +172,12 @@ export function createPlaneLayer(id: string): PlaneLayer {
       entry = next;
       show = visible;
       rebuild();
+      map?.triggerRepaint();
+    },
+
+    setSun(next) {
+      light = next;
+      applySun();
       map?.triggerRepaint();
     },
 

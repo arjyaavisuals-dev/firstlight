@@ -21,6 +21,7 @@ import {
 } from './plane-3d-camera';
 import { createFollower } from './plane-3d-flight';
 import { createPlaneLayer } from './plane-3d-layer';
+import { lookForElevation, sunPosition, type SunLook } from './sun';
 import { entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest } from './plane-3d-models';
 
 const LAYER_ID = 'plane-3d';
@@ -57,6 +58,8 @@ const PLANE_SKY: SkySpecification = {
 
 /** The satellite look is dimmed for the globe; under a plane it is drawn at full brightness. */
 const IMAGERY_PLANE = { 'raster-opacity': 1, 'raster-saturation': 0.12, 'raster-contrast': 0.08, 'raster-brightness-max': 1 } as const;
+/** The imagery at full strength by day and dimmed after dark. */
+const imageryFor = (look: SunLook) => ({ ...IMAGERY_PLANE, 'raster-brightness-max': look.imagery });
 const IMAGERY_REST = { 'raster-opacity': 0.85, 'raster-saturation': 0, 'raster-contrast': 0, 'raster-brightness-max': 1 } as const;
 
 /** Show the Earth's imagery at full strength, or put it back, wherever the look has an imagery layer. */
@@ -68,6 +71,17 @@ function setImagery(map: MapLibreMap, values: Record<string, number>): void {
     /* the style is being replaced */
   }
 }
+
+/** The sky for the light of the hour: blue by day, orange at sunset, dark at night. */
+const skyFor = (look: SunLook): SkySpecification => ({
+  ...PLANE_SKY,
+  'sky-color': look.sky,
+  'horizon-color': look.horizon,
+  'fog-color': look.fog,
+});
+
+/** How often the sun is looked up again, ms. It moves a quarter of a degree a minute. */
+const SUN_EVERY_MS = 5000;
 
 /** A sky that draws nothing: used to take the blue sky away when the style had none of its own. */
 const NO_SKY: SkySpecification = {
@@ -108,6 +122,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   const follower = createFollower();
   let shown: Pose | null = null;
   let lastFrame = 0;
+  let lastSun = 0;
+  let sunLook: SunLook | null = null;
   let lookTarget: Look = LOOK_REST;
   let shownLook: Look = LOOK_REST;
   /** How far the camera is from the plane, as a multiple of its usual distance. */
@@ -133,6 +149,19 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     if (!map.getLayer(LAYER_ID)) map.addLayer(layer as unknown as Parameters<MapLibreMap['addLayer']>[0]);
   };
 
+  /** Light the sky, the ground and the model for the sun where the plane is now. */
+  const applySun = (lng: number, lat: number) => {
+    const pos = sunPosition(new Date(), lat, lng);
+    sunLook = lookForElevation(pos.elevationDeg);
+    try {
+      map.setSky(skyFor(sunLook));
+    } catch {
+      /* the style is being replaced */
+    }
+    setImagery(map, imageryFor(sunLook));
+    layer.setSun({ azimuthDeg: pos.azimuthDeg, elevationDeg: pos.elevationDeg, color: sunLook.light, power: sunLook.sunPower, ambient: sunLook.ambient });
+  };
+
   const frame = (now: number) => {
     raf = 0;
     if (!on || !state) return;
@@ -144,6 +173,10 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
       shown = follower.step(now) ?? shown;
       shownLook = easeLook(shownLook, lookTarget, dt * 1000, still);
       if (shown) {
+        if (now - lastSun > SUN_EVERY_MS) {
+          lastSun = now;
+          applySun(shown.lng, shown.lat);
+        }
         // A tilt near the horizon needs more than the map's usual limit.
         if (map.getMaxPitch() < MAX_PITCH_DEG) map.setMaxPitch(MAX_PITCH_DEG);
         const height = map.getCanvas().clientHeight || 800;
@@ -257,6 +290,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     container.style.cursor = 'grab';
     lookTarget = LOOK_REST;
     shownLook = LOOK_REST;
+    lastSun = 0;
+    sunLook = null;
     distance = 1;
     shown = null;
     lastFrame = 0;
@@ -324,8 +359,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   map.on('style.load', () => {
     if (!on) return;
     map.setProjection({ type: 'mercator' });
-    map.setSky(PLANE_SKY);
-    setImagery(map, IMAGERY_PLANE);
+    map.setSky(sunLook ? skyFor(sunLook) : PLANE_SKY);
+    setImagery(map, sunLook ? imageryFor(sunLook) : IMAGERY_PLANE);
     addLayer();
   });
 
