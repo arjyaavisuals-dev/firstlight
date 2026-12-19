@@ -1,14 +1,29 @@
+/* The data layers panel.
+
+   The design is drawn on a 558 px wide grid. --p is one pixel of that grid at
+   the panel's real width (--w), so every size below scales together and the
+   proportions never drift.
+
+   Frames: a chamfered outline is two clipped layers on one .fx element, an edge
+   colour underneath and the fill on top, inset by the line width. The glow is a
+   drop-shadow on that .fx only. It holds no text and nothing in it moves, so the
+   browser paints it once and keeps it. There is no backdrop blur and nothing
+   loops: the globe turns under this panel every frame, and a blur here would be
+   redone every frame. */
+
 #hud {
   --line: rgba(130, 190, 215, 0.16);
   --dim: rgba(150, 180, 195, 0.66);
   --ink: #e3eef2;
   --hot: #4fd8f5;
   --warn: #ffad5c;
+  --w: 372px;
+  --p: calc(var(--w) / 558);
   position: fixed;
   left: calc(16px + env(safe-area-inset-left, 0px));
   top: calc(108px + env(safe-area-inset-top, 0px));
   z-index: 1;
-  width: 296px;
+  width: var(--w);
   /* Never taller than the space under the top bar and above the map credits,
      so the layers list scrolls instead of running off screen. */
   display: flex;
@@ -22,9 +37,16 @@
 
 #hud p,
 #hud h2,
+#hud h3,
 #hud dl,
-#hud dd {
+#hud dd,
+#hud ul {
   margin: 0;
+}
+
+#hud ul {
+  padding: 0;
+  list-style: none;
 }
 
 /* The readout keeps its size; the panel below takes whatever room is left. */
@@ -32,239 +54,387 @@
   flex: none;
 }
 
-/* The card */
+/* ── Frames ───────────────────────────────────────────────────────────────────────────────── */
+
+/* Set --tl --tr --br --bl (the cut corners), --bw, --edge and --fill on the parent. */
+.fx {
+  --tl-i: max(0px, calc(var(--tl, 0px) - var(--bw, 1px) * 0.586));
+  --tr-i: max(0px, calc(var(--tr, 0px) - var(--bw, 1px) * 0.586));
+  --br-i: max(0px, calc(var(--br, 0px) - var(--bw, 1px) * 0.586));
+  --bl-i: max(0px, calc(var(--bl, 0px) - var(--bw, 1px) * 0.586));
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.fx::before,
+.fx::after {
+  content: '';
+  position: absolute;
+}
+
+.fx::before {
+  inset: 0;
+  background: var(--edge, #2a78d0);
+  clip-path: polygon(
+    var(--tl, 0px) 0,
+    calc(100% - var(--tr, 0px)) 0,
+    100% var(--tr, 0px),
+    100% calc(100% - var(--br, 0px)),
+    calc(100% - var(--br, 0px)) 100%,
+    var(--bl, 0px) 100%,
+    0 calc(100% - var(--bl, 0px)),
+    0 var(--tl, 0px)
+  );
+}
+
+.fx::after {
+  inset: var(--bw, 1px);
+  background: var(--fill, #08101e);
+  clip-path: polygon(
+    var(--tl-i) 0,
+    calc(100% - var(--tr-i)) 0,
+    100% var(--tr-i),
+    100% calc(100% - var(--br-i)),
+    calc(100% - var(--br-i)) 100%,
+    var(--bl-i) 100%,
+    0 calc(100% - var(--bl-i)),
+    0 var(--tl-i)
+  );
+}
+
+/* Everything that follows a frame sits above it. */
+.fx ~ * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── The panel ────────────────────────────────────────────────────────────────────────────── */
+
 .hud-panel {
+  --bw: max(1.25px, calc(var(--p) * 2.4));
+  --tl: calc(var(--p) * 28);
+  --tr: calc(var(--p) * 28);
+  --br: calc(var(--p) * 28);
+  --bl: calc(var(--p) * 28);
+  --edge: linear-gradient(180deg, #62b6ff, #2a82ff 50%, #1d68e0);
+  --fill: #050b17;
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 0 1 auto;
   min-height: 0;
-  padding: 0 14px 6px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(12, 22, 32, 0.92), rgba(5, 10, 17, 0.92));
-  backdrop-filter: blur(14px);
-  box-shadow: inset 0 1px 0 rgba(190, 235, 250, 0.07), 0 18px 40px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+  padding: calc(var(--p) * 17) calc(var(--p) * 18) calc(var(--p) * 8);
+  font: 500 12px/1.25 'Rajdhani', 'Barlow Semi Condensed', 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  color: #c9d6ea;
   animation: hud-open 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s backwards;
 }
 
-.hud-panel header {
+.fx-panel {
+  --c2: calc(var(--p) * 23);
+  --c3: calc(var(--p) * 22.4);
+  filter: drop-shadow(0 0 calc(var(--p) * 3) rgba(52, 150, 255, 0.85))
+    drop-shadow(0 0 calc(var(--p) * 12) rgba(36, 120, 240, 0.4));
+}
+
+/* The second, thinner line inside the first, and the panel's own fill. */
+.fx-panel > i,
+.fx-panel > b {
+  position: absolute;
+}
+
+.fx-panel > i {
+  inset: calc(var(--p) * 8);
+  background: #1b5db6;
+  clip-path: polygon(
+    var(--c2) 0,
+    calc(100% - var(--c2)) 0,
+    100% var(--c2),
+    100% calc(100% - var(--c2)),
+    calc(100% - var(--c2)) 100%,
+    var(--c2) 100%,
+    0 calc(100% - var(--c2)),
+    0 var(--c2)
+  );
+}
+
+.fx-panel > b {
+  inset: calc(var(--p) * 8 + var(--bw) * 0.6);
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 0%, rgba(30, 100, 210, 0.2), transparent 70%),
+    linear-gradient(180deg, #07132b, #050d1e 50%, #050b18);
+  box-shadow: inset 0 0 calc(var(--p) * 30) rgba(30, 110, 230, 0.16);
+  clip-path: polygon(
+    var(--c3) 0,
+    calc(100% - var(--c3)) 0,
+    100% var(--c3),
+    100% calc(100% - var(--c3)),
+    calc(100% - var(--c3)) 100%,
+    var(--c3) 100%,
+    0 calc(100% - var(--c3)),
+    0 var(--c3)
+  );
+}
+
+/* ── Tabs and the fold button ─────────────────────────────────────────────────────────────── */
+
+.hud-top {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10px;
-  padding: 12px 0 8px;
+  justify-content: space-between;
+  gap: calc(var(--p) * 8);
 }
 
-#hud h2 {
-  font: inherit;
-  text-transform: uppercase;
-  letter-spacing: 0.3em;
+.hud-tabs {
+  display: flex;
+  gap: calc(var(--p) * 14);
 }
 
-.hud-panel header::after {
-  content: '';
-  order: 1;
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(79, 216, 245, 0.55), var(--line));
+.hud-tabs button {
+  all: unset;
+  --tl: calc(var(--p) * 16);
+  --tr: 0px;
+  --br: calc(var(--p) * 16);
+  --bl: 0px;
+  --bw: max(1px, calc(var(--p) * 1.6));
+  --edge: rgba(70, 110, 170, 0.4);
+  --fill: rgba(8, 16, 32, 0.7);
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 14);
+  height: calc(var(--p) * 58);
+  padding: 0 calc(var(--p) * 26);
+  font-size: max(12px, calc(var(--p) * 21));
+  font-weight: 600;
+  white-space: nowrap;
+  color: #8196b5;
+  cursor: pointer;
+  transition: color 0.2s;
 }
 
-/* While a feed is loading, a signal runs along the header rule. */
-body:has(.hud-feed[data-state='load']) .hud-panel header::after {
-  background: linear-gradient(90deg, transparent 35%, var(--hot) 50%, transparent 65%) 0 0 / 300% 100%, var(--line);
-  animation: hud-signal 1.6s linear infinite;
+.hud-tabs button:hover {
+  color: #b9cbe6;
 }
 
-.hud-panel header button {
-  order: 2;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: rgba(130, 190, 215, 0.06);
-  color: var(--ink);
+.hud-tabs svg {
+  flex: none;
+  width: calc(var(--p) * 31);
+  height: calc(var(--p) * 31);
+}
+
+/* The Air Traffic tab shows its plane flying up and to the right. */
+#tab-air svg {
+  transform: rotate(45deg);
+  width: calc(var(--p) * 27);
+  height: calc(var(--p) * 27);
+}
+
+.hud-tabs button[aria-selected='true'] {
+  --edge: linear-gradient(180deg, #78c4ff, #2f86ff);
+  --fill: linear-gradient(180deg, #14498c, #0b2c5c);
+  color: #fff;
+}
+
+.hud-tabs button[aria-selected='true'] .fx {
+  filter: drop-shadow(0 0 calc(var(--p) * 4) rgba(70, 160, 255, 0.85));
+}
+
+.hud-tabs button[aria-selected='true'] svg {
+  color: #e6f3ff;
+  filter: drop-shadow(0 0 calc(var(--p) * 5) rgba(120, 190, 255, 0.9));
+}
+
+.hud-fold {
+  all: unset;
+  --tl: calc(var(--p) * 9);
+  --tr: 0px;
+  --br: calc(var(--p) * 9);
+  --bl: 0px;
+  --bw: max(1px, calc(var(--p) * 1.6));
+  --edge: #3a86e0;
+  --fill: #0a1730;
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--p) * 41);
+  height: calc(var(--p) * 38);
+  margin-right: calc(var(--p) * 5);
+  font-size: max(15px, calc(var(--p) * 30));
+  line-height: 1;
+  color: #e4eeff;
   cursor: pointer;
 }
 
-/* The scrolling list of layers. The side padding gives the rows' negative
-   margins room, so the list never scrolls sideways. */
-.hud-rows {
+.hud-fold .fx {
+  filter: drop-shadow(0 0 calc(var(--p) * 3) rgba(58, 134, 224, 0.7));
+}
+
+/* ── The body: the layers list and the Air Traffic tab ────────────────────────────────────── */
+
+.hud-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: calc(var(--p) * 27 - 8px);
+}
+
+.hud-body[hidden] {
+  display: none;
+}
+
+/* The side padding gives the frames' glow room, so the list never scrolls sideways. */
+.hud-scroll {
   flex: 1 1 auto;
   min-height: 0;
-  margin: 0 -6px;
-  padding: 0 6px 16px;
+  margin: 0 -12px;
+  padding: 8px 12px 20px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(79, 216, 245, 0.35) transparent;
+  scrollbar-color: rgba(58, 134, 224, 0.5) transparent;
   /* A soft fade at the foot tells people there is more below. */
-  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent);
-  mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 18px), transparent);
 }
 
-.hud-rows::-webkit-scrollbar {
+.hud-scroll::-webkit-scrollbar {
   width: 4px;
 }
 
-.hud-rows::-webkit-scrollbar-thumb {
+.hud-scroll::-webkit-scrollbar-thumb {
   border-radius: 2px;
-  background: rgba(79, 216, 245, 0.35);
+  background: rgba(58, 134, 224, 0.5);
 }
 
-.hud-rows::-webkit-scrollbar-thumb:hover {
-  background: rgba(79, 216, 245, 0.6);
+.hud-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(90, 170, 255, 0.75);
 }
 
-/* Group headings: a name and a hairline. */
-#hud .hud-rows > .hud-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 14px 0 2px;
-  font-size: 9px;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: var(--dim);
+.hud-rows[hidden],
+.hud-air[hidden] {
+  display: none;
 }
 
-#hud .hud-rows > .hud-group:first-child {
-  margin-top: 4px;
-}
+/* ── Layer buttons: the aircraft card and the rows ────────────────────────────────────────── */
 
-#hud .hud-rows > .hud-group::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--line);
-}
-
-/* A layer row: icon, name, source and status, and the state pill. */
-#hud .hud-rows > button {
+#hud .hud-rows button {
   all: unset;
+  --bw: max(1px, calc(var(--p) * 1.6));
+  position: relative;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 18px 1fr auto;
   align-items: center;
-  gap: 11px;
-  width: calc(100% + 12px);
-  margin: 0 -6px;
-  padding: 8px 6px;
-  border-radius: 8px;
   cursor: pointer;
-  transition: background 0.2s;
-  animation: hud-row 0.45s ease-out 0.55s backwards;
-}
-
-#hud .hud-rows > #wind {
-  animation-delay: 0.7s;
-}
-
-#hud .hud-rows > button:hover {
-  background: rgba(79, 216, 245, 0.08);
 }
 
 #hud button:focus-visible {
-  outline: 1px solid var(--ink);
-  outline-offset: -1px;
+  outline: 2px solid #9ad0ff;
+  outline-offset: 2px;
 }
 
-.hud-rows svg {
-  width: 18px;
-  height: 18px;
-  transition: color 0.25s, filter 0.25s;
-}
-
-.hud-rows span > * {
+.tx > * {
   display: block;
   font-style: normal;
 }
 
-.hud-rows b {
-  font-size: 12px;
+.tx b {
+  font-size: max(12px, calc(var(--p) * 17));
   font-weight: 600;
-  color: var(--ink);
+  line-height: 1.15;
+  color: #f2f6ff;
 }
 
 /* Where the data comes from, and how fresh it is. */
-.hud-rows em {
-  margin-top: 1px;
-  font-size: 8px;
-  letter-spacing: 0.1em;
+.tx em {
+  margin-top: calc(var(--p) * 2);
+  font-size: max(9px, calc(var(--p) * 12.5));
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: rgba(150, 180, 195, 0.62);
+  color: #7a8bab;
   overflow-wrap: anywhere;
 }
 
-.hud-rows em[data-s='live'] {
-  color: var(--hot);
+.tx em[data-s='live'] {
+  color: #5db4ff;
 }
 
-.hud-rows em[data-s='fail'] {
+.tx em[data-s='fail'] {
   color: var(--warn);
 }
 
 /* A detail line, only while the layer is on and has something to say. */
-.hud-rows small {
-  font-size: 9px;
-  color: var(--hot);
+.tx small {
+  margin-top: calc(var(--p) * 2);
+  font-size: max(9px, calc(var(--p) * 12));
+  letter-spacing: 0.02em;
+  color: #5db4ff;
 }
 
-.hud-rows small:empty {
+.tx small:empty {
   display: none;
 }
 
-/* The pill: a dash and Off; a pulsing dot and On; Enabling while the data comes in. */
+/* The switch: a knob on the left, On or Off beside it. It reads the button's state. */
 .hud-rows i {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+  --k: calc(var(--p) * 24);
+  --ki: calc(var(--p) * 4);
+  position: relative;
   box-sizing: border-box;
-  min-width: 46px;
-  height: 22px;
-  padding: 0 7px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: rgba(130, 190, 215, 0.05);
+  display: grid;
+  place-items: center;
+  min-width: calc(var(--p) * 79);
+  height: calc(var(--p) * 32);
+  padding: 0 calc(var(--p) * 10) 0 calc(var(--k) + var(--ki) * 2 + var(--p) * 2);
+  border: max(1px, calc(var(--p) * 1.6)) solid rgba(110, 140, 190, 0.55);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0b1424, #0a111f);
   font-style: normal;
-  font-size: 9px;
-  letter-spacing: 0.14em;
+  font-size: max(10px, calc(var(--p) * 14));
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: #9fb0cc;
   transition: color 0.25s, border-color 0.25s, background 0.25s, box-shadow 0.25s;
 }
 
 .hud-rows i::before {
   content: '';
-  width: 5px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.7;
+  position: absolute;
+  top: 50%;
+  left: var(--ki);
+  width: var(--k);
+  height: var(--k);
+  margin-top: calc(var(--k) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e6ecf8, #9aa7c2 75%);
+  transition: background 0.25s, box-shadow 0.25s;
 }
 
 .hud-rows i::after {
   content: 'Off';
 }
 
-.hud-rows [aria-pressed='true'] svg {
-  color: var(--hot);
-  filter: drop-shadow(0 0 5px rgba(79, 216, 245, 0.7));
-}
-
 .hud-rows [aria-pressed='true'] i {
-  border-color: rgba(79, 216, 245, 0.65);
-  background: rgba(79, 216, 245, 0.14);
-  box-shadow: 0 0 12px rgba(79, 216, 245, 0.22);
-  color: var(--hot);
+  border-color: #3b97ff;
+  background: linear-gradient(180deg, #0f3a78, #0a2750);
+  box-shadow: 0 0 calc(var(--p) * 10) rgba(46, 139, 255, 0.6), inset 0 0 calc(var(--p) * 8) rgba(46, 139, 255, 0.35);
+  color: #fff;
 }
 
 .hud-rows [aria-pressed='true'] i::before {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  opacity: 1;
-  animation: hud-pulse 1.8s ease-in-out infinite;
+  background: radial-gradient(circle at 35% 30%, #a5dcff, #2f8cff 65%, #1c64d8);
+  box-shadow: 0 0 calc(var(--p) * 10) rgba(70, 170, 255, 0.95);
 }
 
 .hud-rows [aria-pressed='true'] i::after {
@@ -275,46 +445,433 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
   content: 'Enabling';
 }
 
-.hud-rows [aria-pressed='true'][data-state='fail'] svg {
-  color: var(--warn);
-  filter: none;
-}
-
 .hud-rows [aria-pressed='true'][data-state='fail'] i {
-  border-color: rgba(255, 173, 92, 0.65);
-  background: rgba(255, 173, 92, 0.12);
+  border-color: rgba(255, 173, 92, 0.8);
+  background: linear-gradient(180deg, #3a2410, #281809);
   box-shadow: none;
   color: var(--warn);
+}
+
+.hud-rows [aria-pressed='true'][data-state='fail'] i::before {
+  background: radial-gradient(circle at 35% 30%, #ffd9b0, #ffad5c 70%);
+  box-shadow: none;
 }
 
 .hud-rows [aria-pressed='true'][data-state='fail'] i::after {
   content: 'Lost';
 }
 
-/* The aircraft key under its row. */
-.hud-rows dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 16px;
-  padding-left: 29px;
-  font-size: 9px;
-  animation: hud-row 0.45s ease-out 0.62s backwards;
+/* The aircraft card */
+#hud #planes {
+  --tl: calc(var(--p) * 16);
+  --tr: calc(var(--p) * 16);
+  --br: calc(var(--p) * 16);
+  --bl: calc(var(--p) * 16);
+  --bw: max(1px, calc(var(--p) * 1.8));
+  --edge: linear-gradient(180deg, #2f6fc0, #1d4a8a);
+  --fill: linear-gradient(90deg, #0a1426, #09111f 45%, #070e1b);
+  grid-template-columns: calc(var(--p) * 143) 1fr auto;
+  min-height: calc(var(--p) * 115);
+  padding-right: calc(var(--p) * 12);
+  animation: hud-row 0.45s ease-out 0.5s backwards;
 }
 
-.hud-rows dl div {
+#hud #planes[aria-pressed='true'] {
+  --edge: linear-gradient(180deg, #5db4ff, #2377ec);
+  --fill: linear-gradient(90deg, #0b1b38, #0a1630 45%, #08111f);
+}
+
+#hud #planes[aria-pressed='true'] .fx {
+  filter: drop-shadow(0 0 calc(var(--p) * 3) rgba(52, 150, 255, 0.8))
+    drop-shadow(0 0 calc(var(--p) * 9) rgba(36, 120, 240, 0.35));
+}
+
+#hud #planes .big {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+}
+
+/* The line between the icon and the text. */
+#hud #planes .big::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--p) * 23);
+  right: 0;
+  bottom: calc(var(--p) * 22);
+  width: max(1px, calc(var(--p) * 1.6));
+  background: linear-gradient(180deg, transparent, #4aa6ff 22%, #4aa6ff 78%, transparent);
+}
+
+#hud #planes .big svg {
+  width: calc(var(--p) * 78);
+  height: calc(var(--p) * 80);
+  color: #4aa6ff;
+  filter: drop-shadow(0 0 calc(var(--p) * 9) rgba(60, 160, 255, 0.75));
+}
+
+#hud #planes:not([aria-pressed='true']) .big svg {
+  color: #55719c;
+  filter: none;
+}
+
+#hud #planes .tx {
+  padding-left: calc(var(--p) * 31);
+}
+
+#hud #planes .tx b {
+  font-size: max(15px, calc(var(--p) * 25));
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff;
+}
+
+#hud #planes .tx em {
+  --dot: #5b6c88;
   display: flex;
-  justify-content: space-between;
-  border-bottom: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+  align-items: center;
+  gap: calc(var(--p) * 9);
+  margin-top: calc(var(--p) * 7);
+  font-size: max(9px, calc(var(--p) * 12.5));
+  letter-spacing: 0.05em;
+  color: #9cc4f0;
+}
+
+#hud #planes .tx em::before {
+  content: '';
+  flex: none;
+  width: calc(var(--p) * 8);
+  height: calc(var(--p) * 8);
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 0 calc(var(--p) * 7) var(--dot);
+}
+
+#hud #planes .tx em[data-s='live'] {
+  --dot: #2fe27a;
+  color: #9cc4f0;
+}
+
+#hud #planes .tx em[data-s='wait'] {
+  --dot: var(--warn);
+  color: #9cc4f0;
+}
+
+#hud #planes .tx em[data-s='fail'] {
+  --dot: var(--warn);
+  color: var(--warn);
+}
+
+#hud #planes .tx em[data-s='off'] {
+  color: #7a8bab;
+}
+
+#hud #planes .st::before {
+  content: '·';
+  margin-right: calc(var(--p) * 9);
+  color: #7f93b3;
+}
+
+#hud #planes em[data-s='live'] .st {
+  font-weight: 700;
+  color: #35dd78;
+}
+
+#hud #planes .tx small {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 9);
+  margin-top: calc(var(--p) * 7);
+  font-size: max(10px, calc(var(--p) * 13.5));
+  letter-spacing: 0.01em;
+  color: #a9b9d3;
+}
+
+#hud #planes .tx small:empty {
+  display: none;
+}
+
+/* A clock, drawn as a mask so it takes the text colour. */
+#hud #planes .tx small::before {
+  content: '';
+  flex: none;
+  width: calc(var(--p) * 15);
+  height: calc(var(--p) * 15);
+  background: currentColor;
+  -webkit-mask: var(--clock) center / contain no-repeat;
+  mask: var(--clock) center / contain no-repeat;
+  --clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
+
+#hud #planes i {
+  --k: calc(var(--p) * 34);
+  --ki: calc(var(--p) * 6);
+  min-width: calc(var(--p) * 106);
+  height: calc(var(--p) * 50);
+  border-width: max(1.25px, calc(var(--p) * 2));
+  font-size: max(13px, calc(var(--p) * 20));
+  font-weight: 700;
+}
+
+/* The aircraft key: four tiles. */
+.hud-rows dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(var(--p) * 4);
+  margin-top: calc(var(--p) * 15);
+  animation: hud-row 0.45s ease-out 0.58s backwards;
+}
+
+.hud-rows dl > div {
+  --bw: max(1px, calc(var(--p) * 1.6));
+  --tl: calc(var(--p) * 6);
+  --tr: calc(var(--p) * 6);
+  --br: calc(var(--p) * 6);
+  --bl: calc(var(--p) * 6);
+  --edge: linear-gradient(180deg, #3a8cf0, #1f58b0);
+  --fill: linear-gradient(180deg, #0b1830, #08111f);
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: calc(var(--p) * 85);
+  padding-top: calc(var(--p) * 10);
+}
+
+.hud-rows dl > div:first-child {
+  --tl: calc(var(--p) * 14);
+  --bl: calc(var(--p) * 14);
+}
+
+.hud-rows dl > div:last-child {
+  --tr: calc(var(--p) * 14);
+  --br: calc(var(--p) * 14);
+}
+
+.hud-rows dl .fx {
+  filter: drop-shadow(0 0 calc(var(--p) * 4) rgba(46, 139, 255, 0.5));
+}
+
+.hud-rows dl svg {
+  flex: none;
+  width: calc(var(--p) * 26);
+  height: calc(var(--p) * 26);
+  color: #b9c9e2;
+}
+
+.hud-rows dl .k-commercial_flights svg {
+  transform: rotate(90deg);
+}
+
+.hud-rows dl .k-private_jets svg {
+  transform: rotate(45deg);
+}
+
+.hud-rows dt {
+  margin-top: calc(var(--p) * 6);
+  font-size: max(10px, calc(var(--p) * 15));
+  line-height: 1.2;
+  color: #c7d3e6;
 }
 
 .hud-rows dd {
-  color: var(--ink);
+  margin-top: calc(var(--p) * 1);
+  font-size: max(14px, calc(var(--p) * 24));
+  font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  color: #fff;
 }
 
-.hud-rows[hidden] {
-  display: none;
+/* A framed group: a heading, a hatch, and the layers under it. */
+.grp {
+  --tl: calc(var(--p) * 18);
+  --tr: calc(var(--p) * 18);
+  --br: calc(var(--p) * 14);
+  --bl: calc(var(--p) * 14);
+  --bw: max(1px, calc(var(--p) * 1.5));
+  --edge: linear-gradient(180deg, #3b8ff2, #1d5db8);
+  --fill: linear-gradient(180deg, #09111f, #070e1b);
+  position: relative;
+  display: grid;
+  row-gap: calc(var(--p) * 3);
+  margin-top: calc(var(--p) * 17);
+  padding: 0 calc(var(--p) * 8) calc(var(--p) * 9);
+  animation: hud-row 0.45s ease-out 0.66s backwards;
 }
+
+.grp > .fx {
+  filter: drop-shadow(0 0 calc(var(--p) * 4) rgba(46, 139, 255, 0.45));
+}
+
+.grp > header {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 14);
+  height: calc(var(--p) * 38);
+  margin-bottom: calc(var(--p) * 4);
+  padding-left: calc(var(--p) * 17);
+}
+
+.grp > header svg {
+  flex: none;
+  width: calc(var(--p) * 28);
+  height: calc(var(--p) * 28);
+  color: #3d93f0;
+}
+
+.grp h3 {
+  font-size: max(13px, calc(var(--p) * 20));
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #f3f7ff;
+}
+
+/* Slanted bars, fading to the right. */
+.grp > header::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(var(--p) * 250);
+  width: calc(var(--p) * 78);
+  height: calc(var(--p) * 14);
+  margin-top: calc(var(--p) * -7);
+  background: repeating-linear-gradient(115deg, #2f86ee 0 calc(var(--p) * 5), transparent calc(var(--p) * 5) calc(var(--p) * 11));
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent);
+  mask-image: linear-gradient(90deg, #000, transparent);
+}
+
+/* While a feed is loading the bars pulse. Opacity only, so the browser does it off the main thread. */
+body:has(.hud-feed[data-state='load']) .grp > header::after {
+  animation: hud-pulse 1.2s ease-in-out infinite;
+}
+
+/* A layer row: icon, name, source and status, and the switch. */
+#hud .grp > button {
+  --tl: calc(var(--p) * 6);
+  --tr: 0px;
+  --br: calc(var(--p) * 6);
+  --bl: 0px;
+  --bw: max(1px, calc(var(--p) * 1.2));
+  --edge: rgba(62, 100, 160, 0.5);
+  --fill: linear-gradient(90deg, #0d1829, #0a1322);
+  grid-template-columns: calc(var(--p) * 28) 1fr auto;
+  column-gap: calc(var(--p) * 29);
+  min-height: calc(var(--p) * 46);
+  padding: calc(var(--p) * 5) calc(var(--p) * 20) calc(var(--p) * 5) calc(var(--p) * 38);
+}
+
+#hud .grp > button:hover {
+  --edge: rgba(90, 140, 215, 0.75);
+  --fill: linear-gradient(90deg, #112038, #0d1a2e);
+}
+
+#hud .grp > button[aria-pressed='true'] {
+  --edge: rgba(58, 140, 240, 0.8);
+}
+
+.grp > button > svg {
+  width: calc(var(--p) * 28);
+  height: calc(var(--p) * 28);
+  color: #b6c3d9;
+  transition: color 0.25s;
+}
+
+.grp > button[aria-pressed='true'] > svg {
+  color: #5db4ff;
+}
+
+.grp > button[aria-pressed='true'][data-state='fail'] > svg {
+  color: var(--warn);
+}
+
+/* ── Air Traffic tab ──────────────────────────────────────────────────────────────────────── */
+
+.air-head {
+  --tl: calc(var(--p) * 16);
+  --tr: calc(var(--p) * 16);
+  --br: calc(var(--p) * 16);
+  --bl: calc(var(--p) * 16);
+  --bw: max(1px, calc(var(--p) * 1.8));
+  --edge: linear-gradient(180deg, #5db4ff, #2377ec);
+  --fill: linear-gradient(90deg, #0b1b38, #08111f);
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--p) * 12);
+  padding: calc(var(--p) * 22) calc(var(--p) * 26);
+}
+
+.air-head > .fx {
+  filter: drop-shadow(0 0 calc(var(--p) * 4) rgba(52, 150, 255, 0.7));
+}
+
+.air-head b {
+  font-size: max(22px, calc(var(--p) * 44));
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.air-head span:not(.fx) {
+  font-size: max(12px, calc(var(--p) * 17));
+  color: #9cc4f0;
+}
+
+.air-list {
+  display: grid;
+  gap: calc(var(--p) * 3);
+  margin-top: calc(var(--p) * 15) !important;
+}
+
+.air-list li {
+  --tl: calc(var(--p) * 6);
+  --br: calc(var(--p) * 6);
+  --bw: max(1px, calc(var(--p) * 1.2));
+  --edge: rgba(62, 100, 160, 0.5);
+  --fill: linear-gradient(90deg, #0d1829, #0a1322);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  row-gap: calc(var(--p) * 8);
+  padding: calc(var(--p) * 11) calc(var(--p) * 20) calc(var(--p) * 13);
+}
+
+.air-list em {
+  font-style: normal;
+  font-size: max(12px, calc(var(--p) * 17));
+  font-weight: 600;
+  color: #f2f6ff;
+}
+
+.air-list b {
+  font-size: max(13px, calc(var(--p) * 20));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.air-list .bar {
+  grid-column: 1 / -1;
+  height: max(3px, calc(var(--p) * 4));
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(110, 140, 190, 0.22);
+}
+
+.air-list .bar > span {
+  display: block;
+  height: 100%;
+  background: var(--c);
+  transform: scaleX(var(--w, 0));
+  transform-origin: 0 50%;
+  transition: transform 0.4s ease-out;
+}
+
+/* ── Feed line, readout and motion ────────────────────────────────────────────────────────── */
 
 /* The readout above the card is printed in, line by line. */
 .intel > * {
@@ -348,7 +905,7 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
 
 @keyframes hud-open {
   from { opacity: 0; clip-path: inset(0 0 100% 0); }
-  to { opacity: 1; clip-path: inset(0 0 0 0); }
+  to { opacity: 1; clip-path: inset(-40px); }
 }
 
 @keyframes hud-row {
@@ -358,11 +915,6 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
 @keyframes hud-print {
   from { clip-path: inset(0 100% 0 0); }
   to { clip-path: inset(0 0 0 0); }
-}
-
-@keyframes hud-signal {
-  from { background-position: 100% 0, 0 0; }
-  to { background-position: 0 0, 0 0; }
 }
 
 @keyframes hud-pulse {
@@ -382,13 +934,14 @@ body:has(.hud-feed[data-state='load']) .hud-panel header::after {
 /* Small screens: the card sits at the bottom, above the map credits. */
 @media (max-width: 767px), (max-height: 520px) {
   #hud {
+    --w: 300px;
     top: auto;
     bottom: calc(40px + env(safe-area-inset-bottom, 0px));
-    width: 256px;
     /* Leave room for the top bar and the look buttons. */
     max-height: calc(100dvh - 40px - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
+  /* The Air Traffic tab carries the breakdown instead. */
   .hud-rows dl {
     display: none !important;
   }
