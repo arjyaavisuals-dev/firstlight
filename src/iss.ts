@@ -7,7 +7,7 @@
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import './iss.css';
 import { groundAt, groundTrack, makeOrbit, type Orbit } from './iss-orbit';
-import { openIss3D, type Iss3D } from './iss-3d';
+import { openIssView, type IssView } from './iss-view';
 
 const KEY = 'iss';
 const REFRESH_MS = 30 * 60 * 1000;
@@ -33,7 +33,7 @@ export function addIss(map: MapLibreMap): void {
   let refreshTimer = 0;
   let tickTimer = 0;
   let trackAt = 0;
-  let view: Iss3D | null = null;
+  let view: IssView | null = null;
   let popup: maplibregl.Popup | null = null;
   let card: HTMLElement | null = null;
 
@@ -186,7 +186,7 @@ export function addIss(map: MapLibreMap): void {
   const enter3D = () => {
     if (!orbit || view) return;
     window.dispatchEvent(new Event('stop-spin'));
-    const v = openIss3D(orbit, () => {
+    const v = openIssView(map, orbit, () => {
       if (view === v) view = null;
     });
     view = v;
