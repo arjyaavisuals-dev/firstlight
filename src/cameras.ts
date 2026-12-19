@@ -430,7 +430,7 @@ export function addCameras(map: MapLibreMap): void {
   const LISTS: { url: string; cameras: Camera[] }[] = [
     { url: '/api/cameras', cameras: [] },
     { url: '/api/cameras-korea', cameras: [] },
-    { url: '/api/cameras-poland', cameras: [] },
+    { url: '/cameras-poland.json', cameras: [] },
   ];
   let selected = -1;
   let hovering = false;

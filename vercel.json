@@ -13,7 +13,6 @@
     "api/iss.ts": { "maxDuration": 15 },
     "api/cameras.ts": { "maxDuration": 30 },
     "api/cameras-korea.ts": { "maxDuration": 15 },
-    "api/cameras-poland.ts": { "maxDuration": 15 },
     "api/camera-image.ts": { "maxDuration": 15 },
     "api/camera-stream.ts": { "maxDuration": 15 }
   },
