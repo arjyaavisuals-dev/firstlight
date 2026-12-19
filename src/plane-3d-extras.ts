@@ -1,6 +1,9 @@
-// What makes the drawn plane look like a plane in the dark and on the ground: its navigation
-// lights, strobes, beacon and landing lights, and the soft shadow it casts on the ground.
-// Both are found from the model itself, so they fit whichever one is drawn.
+// What the drawn plane needs beyond its own model: its size, measured from the model itself so it
+// fits whichever one is drawn, and the soft shadow it casts on the ground.
+//
+// The plane is drawn as the model alone. Nothing is painted onto it: the navigation lights, strobes,
+// beacon and landing lights (glowing spheres, and halos blended over the model) that used to be added
+// here lowered the model's quality, so they are gone.
 import type * as ThreeNS from 'three';
 import { MODEL_SCALE } from './plane-3d-camera';
 
@@ -11,24 +14,20 @@ export type Lights = {
   restM: number;
   /** The model's wingspan, in scene units. */
   spanScene: number;
-  /** `timeS` drives the flashing; `night` is 0 by day and 1 in the dark; `low` turns the landing lights on. */
+  /** Kept so the layer's frame loop is unchanged; there is nothing to animate any more. */
   update(timeS: number, night: number, low: boolean): void;
   dispose(): void;
 };
 
 const NONE: Lights = { restM: 0, spanScene: 0, update() {}, dispose() {} };
 
-/** Scanning every vertex of a large model for its wingtips is slow; this many is plenty. */
+/** Scanning every vertex of a large model for its extent is slow; this many is plenty. */
 const MAX_SCAN = 400_000;
 
-const RED = 0xff2a1a;
-const GREEN = 0x19ff6a;
-const WHITE = 0xfff6e0;
-
 /**
- * Navigation lights on a model whose nose points along +X with +Y up: red on the left wingtip,
- * green on the right, white at the tail, white strobes on the wingtips, a red beacon on top and
- * two landing lights at the nose. They are children of the model, so they bank and turn with it.
+ * Measures a model whose nose points along +X with +Y up: how far its lowest point is below its
+ * middle and how wide its wings are. Adds nothing to the model. (The name is the old one, so the
+ * layer that calls it did not have to change.)
  */
 export function addNavLights(THREE: Three, object: ThreeNS.Object3D): Lights {
   object.updateMatrixWorld(true);
@@ -36,12 +35,8 @@ export function addNavLights(THREE: Three, object: ThreeNS.Object3D): Lights {
   const toLocal = new THREE.Matrix4();
   const v = new THREE.Vector3();
   const box = new THREE.Box3();
-  const starboard = new THREE.Vector3();
-  const port = new THREE.Vector3();
-  const tail = new THREE.Vector3();
   let maxZ = -Infinity;
   let minZ = Infinity;
-  let minX = Infinity;
   object.traverse(o => {
     const mesh = o as ThreeNS.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
@@ -52,94 +47,20 @@ export function addNavLights(THREE: Three, object: ThreeNS.Object3D): Lights {
     for (let i = 0; i < pos.count; i += stride) {
       v.fromBufferAttribute(pos, i).applyMatrix4(toLocal);
       box.expandByPoint(v);
-      if (v.z > maxZ) {
-        maxZ = v.z;
-        starboard.copy(v);
-      }
-      if (v.z < minZ) {
-        minZ = v.z;
-        port.copy(v);
-      }
-      if (v.x < minX) {
-        minX = v.x;
-        tail.copy(v);
-      }
+      if (v.z > maxZ) maxZ = v.z;
+      if (v.z < minZ) minZ = v.z;
     }
   });
   if (box.isEmpty()) return NONE;
 
   const scale = object.scale.x || 1;
-  const lengthW = (box.max.x - box.min.x) * scale;
   const spanW = (maxZ - minZ) * scale;
-
-  // The top of the fuselage: a ray dropped on the model from above its middle.
-  let beaconY = box.max.y * 0.3;
-  try {
-    const from = object.localToWorld(new THREE.Vector3(0, box.max.y + 1, 0));
-    const down = object.localToWorld(new THREE.Vector3(0, box.max.y, 0)).sub(from).normalize();
-    const hit = new THREE.Raycaster(from, down).intersectObject(object, true)[0];
-    if (hit) beaconY = object.worldToLocal(hit.point.clone()).y;
-  } catch {
-    /* keep the guess */
-  }
-
-  const sphere = new THREE.SphereGeometry(1, 10, 8);
-  const materials: ThreeNS.Material[] = [];
-  const groups: ThreeNS.Object3D[] = [];
-  const make = (color: number, at: ThreeNS.Vector3, sizeW: number, halo: number): ThreeNS.Object3D => {
-    const solid = new THREE.MeshBasicMaterial({ color, toneMapped: false });
-    const glow = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.42,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    materials.push(solid, glow);
-    const r = sizeW / scale;
-    const core = new THREE.Mesh(sphere, solid);
-    core.scale.setScalar(r);
-    const aura = new THREE.Mesh(sphere, glow);
-    aura.scale.setScalar(r * halo);
-    const g = new THREE.Group();
-    g.position.copy(at);
-    g.add(core, aura);
-    object.add(g);
-    groups.push(g);
-    return g;
-  };
-
-  const small = lengthW * 0.0032;
-  const big = lengthW * 0.0042;
-  make(RED, port, small, 4.5);
-  make(GREEN, starboard, small, 4.5);
-  make(WHITE, tail, small, 4.5);
-  const strobes = [make(WHITE, port, big, 7), make(WHITE, starboard, big, 7)];
-  const beacon = make(RED, new THREE.Vector3(0, beaconY, 0), big, 6);
-  const noseX = box.max.x * 0.7;
-  const gearY = box.min.y * 0.55;
-  const landing = [
-    make(WHITE, new THREE.Vector3(noseX, gearY, spanW * 0.02 / scale), big, 8),
-    make(WHITE, new THREE.Vector3(noseX, gearY, -spanW * 0.02 / scale), big, 8),
-  ];
 
   return {
     restM: -box.min.y * scale * MODEL_SCALE,
     spanScene: spanW,
-    update(timeS, _night, low) {
-      // Two quick flashes, then a pause, as on an airliner.
-      const p = timeS % 1.25;
-      const flash = p < 0.06 || (p > 0.16 && p < 0.22);
-      for (const s of strobes) s.visible = flash;
-      beacon.visible = timeS % 1.1 < 0.45;
-      for (const l of landing) l.visible = low;
-    },
-    dispose() {
-      for (const g of groups) object.remove(g);
-      sphere.dispose();
-      for (const m of materials) m.dispose();
-    },
+    update() {},
+    dispose() {},
   };
 }
 
