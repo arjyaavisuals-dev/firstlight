@@ -63,6 +63,15 @@
   object-fit: contain;
 }
 
+#cam .cam-view iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
 #cam .cam-view [hidden] { display: none; }
 
 /* No signal: the test card every monitor falls back to. */

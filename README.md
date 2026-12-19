@@ -90,7 +90,7 @@ NYC DOT (webcams.nyctmc.org), and in South Korea about 500 live cameras from
 Seoul's transport centre (topis.seoul.go.kr) and about 180 from Daegu
 (car.daegu.go.kr), both ported from Aegis Martin, and in Poland about 70 live HLS cameras
 from nadmorski24.pl on the Baltic coast and in Pomerania plus the Słupsk city-hall still, also ported
-from Aegis Martin (a fixed list in `public/cameras-poland.json`, so it is a static file and not a function: the Vercel Hobby plan allows 12 functions). Turn them on with the **Traffic cameras**
+from Aegis Martin (`src/cctv/poland.ts`, copied as it is, so it needs no function: the Vercel Hobby plan allows 12 functions; its Gdańsk YouTube embed plays in an embedded player). Turn them on with the **Traffic cameras**
 row in the Data layers panel; it starts off. Click a camera icon to open the video
 panel. Video plays from the agencies' servers with hls.js, and a camera without a
 working stream shows its snapshot instead. The camera list comes through

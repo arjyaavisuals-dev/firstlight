@@ -8,7 +8,27 @@ import './cameras.css';
 import { ICON, ICON_RATIO, ICON_SELECTED, iconImages } from './camera-icon';
 import type { SignalState } from './temperature-legend';
 
-type Camera = { id: number; agency: string; tz?: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string; code?: string };
+type Camera = { id: number; agency: string; tz?: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string; embed?: string; code?: string };
+
+const POLAND_ID = 6_000_000_000;
+
+/** Poland's list, kept in Aegis Martin's own shape (./cctv/poland) and turned into this layer's cameras. */
+async function polandCameras(): Promise<Camera[]> {
+  const { fetchPolandCameras } = await import('./cctv/poland');
+  return (await fetchPolandCameras()).map((c, i) => ({
+    id: POLAND_ID + i,
+    agency: c.source,
+    tz: 'Europe/Warsaw',
+    name: c.name,
+    road: '',
+    lat: c.lat,
+    lng: c.lng,
+    video: c.stream_type === 'hls' ? c.stream_url : undefined,
+    embed: c.stream_type === 'iframe' ? c.stream_url : undefined,
+    image: c.stream_type === 'mjpeg' || c.stream_type === 'jpg' ? c.stream_url ?? c.feed_url : c.feed_url,
+    code: `PL ${c.id.replace(/^pl-/, '').toUpperCase()}`,
+  }));
+}
 
 const SOURCE = 'cameras';
 const LAYERS = ['cameras-glow', 'cameras-icon', 'cameras-selected'];
@@ -146,6 +166,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     <div class="cam-view" aria-busy="true">
       <video muted playsinline autoplay hidden></video>
       <img alt="" referrerpolicy="no-referrer" hidden />
+      <iframe title="Live embed" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
       <div class="cam-bars" aria-hidden="true"></div>
       <div class="cam-scan" aria-hidden="true"></div>
       <div class="cam-message" aria-live="polite"><p></p></div>
@@ -183,6 +204,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   const view = q<HTMLElement>('.cam-view');
   const video = q<HTMLVideoElement>('video');
   const img = q<HTMLImageElement>('img');
+  const frame = q<HTMLIFrameElement>('iframe');
   const message = q<HTMLElement>('.cam-message p');
   const status = q<HTMLElement>('[data-k="label"]');
   const pause = q<HTMLButtonElement>('[data-act="pause"]');
@@ -282,6 +304,24 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
       img.removeEventListener('error', fail);
       img.removeAttribute('src');
       img.hidden = true;
+    };
+  }
+
+  /** An embedded player (YouTube): the page's own controls, no pause or snapshot fallback. */
+  function embed(url: string): void {
+    stopFeed();
+    q<HTMLElement>('.cam-why').hidden = true;
+    video.hidden = true;
+    img.hidden = true;
+    set('load', 'Connecting');
+    const loaded = () => set('live', 'Live');
+    frame.addEventListener('load', loaded);
+    frame.hidden = false;
+    frame.src = url;
+    stopFeed = () => {
+      frame.removeEventListener('load', loaded);
+      frame.removeAttribute('src');
+      frame.hidden = true;
     };
   }
 
@@ -405,7 +445,8 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     stopThumbs = () => stops.forEach(stop => stop());
 
     el.hidden = false;
-    if (cam.video) stream(cam, cam.video);
+    if (cam.embed) embed(cam.embed);
+    else if (cam.video) stream(cam, cam.video);
     else snapshot(cam, `${cam.agency} publishes a still picture for this camera, updated as it comes in.`);
   }
 
@@ -427,10 +468,10 @@ export function addCameras(map: MapLibreMap): void {
   let retryTimer = 0;
   let cameras: Camera[] = [];
   /** The US, Korean and Polish lists come from separate functions, so a slow one does not hold up the other. */
-  const LISTS: { url: string; cameras: Camera[] }[] = [
+  const LISTS: { url: string; cameras: Camera[]; local?: () => Promise<Camera[]> }[] = [
     { url: '/api/cameras', cameras: [] },
     { url: '/api/cameras-korea', cameras: [] },
-    { url: '/cameras-poland.json', cameras: [] },
+    { url: 'poland', cameras: [], local: polandCameras },
   ];
   let selected = -1;
   let hovering = false;
@@ -533,9 +574,13 @@ export function addCameras(map: MapLibreMap): void {
     await Promise.all(
       missing.map(async list => {
         try {
-          const res = await fetch(list.url, { signal: AbortSignal.timeout(45_000) });
-          if (!res.ok) throw new Error(String(res.status));
-          const body: unknown = await res.json();
+          let body: unknown;
+          if (list.local) body = await list.local();
+          else {
+            const res = await fetch(list.url, { signal: AbortSignal.timeout(45_000) });
+            if (!res.ok) throw new Error(String(res.status));
+            body = await res.json();
+          }
           if (!Array.isArray(body) || !body.length) throw new Error('no cameras');
           list.cameras = body as Camera[];
           cameras = LISTS.flatMap(l => l.cameras);
