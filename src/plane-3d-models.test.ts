@@ -29,6 +29,15 @@ describe('model credit', () => {
     expect(parseEntry({ file: 'b742.glb', credit: { title: 'x' } })?.credit).toBeUndefined();
     expect(parseEntry({ file: 'a320.glb' })).not.toHaveProperty('credit');
   });
+  it('can name a credit from the manifest\'s credits table', () => {
+    const m = parseManifest({
+      credits: { plane: raw, bad: { title: 'x' } },
+      types: { B742: { file: 'a.glb', credit: 'plane' }, B738: { file: 'a.glb', credit: 'bad' }, B744: { file: 'a.glb', credit: 'nope' } },
+    });
+    expect(m.types.B742?.credit?.author).toBe('zairiq-zairiq-123-pixar-cars-bfdi');
+    expect(m.types.B738?.credit).toBeUndefined();
+    expect(m.types.B744?.credit).toBeUndefined();
+  });
   it('writes the attribution line with links, and escapes everything else', () => {
     const html = creditHtml(parseCredit(raw)!);
     expect(html).toContain('<a href="https://skfb.ly/pQYWQ" target="_blank" rel="noopener">Boeing 747 200</a>');

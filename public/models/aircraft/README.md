@@ -26,6 +26,8 @@ the manifest when it opens.
   shows it, with links:
   `"credit": { "title": "...", "author": "...", "license": "CC BY 4.0", "sourceUrl": "https://...", "authorUrl": "https://...", "licenseUrl": "https://..." }`.
   `title`, `author` and `license` are required; the three links are optional and must be http(s).
+  To share one credit between many types, write it once under a top-level `"credits": { "name": {...} }`
+  and give each type `"credit": "name"`.
 - The model is centred on its bounding box, so the plane's reported position is its middle.
 - Meshopt-compressed GLBs load; Draco-compressed ones do not.
 - The model is drawn 10 times life size so it can be seen from the camera.
@@ -34,6 +36,6 @@ the manifest when it opens.
 
 - `boeing-747-200.glb`: ["Boeing 747 200"](https://skfb.ly/pQYWQ) by
   [zairiq-zairiq-123-pixar-cars-bfdi](https://sketchfab.com/zairiqzairiqpixarcarsbfdi) is licensed
-  under [Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/). Used for the
-  Boeing 747 types (`B741`, `B742`, `B743`, `B744`, `B748`). The file is used as downloaded; the 3D view
+  under [Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/). Used for every
+  civil Boeing jet type in the manifest (707, 717, 727, 737, 747, 757, 767, 777, 787), each scaled to its own real length. The file is used as downloaded; the 3D view
   only scales it to the aircraft's length. The credit is also shown on the map while the model is drawn.

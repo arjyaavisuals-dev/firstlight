@@ -89,7 +89,7 @@ export function creditHtml(c: ModelCredit): string {
 }
 
 /** A manifest entry, or null if it does not describe a model file. */
-export function parseEntry(raw: unknown): ModelEntry | null {
+export function parseEntry(raw: unknown, credits: Record<string, ModelCredit> = {}): ModelEntry | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const file = typeof r.file === 'string' ? r.file.trim() : '';
@@ -97,21 +97,29 @@ export function parseEntry(raw: unknown): ModelEntry | null {
   if (!file || file.startsWith('/') || file.includes('..') || file.includes(':') || file.includes('\\')) return null;
   const lengthM = typeof r.lengthM === 'number' && Number.isFinite(r.lengthM) && r.lengthM > 0 ? r.lengthM : FALLBACK_LENGTH_M;
   const nose = typeof r.nose === 'string' && (NOSES as readonly string[]).includes(r.nose.toLowerCase()) ? (r.nose.toLowerCase() as Nose) : '+z';
-  const credit = parseCredit(r.credit);
+  // A credit is either written out, or the name of one in the manifest's `credits` table.
+  const credit = typeof r.credit === 'string' ? credits[r.credit.trim()] : parseCredit(r.credit);
   return credit ? { file, lengthM, nose, credit } : { file, lengthM, nose };
 }
 
 export function parseManifest(raw: unknown): Manifest {
   if (!raw || typeof raw !== 'object') return EMPTY;
   const r = raw as Record<string, unknown>;
+  const credits: Record<string, ModelCredit> = {};
+  if (r.credits && typeof r.credits === 'object') {
+    for (const [name, value] of Object.entries(r.credits as Record<string, unknown>)) {
+      const credit = parseCredit(value);
+      if (credit) credits[name] = credit;
+    }
+  }
   const types: Record<string, ModelEntry> = {};
   if (r.types && typeof r.types === 'object') {
     for (const [code, value] of Object.entries(r.types as Record<string, unknown>)) {
-      const entry = parseEntry(value);
+      const entry = parseEntry(value, credits);
       if (entry) types[code.toUpperCase()] = entry;
     }
   }
-  return { default: parseEntry(r.default), helicopter: parseEntry(r.helicopter), types };
+  return { default: parseEntry(r.default, credits), helicopter: parseEntry(r.helicopter, credits), types };
 }
 
 /** The model for an aircraft: its own type's, else the helicopter's or the default, else none. */

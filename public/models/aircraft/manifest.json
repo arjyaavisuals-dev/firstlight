@@ -1,56 +1,47 @@
 {
   "default": { "file": "cute-airplane.glb", "lengthM": 45, "nose": "+z" },
+  "credits": {
+    "boeing-747-200": {"title": "Boeing 747 200", "author": "zairiq-zairiq-123-pixar-cars-bfdi", "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi", "sourceUrl": "https://skfb.ly/pQYWQ", "license": "CC BY 4.0", "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"}
+  },
   "types": {
-    "B741": { "file": "boeing-747-200.glb", "lengthM": 70.5, "nose": "+z",
-      "credit": {
-        "title": "Boeing 747 200",
-        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
-        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
-        "sourceUrl": "https://skfb.ly/pQYWQ",
-        "license": "CC BY 4.0",
-        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
-      }
-    },
-    "B742": { "file": "boeing-747-200.glb", "lengthM": 70.7, "nose": "+z",
-      "credit": {
-        "title": "Boeing 747 200",
-        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
-        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
-        "sourceUrl": "https://skfb.ly/pQYWQ",
-        "license": "CC BY 4.0",
-        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
-      }
-    },
-    "B743": { "file": "boeing-747-200.glb", "lengthM": 70.7, "nose": "+z",
-      "credit": {
-        "title": "Boeing 747 200",
-        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
-        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
-        "sourceUrl": "https://skfb.ly/pQYWQ",
-        "license": "CC BY 4.0",
-        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
-      }
-    },
-    "B744": { "file": "boeing-747-200.glb", "lengthM": 70.7, "nose": "+z",
-      "credit": {
-        "title": "Boeing 747 200",
-        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
-        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
-        "sourceUrl": "https://skfb.ly/pQYWQ",
-        "license": "CC BY 4.0",
-        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
-      }
-    },
-    "B748": { "file": "boeing-747-200.glb", "lengthM": 76.3, "nose": "+z",
-      "credit": {
-        "title": "Boeing 747 200",
-        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
-        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
-        "sourceUrl": "https://skfb.ly/pQYWQ",
-        "license": "CC BY 4.0",
-        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
-      }
-    },
+    "B703": { "file": "boeing-747-200.glb", "lengthM": 44.0, "nose": "+z", "credit": "boeing-747-200" },
+    "B701": { "file": "boeing-747-200.glb", "lengthM": 44.0, "nose": "+z", "credit": "boeing-747-200" },
+    "B712": { "file": "boeing-747-200.glb", "lengthM": 37.8, "nose": "+z", "credit": "boeing-747-200" },
+    "B721": { "file": "boeing-747-200.glb", "lengthM": 40.6, "nose": "+z", "credit": "boeing-747-200" },
+    "B722": { "file": "boeing-747-200.glb", "lengthM": 46.7, "nose": "+z", "credit": "boeing-747-200" },
+    "B732": { "file": "boeing-747-200.glb", "lengthM": 30.5, "nose": "+z", "credit": "boeing-747-200" },
+    "B733": { "file": "boeing-747-200.glb", "lengthM": 33.4, "nose": "+z", "credit": "boeing-747-200" },
+    "B734": { "file": "boeing-747-200.glb", "lengthM": 36.4, "nose": "+z", "credit": "boeing-747-200" },
+    "B735": { "file": "boeing-747-200.glb", "lengthM": 31.0, "nose": "+z", "credit": "boeing-747-200" },
+    "B736": { "file": "boeing-747-200.glb", "lengthM": 31.2, "nose": "+z", "credit": "boeing-747-200" },
+    "B737": { "file": "boeing-747-200.glb", "lengthM": 33.6, "nose": "+z", "credit": "boeing-747-200" },
+    "B738": { "file": "boeing-747-200.glb", "lengthM": 39.5, "nose": "+z", "credit": "boeing-747-200" },
+    "B739": { "file": "boeing-747-200.glb", "lengthM": 42.1, "nose": "+z", "credit": "boeing-747-200" },
+    "B37M": { "file": "boeing-747-200.glb", "lengthM": 35.6, "nose": "+z", "credit": "boeing-747-200" },
+    "B38M": { "file": "boeing-747-200.glb", "lengthM": 39.5, "nose": "+z", "credit": "boeing-747-200" },
+    "B39M": { "file": "boeing-747-200.glb", "lengthM": 42.2, "nose": "+z", "credit": "boeing-747-200" },
+    "B3XM": { "file": "boeing-747-200.glb", "lengthM": 43.8, "nose": "+z", "credit": "boeing-747-200" },
+    "B741": { "file": "boeing-747-200.glb", "lengthM": 70.5, "nose": "+z", "credit": "boeing-747-200" },
+    "B742": { "file": "boeing-747-200.glb", "lengthM": 70.7, "nose": "+z", "credit": "boeing-747-200" },
+    "B743": { "file": "boeing-747-200.glb", "lengthM": 70.7, "nose": "+z", "credit": "boeing-747-200" },
+    "B744": { "file": "boeing-747-200.glb", "lengthM": 70.7, "nose": "+z", "credit": "boeing-747-200" },
+    "B748": { "file": "boeing-747-200.glb", "lengthM": 76.3, "nose": "+z", "credit": "boeing-747-200" },
+    "B74S": { "file": "boeing-747-200.glb", "lengthM": 56.3, "nose": "+z", "credit": "boeing-747-200" },
+    "B74R": { "file": "boeing-747-200.glb", "lengthM": 56.3, "nose": "+z", "credit": "boeing-747-200" },
+    "B752": { "file": "boeing-747-200.glb", "lengthM": 47.3, "nose": "+z", "credit": "boeing-747-200" },
+    "B753": { "file": "boeing-747-200.glb", "lengthM": 54.5, "nose": "+z", "credit": "boeing-747-200" },
+    "B762": { "file": "boeing-747-200.glb", "lengthM": 48.5, "nose": "+z", "credit": "boeing-747-200" },
+    "B763": { "file": "boeing-747-200.glb", "lengthM": 54.9, "nose": "+z", "credit": "boeing-747-200" },
+    "B764": { "file": "boeing-747-200.glb", "lengthM": 61.4, "nose": "+z", "credit": "boeing-747-200" },
+    "B772": { "file": "boeing-747-200.glb", "lengthM": 63.7, "nose": "+z", "credit": "boeing-747-200" },
+    "B77L": { "file": "boeing-747-200.glb", "lengthM": 63.7, "nose": "+z", "credit": "boeing-747-200" },
+    "B773": { "file": "boeing-747-200.glb", "lengthM": 73.9, "nose": "+z", "credit": "boeing-747-200" },
+    "B77W": { "file": "boeing-747-200.glb", "lengthM": 73.9, "nose": "+z", "credit": "boeing-747-200" },
+    "B778": { "file": "boeing-747-200.glb", "lengthM": 76.7, "nose": "+z", "credit": "boeing-747-200" },
+    "B779": { "file": "boeing-747-200.glb", "lengthM": 76.7, "nose": "+z", "credit": "boeing-747-200" },
+    "B788": { "file": "boeing-747-200.glb", "lengthM": 56.7, "nose": "+z", "credit": "boeing-747-200" },
+    "B789": { "file": "boeing-747-200.glb", "lengthM": 62.8, "nose": "+z", "credit": "boeing-747-200" },
+    "B78X": { "file": "boeing-747-200.glb", "lengthM": 68.3, "nose": "+z", "credit": "boeing-747-200" },
     "C17": { "file": "c-17_globemaster_iii__low_poly_3d_aircraft.glb", "lengthM": 53, "nose": "+x" },
     "F35": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
     "F16": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
