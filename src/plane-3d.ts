@@ -32,7 +32,8 @@ import {
 } from './plane-3d-view';
 import { lookForElevation, sunPosition, type SunLook } from './sun';
 import { creditHtml, entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest, type ModelEntry } from './plane-3d-models';
-import { escortOffsets, type FormationId, type Stack } from './formation';
+import { slotTargets, toEastNorth, type FormationId, type Stack } from './formation';
+import { cues, settled, stepMotion, type Motion } from './formation-motion';
 
 const LAYER_ID = 'plane-3d';
 /** An empty source whose only job is to put the aircraft model's credit on the map while it is drawn. */
@@ -263,6 +264,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   let drive: ((now: number) => Pose | null) | null = null;
   let leadOverride: { entry: ModelEntry | null } | null = null;
   let escortSetup: EscortSetup | null = null;
+  /** Where each escort is on its way to its slot, in the lead's frame; empty until the formation first forms. */
+  let escortMotion: Motion[] = [];
   /** The camera's distance when it is not being moved, as a multiple of its usual one. */
   let baseDistance = 1;
   // Terrain
@@ -581,14 +584,25 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         // The escorts hold their places in the lead's own frame, so they turn with it.
         const setup = escortSetup;
         if (setup) {
-          const offsets = escortOffsets({
+          const { slots, unitM } = slotTargets({
             formation: setup.formation,
             spacing: setup.spacing,
             leadLengthM: lengthM,
-            headingDeg: drawn.headingDeg,
             escorts: setup.escorts.map(e => ({ lengthM: e.entry?.lengthM ?? PLACEHOLDER_LENGTH_M, stack: e.stack })),
           });
-          layer.setEscorts(offsets.map((off, i) => ({ entry: setup.escorts[i].entry, tint: setup.escorts[i].tint, ...off })));
+          // A formation that has just been asked for starts formed; after that, a change is flown to, not jumped to.
+          if (escortMotion.length !== slots.length) escortMotion = slots.map(settled);
+          escortMotion = escortMotion.map((m, i) => stepMotion(m, slots[i], unitM, dt));
+          layer.setEscorts(escortMotion.map((m, i) => ({
+            entry: setup.escorts[i].entry,
+            tint: setup.escorts[i].tint,
+            ...toEastNorth(m.forwardM, m.rightM, drawn.headingDeg),
+            upM: m.upM,
+            ...(() => {
+              const c = cues(m, unitM);
+              return { bankDeg: c.bankDeg, headingDeg: c.headingDeg, pitchDeg: c.pitchDeg };
+            })(),
+          })));
         }
 
         hud.update({
@@ -751,6 +765,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     drive = null;
     leadOverride = null;
     escortSetup = null;
+    escortMotion = [];
     baseDistance = 1;
     layer.setEscorts(null);
     layer.setPose(null);
@@ -840,7 +855,10 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     isOn: () => on,
     setEscorts(setup) {
       escortSetup = setup;
-      if (!setup) layer.setEscorts(null);
+      if (!setup) {
+        escortMotion = [];
+        layer.setEscorts(null);
+      }
     },
     setLead(entry) {
       if (on) leadOverride = { entry };

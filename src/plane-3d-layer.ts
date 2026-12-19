@@ -36,7 +36,17 @@ import { buildModel, type Built, type ModelEntry } from './plane-3d-models';
 export type Attitude = { rollDeg: number; pitchDeg: number; groundM: number };
 
 /** A plane flying with the lead: which model, how it is painted, and where it is from the lead, in metres. */
-export type EscortDraw = { entry: ModelEntry | null; tint: string | null; eastM: number; northM: number; upM: number };
+export type EscortDraw = {
+  entry: ModelEntry | null;
+  tint: string | null;
+  eastM: number;
+  northM: number;
+  upM: number;
+  /** How far the escort leans into a manoeuvre, on top of the lead's own bank, heading and pitch; 0 when flying level in its slot. */
+  bankDeg?: number;
+  headingDeg?: number;
+  pitchDeg?: number;
+};
 
 /** An escort's model, its size and its shadow. The model arrives after it is asked for, and is rebuilt when what is asked for changes. */
 type Wing = { key: string; token: number; built: Built | null; size: Measure | null; shadow: Shadow | null };
@@ -359,10 +369,11 @@ export function createPlaneLayer(id: string): PlaneLayer {
         const o = w.built.object;
         o.visible = true;
         o.position.set(d.eastM / MODEL_SCALE, d.upM / MODEL_SCALE, -d.northM / MODEL_SCALE);
-        o.rotation.set(attitude.rollDeg * DEG, yaw, attitude.pitchDeg * DEG, 'YZX');
+        const wingYaw = yawForHeading(pose.headingDeg + (d.headingDeg ?? 0));
+        o.rotation.set((attitude.rollDeg + (d.bankDeg ?? 0)) * DEG, wingYaw, (attitude.pitchDeg + (d.pitchDeg ?? 0)) * DEG, 'YZX');
         if (w.shadow) {
           w.shadow.update({
-            yaw,
+            yaw: wingYaw,
             spanScene: w.size?.spanScene || 30,
             heightM: above + d.upM,
             sunAz: light?.azimuthDeg ?? 0,

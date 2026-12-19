@@ -72,10 +72,44 @@ export type Offset = { eastM: number; northM: number; upM: number };
 /** What an escort needs to be placed: its model's real length, and how high or low it flies. */
 export type EscortSpec = { lengthM: number; stack: Stack };
 
+/** A place in the lead's own frame, in metres on the map: ahead of its middle, to its right, and above its level. */
+export type SlotTarget = { forwardM: number; rightM: number; upM: number };
+
 /**
- * Each escort's place relative to the lead, for a lead pointing along `headingDeg`. Lengths are the
- * real ones; the result is in the metres the map uses (the drawn size is worked out here).
+ * Where each escort belongs, in the lead's own frame (so the slots turn with the lead), and the slot
+ * size those places are measured in. Lengths are the real ones; the result is in map metres.
  */
+export function slotTargets(o: {
+  formation: FormationId;
+  spacing: number;
+  leadLengthM: number;
+  escorts: readonly EscortSpec[];
+}): { slots: SlotTarget[]; unitM: number } {
+  const slots = SLOTS[isFormationId(o.formation) ? o.formation : DEFAULT_FORMATION];
+  const picked = o.escorts.slice(0, slots.length);
+  // One slot size for the whole formation, from the biggest escort, so it stays even if the models differ.
+  const biggest = picked.reduce((m, e) => Math.max(m, e.lengthM), 0);
+  const unitM = slotSizeM(o.leadLengthM * MODEL_SCALE, biggest * MODEL_SCALE, o.spacing);
+  return {
+    unitM,
+    slots: picked.map((escort, i) => ({
+      forwardM: slots[i].forward * unitM,
+      rightM: slots[i].right * unitM,
+      upM: (isStack(escort.stack) ? escort.stack : 0) * STACK_RISE * unitM,
+    })),
+  };
+}
+
+/** A place in the lead's frame as east and north of the lead, for a lead pointing along `headingDeg`. */
+export function toEastNorth(forwardM: number, rightM: number, headingDeg: number): { eastM: number; northM: number } {
+  const h = (Number.isFinite(headingDeg) ? headingDeg : 0) * DEG;
+  return {
+    eastM: forwardM * Math.sin(h) + rightM * Math.cos(h),
+    northM: forwardM * Math.cos(h) - rightM * Math.sin(h),
+  };
+}
+
+/** Each escort's place relative to the lead, once in its slot, for a lead pointing along `headingDeg`. */
 export function escortOffsets(o: {
   formation: FormationId;
   spacing: number;
@@ -83,19 +117,5 @@ export function escortOffsets(o: {
   headingDeg: number;
   escorts: readonly EscortSpec[];
 }): Offset[] {
-  const slots = SLOTS[isFormationId(o.formation) ? o.formation : DEFAULT_FORMATION];
-  const picked = o.escorts.slice(0, slots.length);
-  // One slot size for the whole formation, from the biggest escort, so it stays even if the models differ.
-  const biggest = picked.reduce((m, e) => Math.max(m, e.lengthM), 0);
-  const unit = slotSizeM(o.leadLengthM * MODEL_SCALE, biggest * MODEL_SCALE, o.spacing);
-  const h = (Number.isFinite(o.headingDeg) ? o.headingDeg : 0) * DEG;
-  return picked.map((escort, i) => {
-    const forward = slots[i].forward * unit;
-    const right = slots[i].right * unit;
-    return {
-      eastM: forward * Math.sin(h) + right * Math.cos(h),
-      northM: forward * Math.cos(h) - right * Math.sin(h),
-      upM: (isStack(escort.stack) ? escort.stack : 0) * STACK_RISE * unit,
-    };
-  });
+  return slotTargets(o).slots.map(t => ({ ...toEastNorth(t.forwardM, t.rightM, o.headingDeg), upM: t.upM }));
 }
