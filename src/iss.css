@@ -1,0 +1,40 @@
+/* The card a click on the station opens, and the 3D view. The card shares the site popup's look. */
+.iss-card b { margin-bottom: 4px; }
+.iss-card span { display: flex; justify-content: space-between; gap: 18px; }
+.iss-card i { font-style: normal; color: rgba(150, 180, 195, 0.6); }
+.iss-card em { font-style: normal; color: #e3eef2; font-variant-numeric: tabular-nums; }
+.iss-card small { display: block; margin-top: 4px; font-size: 9px; color: rgba(150, 180, 195, 0.55); }
+.iss-3d-btn {
+  margin-top: 8px; width: 100%; padding: 6px 10px; cursor: pointer;
+  border: 1px solid rgba(125, 211, 252, 0.45); border-radius: 8px;
+  background: rgba(125, 211, 252, 0.12); color: #bfe9ff;
+  font: 600 10px/1 'JetBrains Mono', 'SF Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.iss-3d-btn:hover { background: rgba(125, 211, 252, 0.22); }
+.iss-popup .maplibregl-popup-close-button { color: #a7aaaf; font-size: 16px; }
+
+#iss3d {
+  position: fixed; inset: 0; z-index: 7; background: #02040a; overflow: hidden; touch-action: none;
+  cursor: grab; animation: iss3d-in 0.35s ease;
+}
+#iss3d:active { cursor: grabbing; }
+#iss3d canvas { display: block; width: 100%; height: 100%; }
+#iss3d .iss3d-bar {
+  position: absolute; left: calc(16px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px));
+  display: flex; align-items: center; gap: 12px; pointer-events: none;
+  color: #e3eef2; font: 500 11px/1.4 'JetBrains Mono', 'SF Mono', ui-monospace, monospace; letter-spacing: 0.06em;
+}
+#iss3d .iss3d-bar b { font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; }
+#iss3d .iss3d-bar span { color: rgba(150, 180, 195, 0.8); font-variant-numeric: tabular-nums; }
+#iss3d .iss3d-close {
+  position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); top: calc(16px + env(safe-area-inset-top, 0px));
+  padding: 8px 14px; cursor: pointer; border: 1px solid rgba(130, 190, 215, 0.35); border-radius: 10px;
+  background: rgba(12, 22, 32, 0.8); color: #e3eef2; backdrop-filter: blur(10px);
+  font: 600 11px/1 'JetBrains Mono', 'SF Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase;
+}
+#iss3d .iss3d-hint {
+  position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none;
+  color: rgba(150, 180, 195, 0.7); font: 500 10px/1.4 'JetBrains Mono', 'SF Mono', ui-monospace, monospace; letter-spacing: 0.08em;
+}
+@keyframes iss3d-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #iss3d { animation: none; } }

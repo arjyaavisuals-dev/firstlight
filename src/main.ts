@@ -8,6 +8,7 @@ import { addPlanes } from './planes';
 import { plane3DIsFlat } from './plane-3d';
 import { addRain } from './rain';
 import { addBases, addFuds } from './sites';
+import { addIss } from './iss';
 import { addTemperature } from './temperature';
 import { addWind } from './wind';
 import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
@@ -41,6 +42,7 @@ addClouds(map);
 addTemperature(map);
 addBases(map);
 addFuds(map);
+addIss(map);
 addCameras(map);
 
 // A new style comes in flat: make it a globe again (the 3D view keeps the map flat while it is open).
