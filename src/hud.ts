@@ -175,7 +175,7 @@ export function addHud(map: MapLibreMap): void {
       active[key] = on;
       const s = state[key];
       if (on && (s === 'load' || s === 'wait')) busy.push(NAMES[key]);
-      if (on && s === 'fail') busy.length || failed.push(NAMES[key]);
+      if (on && s === 'fail') failed.push(NAMES[key]);
       const stamp = at[key];
       const age = stamp ? Math.round((now - stamp) / 1000) : 0;
       const ago = age < 60 ? `${age}s` : age < 3600 ? `${Math.floor(age / 60)}m` : `${Math.floor(age / 3600)}h`;
