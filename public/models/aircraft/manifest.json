@@ -347,11 +347,11 @@
   "mission": {
     "lead": [
       {
-        "file": "cute-airplane.glb",
-        "lengthM": 45,
-        "nose": "+z",
-        "id": "airliner",
-        "label": "Airliner"
+        "file": "c-17_globemaster_iii__low_poly_3d_aircraft.glb",
+        "lengthM": 53,
+        "nose": "+x",
+        "id": "c17",
+        "label": "C-17 Globemaster III"
       }
     ],
     "escorts": [
