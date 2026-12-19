@@ -9,27 +9,23 @@ import { MODEL_SCALE } from './plane-3d-camera';
 
 type Three = typeof ThreeNS;
 
-export type Lights = {
+export type Measure = {
   /** How far the model's lowest point is below its middle, in metres as drawn (MODEL_SCALE included). */
   restM: number;
   /** The model's wingspan, in scene units. */
   spanScene: number;
-  /** Kept so the layer's frame loop is unchanged; there is nothing to animate any more. */
-  update(timeS: number, night: number, low: boolean): void;
-  dispose(): void;
 };
 
-const NONE: Lights = { restM: 0, spanScene: 0, update() {}, dispose() {} };
+const NONE: Measure = { restM: 0, spanScene: 0 };
 
 /** Scanning every vertex of a large model for its extent is slow; this many is plenty. */
 const MAX_SCAN = 400_000;
 
 /**
  * Measures a model whose nose points along +X with +Y up: how far its lowest point is below its
- * middle and how wide its wings are. Adds nothing to the model. (The name is the old one, so the
- * layer that calls it did not have to change.)
+ * middle and how wide its wings are. Adds nothing to the model.
  */
-export function addNavLights(THREE: Three, object: ThreeNS.Object3D): Lights {
+export function measureModel(THREE: Three, object: ThreeNS.Object3D): Measure {
   object.updateMatrixWorld(true);
   const inverse = new THREE.Matrix4().copy(object.matrixWorld).invert();
   const toLocal = new THREE.Matrix4();
@@ -54,13 +50,9 @@ export function addNavLights(THREE: Three, object: ThreeNS.Object3D): Lights {
   if (box.isEmpty()) return NONE;
 
   const scale = object.scale.x || 1;
-  const spanW = (maxZ - minZ) * scale;
-
   return {
     restM: -box.min.y * scale * MODEL_SCALE,
-    spanScene: spanW,
-    update() {},
-    dispose() {},
+    spanScene: (maxZ - minZ) * scale,
   };
 }
 
