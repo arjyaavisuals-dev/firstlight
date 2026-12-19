@@ -1,5 +1,5 @@
 // The Traffic cameras layer: public cameras from Nevada DOT, Caltrans (San
-// Francisco), NYC DOT (Manhattan), Seoul TOPIS and Daegu as icons on the globe, and a video panel for the one you click. The
+// Francisco), NYC DOT (Manhattan), Seoul TOPIS, Daegu and nadmorski24.pl (Poland) as icons on the globe, and a video panel for the one you click. The
 // list comes from api/cameras.ts. Video plays straight from the agency's HLS
 // servers; a camera without a working stream falls back to its JPEG snapshot,
 // refreshed every few seconds.
@@ -426,10 +426,11 @@ export function addCameras(map: MapLibreMap): void {
   let loading = false;
   let retryTimer = 0;
   let cameras: Camera[] = [];
-  /** The US and Korean lists come from separate functions, so a slow one does not hold up the other. */
+  /** The US, Korean and Polish lists come from separate functions, so a slow one does not hold up the other. */
   const LISTS: { url: string; cameras: Camera[] }[] = [
     { url: '/api/cameras', cameras: [] },
     { url: '/api/cameras-korea', cameras: [] },
+    { url: '/api/cameras-poland', cameras: [] },
   ];
   let selected = -1;
   let hovering = false;
@@ -471,7 +472,7 @@ export function addCameras(map: MapLibreMap): void {
       map.addSource(SOURCE, {
         type: 'geojson',
         data,
-        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>, <a href="https://cwwp2.dot.ca.gov" target="_blank" rel="noopener">Caltrans</a>, <a href="https://webcams.nyctmc.org" target="_blank" rel="noopener">NYC DOT</a>, <a href="https://topis.seoul.go.kr" target="_blank" rel="noopener">Seoul TOPIS</a>, <a href="https://car.daegu.go.kr" target="_blank" rel="noopener">Daegu</a>',
+        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>, <a href="https://cwwp2.dot.ca.gov" target="_blank" rel="noopener">Caltrans</a>, <a href="https://webcams.nyctmc.org" target="_blank" rel="noopener">NYC DOT</a>, <a href="https://topis.seoul.go.kr" target="_blank" rel="noopener">Seoul TOPIS</a>, <a href="https://car.daegu.go.kr" target="_blank" rel="noopener">Daegu</a>, <a href="https://nadmorski24.pl" target="_blank" rel="noopener">nadmorski24.pl</a>',
       });
     // A new look drops the style's images along with its layers.
     for (const [id, image] of iconImages()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: ICON_RATIO });
@@ -557,12 +558,13 @@ export function addCameras(map: MapLibreMap): void {
 
   function start(): void {
     void load();
-    // Frame both coasts, unless the view is already close in on one of the camera areas (or on Korea).
+    // Frame both coasts, unless the view is already close in on one of the camera areas (or on Korea or Poland).
     const { lng, lat } = map.getCenter();
     const west = lng > -123.2 && lng < -113.5 && lat > 34.5 && lat < 42.5;
     const newYork = lng > -74.6 && lng < -73.4 && lat > 40.3 && lat < 41.2;
     const korea = lng > 126.2 && lng < 129.6 && lat > 35 && lat < 38.2;
-    if (map.getZoom() < 4.5 || (!west && !newYork && !korea)) {
+    const poland = lng > 13.5 && lng < 24.5 && lat > 48.8 && lat < 55.2;
+    if (map.getZoom() < 4.5 || (!west && !newYork && !korea && !poland)) {
       window.dispatchEvent(new Event('stop-spin'));
       map.flyTo({ center: [-98, 39], zoom: 3.2, duration: 2200 });
     }

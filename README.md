@@ -88,7 +88,9 @@ Public traffic cameras, free and keyless: about 600 statewide from Nevada DOT
 video from Caltrans (cwwp2.dot.ca.gov), the Manhattan snapshot cameras from
 NYC DOT (webcams.nyctmc.org), and in South Korea about 500 live cameras from
 Seoul's transport centre (topis.seoul.go.kr) and about 180 from Daegu
-(car.daegu.go.kr), both ported from Aegis Martin. Turn them on with the **Traffic cameras**
+(car.daegu.go.kr), both ported from Aegis Martin, and in Poland about 70 live HLS cameras
+from nadmorski24.pl on the Baltic coast and in Pomerania plus the Słupsk city-hall still, also ported
+from Aegis Martin (`api/cameras-poland.ts`). Turn them on with the **Traffic cameras**
 row in the Data layers panel; it starts off. Click a camera icon to open the video
 panel. Video plays from the agencies' servers with hls.js, and a camera without a
 working stream shows its snapshot instead. The camera list comes through
