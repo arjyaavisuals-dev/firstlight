@@ -21,15 +21,15 @@
 // MapLibre also hands over the same matrix in 64 bits (modelViewProjectionMatrix); this uses
 // that one when it agrees with the 32-bit one, and the 32-bit one otherwise.
 //
-// Looks: the model is drawn with filmic tone mapping and lit by the sun, the sky and a studio
-// environment map (so metal and paint catch reflections), banks and pitches with its flight
-// path, wears navigation lights (plane-3d-extras.ts) and casts a soft shadow on the ground.
+// Looks: the model is drawn with filmic tone mapping and lit by the sun and the sky only: there
+// are no reflections, so the model keeps its own colours and does not turn silver in daylight. It
+// banks and pitches with its flight path, and casts a soft shadow on the ground. Nothing is
+// painted onto it.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
 import { MercatorCoordinate } from 'maplibre-gl';
 import type * as ThreeNS from 'three';
-import type * as RoomEnvironmentNS from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { MODEL_SCALE, yawForHeading, type Pose } from './plane-3d-camera';
-import { addNavLights, createShadow, type Lights, type Shadow } from './plane-3d-extras';
+import { createShadow, measureModel, type Measure, type Shadow } from './plane-3d-extras';
 import { buildModel, type Built, type ModelEntry } from './plane-3d-models';
 
 /** How the plane sits: banked, pitched, and how high the ground is beneath it. */
@@ -63,7 +63,6 @@ function agree(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
 }
 
 const DEG = Math.PI / 180;
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 export function createPlaneLayer(id: string): PlaneLayer {
   let map: MapLibreMap | null = null;
@@ -77,7 +76,7 @@ export function createPlaneLayer(id: string): PlaneLayer {
   let scaling: ThreeNS.Matrix4 | null = null;
   let swap: ThreeNS.Matrix4 | null = null;
   let current: Built | null = null;
-  let extras: Lights | null = null;
+  let size: Measure | null = null;
   let shadow: Shadow | null = null;
   let entry: ModelEntry | null = null;
   let show = false;
@@ -91,10 +90,6 @@ export function createPlaneLayer(id: string): PlaneLayer {
   let sky: ThreeNS.HemisphereLight | null = null;
   let sun: ThreeNS.DirectionalLight | null = null;
   let light: { azimuthDeg: number; elevationDeg: number; color: string; power: number; ambient: number } | null = null;
-  // The studio environment the metal and paint reflect. It is made on the first frame drawn,
-  // not before, because making it changes the GL state and MapLibre only expects that in render().
-  let roomEnv: typeof RoomEnvironmentNS.RoomEnvironment | null = null;
-  let envTarget: ThreeNS.WebGLRenderTarget | null = null;
 
   const applySun = () => {
     if (!light || !sun || !sky) return;
@@ -105,15 +100,12 @@ export function createPlaneLayer(id: string): PlaneLayer {
     sun.color.set(light.color);
     sun.intensity = light.power;
     sky.color.set(light.color);
-    // With reflections the sky light is only part of the ambient light.
-    sky.intensity = light.ambient * (envTarget ? 0.55 : 1);
-    if (scene) scene.environmentIntensity = clamp01(light.ambient / 1.5) * 0.75;
+    sky.intensity = light.ambient;
   };
 
   const clear = () => {
     if (current && scene) scene.remove(current.object);
-    extras?.dispose();
-    extras = null;
+    size = null;
     current?.dispose();
     current = null;
     shadow?.hide();
@@ -135,12 +127,12 @@ export function createPlaneLayer(id: string): PlaneLayer {
         built.dispose();
         return;
       }
-      // Lights are found from the model's own shape, and go on before culling is switched off for them.
+      // The model's size is read from its own shape, and before culling is switched off.
       try {
-        extras = addNavLights(THREE, built.object);
+        size = measureModel(THREE, built.object);
       } catch (err) {
-        console.warn('[plane-3d] could not add lights', err instanceof Error ? err.message : err);
-        extras = null;
+        console.warn('[plane-3d] could not measure the model', err instanceof Error ? err.message : err);
+        size = null;
       }
       // The projection is not a camera three.js understands, so its own culling would guess wrong.
       built.object.traverse(o => {
@@ -150,23 +142,6 @@ export function createPlaneLayer(id: string): PlaneLayer {
       current = built;
       map?.triggerRepaint();
     });
-  };
-
-  /** Make the reflections, once. Called from render(), after which MapLibre knows the GL state has changed. */
-  const ensureEnvironment = () => {
-    if (!roomEnv || envTarget || !renderer || !scene || !three) return;
-    const Room = roomEnv;
-    roomEnv = null; // one try only
-    try {
-      const pmrem = new three.PMREMGenerator(renderer);
-      envTarget = pmrem.fromScene(new Room(), 0.04);
-      scene.environment = envTarget.texture;
-      pmrem.dispose();
-      renderer.resetState();
-      applySun();
-    } catch (err) {
-      console.warn('[plane-3d] no reflections:', err instanceof Error ? err.message : err);
-    }
   };
 
   const start = async () => {
@@ -194,14 +169,6 @@ export function createPlaneLayer(id: string): PlaneLayer {
     applySun();
     rebuild();
     map.triggerRepaint();
-    try {
-      const env = await import('three/examples/jsm/environments/RoomEnvironment.js');
-      if (gone) return;
-      roomEnv = env.RoomEnvironment;
-      map?.triggerRepaint();
-    } catch (err) {
-      console.warn('[plane-3d] no reflections:', err instanceof Error ? err.message : err);
-    }
   };
 
   return {
@@ -224,10 +191,6 @@ export function createPlaneLayer(id: string): PlaneLayer {
       token += 1;
       shadow?.dispose();
       shadow = null;
-      if (scene) scene.environment = null;
-      envTarget?.dispose();
-      envTarget = null;
-      roomEnv = null;
       // The context belongs to the map: free three.js's resources, not the context.
       renderer?.dispose();
       renderer = null;
@@ -271,7 +234,7 @@ export function createPlaneLayer(id: string): PlaneLayer {
     },
 
     restHeightM() {
-      return extras?.restM ?? 0;
+      return size?.restM ?? 0;
     },
 
     render(_context: WebGL2RenderingContext | WebGLRenderingContext, args: CustomRenderMethodInput) {
@@ -282,8 +245,6 @@ export function createPlaneLayer(id: string): PlaneLayer {
         ?.modelViewProjectionMatrix;
       const matrix = double && single && agree(double, single) ? double : single;
       if (!matrix) return;
-
-      ensureEnvironment();
 
       const at = MercatorCoordinate.fromLngLat({ lng: pose.lng, lat: pose.lat }, Math.max(pose.altM, 0));
       const s = at.meterInMercatorCoordinateUnits() * MODEL_SCALE;
@@ -297,12 +258,10 @@ export function createPlaneLayer(id: string): PlaneLayer {
       current.object.visible = visible;
       current.object.rotation.set(attitude.rollDeg * DEG, yaw, attitude.pitchDeg * DEG, 'YZX');
 
-      const night = light ? clamp01((3 - light.elevationDeg) / 8) : 0;
       const above = Math.max(0, pose.altM - attitude.groundM);
-      extras?.update(performance.now() / 1000, night, above < 3000);
       shadow?.update({
         yaw,
-        spanScene: extras?.spanScene || 30,
+        spanScene: size?.spanScene || 30,
         heightM: above,
         sunAz: light?.azimuthDeg ?? 0,
         sunEl: light?.elevationDeg ?? 45,
