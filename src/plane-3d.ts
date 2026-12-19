@@ -83,6 +83,13 @@ const skyFor = (look: SunLook): SkySpecification => ({
 /** How often the sun is looked up again, ms. It moves a quarter of a degree a minute. */
 const SUN_EVERY_MS = 5000;
 
+/** NASA's Black Marble: the Earth's city lights at night, drawn over the imagery once the sun is down. */
+const NIGHT_SOURCE = 'night-lights';
+const NIGHT_TILES = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png';
+
+/** How much of the night picture shows for a sun at this elevation: none by day, nearly all in the dark. */
+const nightShare = (el: number) => Math.min(0.95, Math.max(0, (-1 - el) / 11));
+
 /** A sky that draws nothing: used to take the blue sky away when the style had none of its own. */
 const NO_SKY: SkySpecification = {
   'sky-color': 'rgba(0,0,0,0)',
@@ -123,6 +130,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   let shown: Pose | null = null;
   let lastFrame = 0;
   let lastSun = 0;
+  let nightOpacity = 0;
   let sunLook: SunLook | null = null;
   let lookTarget: Look = LOOK_REST;
   let shownLook: Look = LOOK_REST;
@@ -145,6 +153,38 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     return { center: { lng: c.lng, lat: c.lat }, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
   };
 
+  /** The lights layer goes under the plane's own layer, and is only added if the map has a style. */
+  const addNight = () => {
+    try {
+      if (!map.getSource(NIGHT_SOURCE)) {
+        map.addSource(NIGHT_SOURCE, {
+          type: 'raster',
+          tiles: [NIGHT_TILES],
+          tileSize: 256,
+          maxzoom: 8,
+          attribution: 'Night lights &copy; NASA Black Marble / GIBS',
+        });
+      }
+      if (!map.getLayer(NIGHT_SOURCE)) {
+        map.addLayer(
+          { id: NIGHT_SOURCE, type: 'raster', source: NIGHT_SOURCE, paint: { 'raster-opacity': nightOpacity, 'raster-fade-duration': 0 } },
+          map.getLayer(LAYER_ID) ? LAYER_ID : undefined
+        );
+      }
+    } catch {
+      /* the style is being replaced */
+    }
+  };
+
+  const removeNight = () => {
+    try {
+      if (map.getLayer(NIGHT_SOURCE)) map.removeLayer(NIGHT_SOURCE);
+      if (map.getSource(NIGHT_SOURCE)) map.removeSource(NIGHT_SOURCE);
+    } catch {
+      /* the style is being replaced */
+    }
+  };
+
   const addLayer = () => {
     if (!map.getLayer(LAYER_ID)) map.addLayer(layer as unknown as Parameters<MapLibreMap['addLayer']>[0]);
   };
@@ -159,6 +199,13 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
       /* the style is being replaced */
     }
     setImagery(map, imageryFor(sunLook));
+    nightOpacity = nightShare(pos.elevationDeg);
+    addNight();
+    try {
+      if (map.getLayer(NIGHT_SOURCE)) map.setPaintProperty(NIGHT_SOURCE, 'raster-opacity', nightOpacity);
+    } catch {
+      /* the style is being replaced */
+    }
     layer.setSun({ azimuthDeg: pos.azimuthDeg, elevationDeg: pos.elevationDeg, color: sunLook.light, power: sunLook.sunPower, ambient: sunLook.ambient });
   };
 
@@ -327,6 +374,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     }
     const was = before;
     before = null;
+    removeNight();
+    nightOpacity = 0;
     setImagery(map, IMAGERY_REST);
     window.dispatchEvent(new CustomEvent('plane-3d-look', { detail: { open: false } }));
     if (was) {
@@ -362,6 +411,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     map.setSky(sunLook ? skyFor(sunLook) : PLANE_SKY);
     setImagery(map, sunLook ? imageryFor(sunLook) : IMAGERY_PLANE);
     addLayer();
+    addNight();
   });
 
   window.addEventListener('keydown', e => {
