@@ -141,6 +141,21 @@ async function showLook(name: LookName): Promise<void> {
   window.history.replaceState(null, '', `#${name}`);
 }
 
+// The aircraft 3D view wants real imagery under the plane: it asks for the satellite look when it
+// opens and for the viewer's own look back when it closes.
+let lookBeforePlane: LookName | null = null;
+window.addEventListener('plane-3d-look', event => {
+  const open = (event as CustomEvent<{ open: boolean }>).detail.open;
+  if (open && current !== 'satellite') {
+    lookBeforePlane = current;
+    void showLook('satellite');
+  } else if (!open && lookBeforePlane) {
+    const back = lookBeforePlane;
+    lookBeforePlane = null;
+    void showLook(back);
+  }
+});
+
 window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const name = lookForKey(e.key);

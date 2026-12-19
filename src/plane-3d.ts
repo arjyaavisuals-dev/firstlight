@@ -50,10 +50,24 @@ const PLANE_SKY: SkySpecification = {
   'fog-color': '#dcefff',
   'sky-horizon-blend': 0.6,
   'horizon-fog-blend': 0.5,
-  // 1 keeps the haze behind the map, so the ground itself is not washed out.
-  'fog-ground-blend': 1,
+  // Some haze over the far ground, so the land fades into the sky as it does from a plane.
+  'fog-ground-blend': 0.75,
   'atmosphere-blend': 1,
 };
+
+/** The satellite look is dimmed for the globe; under a plane it is drawn at full brightness. */
+const IMAGERY_PLANE = { 'raster-opacity': 1, 'raster-saturation': 0.12, 'raster-contrast': 0.08, 'raster-brightness-max': 1 } as const;
+const IMAGERY_REST = { 'raster-opacity': 0.85, 'raster-saturation': 0, 'raster-contrast': 0, 'raster-brightness-max': 1 } as const;
+
+/** Show the Earth's imagery at full strength, or put it back, wherever the look has an imagery layer. */
+function setImagery(map: MapLibreMap, values: Record<string, number>): void {
+  try {
+    if (!map.getLayer('imagery')) return;
+    for (const [name, value] of Object.entries(values)) map.setPaintProperty('imagery', name, value);
+  } catch {
+    /* the style is being replaced */
+  }
+}
 
 /** A sky that draws nothing: used to take the blue sky away when the style had none of its own. */
 const NO_SKY: SkySpecification = {
@@ -232,6 +246,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     };
     map.setProjection({ type: 'mercator' });
     map.setSky(PLANE_SKY);
+    window.dispatchEvent(new CustomEvent('plane-3d-look', { detail: { open: true } }));
+    setImagery(map, IMAGERY_PLANE);
     map.setMaxPitch(MAX_PITCH_DEG);
     // The view is ours now: the map's own pan and zoom would move the plane off the middle, and
     // the arrow keys turn the camera round the plane instead of panning.
@@ -276,6 +292,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     }
     const was = before;
     before = null;
+    setImagery(map, IMAGERY_REST);
+    window.dispatchEvent(new CustomEvent('plane-3d-look', { detail: { open: false } }));
     if (was) {
       map.setProjection({ type: was.projection });
       // Put the style's own sky back, or none at all if it had none.
@@ -307,6 +325,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     if (!on) return;
     map.setProjection({ type: 'mercator' });
     map.setSky(PLANE_SKY);
+    setImagery(map, IMAGERY_PLANE);
     addLayer();
   });
 
