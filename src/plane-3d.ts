@@ -59,7 +59,13 @@ const PLANE_SKY: SkySpecification = {
 /** The satellite look is dimmed for the globe; under a plane it is drawn at full brightness. */
 const IMAGERY_PLANE = { 'raster-opacity': 1, 'raster-saturation': 0.12, 'raster-contrast': 0.08, 'raster-brightness-max': 1 } as const;
 /** The imagery at full strength by day and dimmed after dark. */
-const imageryFor = (look: SunLook) => ({ ...IMAGERY_PLANE, 'raster-brightness-max': look.imagery });
+const imageryFor = (look: SunLook) => ({
+  ...IMAGERY_PLANE,
+  'raster-brightness-max': look.imagery,
+  // After dark the ground loses its colour, as it does in moonlight.
+  'raster-saturation': IMAGERY_PLANE['raster-saturation'] - (1 - look.imagery) * 0.75,
+  'raster-contrast': IMAGERY_PLANE['raster-contrast'] + (1 - look.imagery) * 0.15,
+});
 const IMAGERY_REST = { 'raster-opacity': 0.85, 'raster-saturation': 0, 'raster-contrast': 0, 'raster-brightness-max': 1 } as const;
 
 /** Show the Earth's imagery at full strength, or put it back, wherever the look has an imagery layer. */
@@ -101,6 +107,18 @@ const NIGHT_VECTOR_LAYERS: NightLayer[] = [
     paint: { 'fill-color': '#ff9a3c' },
   },
   {
+    // A wide soft halo along the edge of built-up land: from high up a town reads as a glowing patch, not a few lines.
+    id: 'night-city-glow', type: 'line', source: NIGHT_ROADS, 'source-layer': 'landuse', minzoom: 6, strength: 0.5,
+    filter: ['in', ['get', 'class'], ['literal', ['residential', 'commercial', 'retail', 'industrial']]],
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#ff7a1f', 'line-width': lineWidth(10, 26, 90), 'line-blur': lineWidth(12, 30, 90) },
+  },
+  {
+    // Lit windows: faint, and only close enough to tell buildings apart.
+    id: 'night-windows', type: 'fill', source: NIGHT_ROADS, 'source-layer': 'building', minzoom: 14, strength: 0.16,
+    paint: { 'fill-color': '#ffd27a' },
+  },
+  {
     id: 'night-glow', type: 'line', source: NIGHT_ROADS, 'source-layer': 'transportation', minzoom: 6, strength: 0.4,
     filter: ['in', ['get', 'class'], ['literal', [...MAJOR, ...MINOR]]],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -117,6 +135,13 @@ const NIGHT_VECTOR_LAYERS: NightLayer[] = [
     filter: ['in', ['get', 'class'], ['literal', MINOR]],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': '#ffc98a', 'line-width': lineWidth(0.3, 0.8, 3) },
+  },
+  {
+    // Street lamps: a dotted line of small bright points along the streets, white LED over the orange sodium glow.
+    id: 'night-lamps', type: 'line', source: NIGHT_ROADS, 'source-layer': 'transportation', minzoom: 14, strength: 1,
+    filter: ['in', ['get', 'class'], ['literal', [...MAJOR, 'secondary', 'tertiary', 'minor']]],
+    layout: { 'line-cap': 'round' },
+    paint: { 'line-color': '#fff4d6', 'line-width': 2.6, 'line-dasharray': [0.01, 5] },
   },
 ];
 
