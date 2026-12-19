@@ -14,12 +14,25 @@ type Three = typeof ThreeNS;
 /** Which way a file's own nose points. glTF's convention is +Z. */
 export type Nose = '+x' | '-x' | '+z' | '-z';
 
+/** Who made a model and under what licence: what a Creative Commons licence asks to be shown while it is used. */
+export type ModelCredit = {
+  title: string;
+  author: string;
+  license: string;
+  /** Where the model came from, the author's page and the licence text: http(s) links only. */
+  sourceUrl?: string;
+  authorUrl?: string;
+  licenseUrl?: string;
+};
+
 export type ModelEntry = {
   /** Path under /models/aircraft/. */
   file: string;
   /** The real length of the aircraft, metres: the model is scaled to it. */
   lengthM: number;
   nose: Nose;
+  /** Shown on the map while the model is drawn, when the licence asks for it. */
+  credit?: ModelCredit;
 };
 
 export type Manifest = { default: ModelEntry | null; helicopter: ModelEntry | null; types: Record<string, ModelEntry> };
@@ -35,6 +48,46 @@ const LOAD_TIMEOUT_MS = 25_000;
 
 const EMPTY: Manifest = { default: null, helicopter: null, types: {} };
 
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** An http(s) link, tidied, or nothing: the credit never links anywhere else. */
+function httpUrl(v: unknown): string | undefined {
+  try {
+    const u = new URL(text(v));
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A manifest credit, or undefined if it lacks a title, an author or a licence. */
+export function parseCredit(raw: unknown): ModelCredit | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const title = text(r.title);
+  const author = text(r.author);
+  const license = text(r.license);
+  if (!title || !author || !license) return undefined;
+  const credit: ModelCredit = { title, author, license };
+  const sourceUrl = httpUrl(r.sourceUrl);
+  const authorUrl = httpUrl(r.authorUrl);
+  const licenseUrl = httpUrl(r.licenseUrl);
+  if (sourceUrl) credit.sourceUrl = sourceUrl;
+  if (authorUrl) credit.authorUrl = authorUrl;
+  if (licenseUrl) credit.licenseUrl = licenseUrl;
+  return credit;
+}
+
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, c => ESCAPES[c] ?? c);
+
+/** The credit as the map's attribution line: every word escaped, and links only where the manifest gave one. */
+export function creditHtml(c: ModelCredit): string {
+  const link = (label: string, url?: string) =>
+    url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(label)}</a>` : escapeHtml(label);
+  return `Model: ${link(c.title, c.sourceUrl)} by ${link(c.author, c.authorUrl)}, ${link(c.license, c.licenseUrl)}`;
+}
+
 /** A manifest entry, or null if it does not describe a model file. */
 export function parseEntry(raw: unknown): ModelEntry | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -44,7 +97,8 @@ export function parseEntry(raw: unknown): ModelEntry | null {
   if (!file || file.startsWith('/') || file.includes('..') || file.includes(':') || file.includes('\\')) return null;
   const lengthM = typeof r.lengthM === 'number' && Number.isFinite(r.lengthM) && r.lengthM > 0 ? r.lengthM : FALLBACK_LENGTH_M;
   const nose = typeof r.nose === 'string' && (NOSES as readonly string[]).includes(r.nose.toLowerCase()) ? (r.nose.toLowerCase() as Nose) : '+z';
-  return { file, lengthM, nose };
+  const credit = parseCredit(r.credit);
+  return credit ? { file, lengthM, nose, credit } : { file, lengthM, nose };
 }
 
 export function parseManifest(raw: unknown): Manifest {

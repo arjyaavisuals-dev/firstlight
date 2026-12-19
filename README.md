@@ -42,6 +42,12 @@ The models are GLB files you provide in `public/models/aircraft/`, picked by air
 type; see the README there. Until they are added, a plain placeholder aeroplane is drawn.
 The 3D view uses three.js, so run `npm install` after pulling.
 
+Boeing 747s (`B741`, `B742`, `B743`, `B744`, `B748`) use the model
+["Boeing 747 200"](https://skfb.ly/pQYWQ) by zairiq-zairiq-123-pixar-cars-bfdi, licensed under
+[Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/). Its credit is shown
+on the map while the model is drawn, and the full credits for every model are in
+`public/models/aircraft/README.md`.
+
 ## Temperature
 
 Current air temperature, 2 m above ground, as a smooth colour field over the

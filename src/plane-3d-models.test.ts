@@ -1,5 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { entryFor, noseYaw, parseEntry, parseManifest } from './plane-3d-models';
+import { creditHtml, entryFor, noseYaw, parseCredit, parseEntry, parseManifest } from './plane-3d-models';
+
+describe('model credit', () => {
+  const raw = {
+    title: 'Boeing 747 200',
+    author: 'zairiq-zairiq-123-pixar-cars-bfdi',
+    license: 'CC BY 4.0',
+    sourceUrl: 'https://skfb.ly/pQYWQ',
+    authorUrl: 'https://sketchfab.com/zairiqzairiqpixarcarsbfdi',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+  };
+  it('needs a title, an author and a licence', () => {
+    expect(parseCredit(raw)?.license).toBe('CC BY 4.0');
+    for (const missing of ['title', 'author', 'license']) {
+      expect(parseCredit({ ...raw, [missing]: '  ' })).toBeUndefined();
+    }
+    expect(parseCredit(null)).toBeUndefined();
+    expect(parseCredit('CC BY')).toBeUndefined();
+  });
+  it('keeps http(s) links and drops any other', () => {
+    const c = parseCredit({ ...raw, sourceUrl: 'javascript:alert(1)', authorUrl: 'not a url' });
+    expect(c?.sourceUrl).toBeUndefined();
+    expect(c?.authorUrl).toBeUndefined();
+    expect(c?.licenseUrl).toBe('http://creativecommons.org/licenses/by/4.0/');
+  });
+  it('rides on a manifest entry, and an entry without one has none', () => {
+    expect(parseEntry({ file: 'b742.glb', lengthM: 70.7, credit: raw })?.credit?.title).toBe('Boeing 747 200');
+    expect(parseEntry({ file: 'b742.glb', credit: { title: 'x' } })?.credit).toBeUndefined();
+    expect(parseEntry({ file: 'a320.glb' })).not.toHaveProperty('credit');
+  });
+  it('writes the attribution line with links, and escapes everything else', () => {
+    const html = creditHtml(parseCredit(raw)!);
+    expect(html).toContain('<a href="https://skfb.ly/pQYWQ" target="_blank" rel="noopener">Boeing 747 200</a>');
+    expect(html).toContain('CC BY 4.0</a>');
+    const nasty = creditHtml({ title: '<img src=x onerror=1>', author: 'A & B', license: '"CC"' });
+    expect(nasty).not.toContain('<img');
+    expect(nasty).toContain('A &amp; B');
+    expect(nasty).not.toContain('<a ');
+  });
+});
 
 describe('parseEntry', () => {
   it('reads a file, a length and a nose, defaulting the nose to glTF\'s +Z', () => {

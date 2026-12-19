@@ -31,9 +31,11 @@ import {
   type AttitudeState, type ViewId,
 } from './plane-3d-view';
 import { lookForElevation, sunPosition, type SunLook } from './sun';
-import { entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest } from './plane-3d-models';
+import { creditHtml, entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest } from './plane-3d-models';
 
 const LAYER_ID = 'plane-3d';
+/** An empty source whose only job is to put the aircraft model's credit on the map while it is drawn. */
+const MODEL_CREDIT = 'plane-model-credit';
 const FLY_IN_MS = 1400;
 /** The map's own tilt when it is at rest (see main.ts). */
 const REST_PITCH = 20;
@@ -210,6 +212,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   let on = false;
   let state: Plane3DState | null = null;
   let manifest: Manifest | null = null;
+  /** The credit line now on the map, if any. */
+  let creditNow: string | null = null;
   let raf = 0;
   let entry: { at: number; from: CameraPlan } | null = null;
   const follower = createFollower();
@@ -310,6 +314,30 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
       for (const id of [NIGHT_SOURCE, NIGHT_ROADS]) if (map.getSource(id)) map.removeSource(id);
     } catch {
       /* the style is being replaced */
+    }
+  };
+
+  const removeCredit = () => {
+    try {
+      if (map.getLayer(MODEL_CREDIT)) map.removeLayer(MODEL_CREDIT);
+      if (map.getSource(MODEL_CREDIT)) map.removeSource(MODEL_CREDIT);
+    } catch {
+      /* the style is being replaced */
+    }
+    creditNow = null;
+  };
+
+  /** Put the model's credit in the map's attribution, or take it down. Asked for every frame, so a style change that wipes it is put right at once. */
+  const showCredit = (html: string | null) => {
+    if (html === creditNow) return;
+    removeCredit();
+    if (!html) return;
+    try {
+      map.addSource(MODEL_CREDIT, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: html });
+      map.addLayer({ id: MODEL_CREDIT, type: 'circle', source: MODEL_CREDIT });
+      creditNow = html;
+    } catch {
+      /* the style is being replaced: the next frame tries again */
     }
   };
 
@@ -451,6 +479,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         const height = map.getCanvas().clientHeight || 800;
         const model = manifest ? entryFor(manifest, state.typeCode, state.helicopter) : null;
         const lengthM = model?.lengthM ?? PLACEHOLDER_LENGTH_M;
+        showCredit(model?.credit ? creditHtml(model.credit) : null);
         const onGround = state.onGround;
 
         // The ground under the plane, and where MapLibre really put the camera last frame.
@@ -670,6 +699,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     // The terrain goes first: it cannot be on the globe.
     removeTerrain();
     removeNight();
+    removeCredit();
     nightOpacity = 0;
     setImagery(map, IMAGERY_REST);
     window.dispatchEvent(new CustomEvent('plane-3d-look', { detail: { open: false } }));
@@ -708,6 +738,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     addLayer();
     addTerrain();
     addNight();
+    // The new style has no credit source; the next frame puts it back.
+    creditNow = null;
   });
 
   window.addEventListener('keydown', e => {

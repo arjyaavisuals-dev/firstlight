@@ -21,6 +21,19 @@ the manifest when it opens.
 - **`nose`**: which axis of the file the nose points along: `+x`, `-x`, `+z` or `-z`.
   Defaults to `+z`, the glTF convention. If a plane flies backwards or sideways, change this.
   The model's up must be +Y (glTF's own convention).
+- **`credit`** (optional): who made the model, for licences that ask for it (Creative Commons
+  Attribution does). While the 3D view draws a model with a credit, the map's attribution strip
+  shows it, with links:
+  `"credit": { "title": "...", "author": "...", "license": "CC BY 4.0", "sourceUrl": "https://...", "authorUrl": "https://...", "licenseUrl": "https://..." }`.
+  `title`, `author` and `license` are required; the three links are optional and must be http(s).
 - The model is centred on its bounding box, so the plane's reported position is its middle.
 - Meshopt-compressed GLBs load; Draco-compressed ones do not.
 - The model is drawn 10 times life size so it can be seen from the camera.
+
+## Credits
+
+- `boeing-747-200.glb`: ["Boeing 747 200"](https://skfb.ly/pQYWQ) by
+  [zairiq-zairiq-123-pixar-cars-bfdi](https://sketchfab.com/zairiqzairiqpixarcarsbfdi) is licensed
+  under [Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/). Used for the
+  Boeing 747 types (`B741`, `B742`, `B743`, `B744`, `B748`). The file is used as downloaded; the 3D view
+  only scales it to the aircraft's length. The credit is also shown on the map while the model is drawn.

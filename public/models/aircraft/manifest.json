@@ -1,6 +1,56 @@
 {
   "default": { "file": "cute-airplane.glb", "lengthM": 45, "nose": "+z" },
   "types": {
+    "B741": { "file": "boeing-747-200.glb", "lengthM": 70.5, "nose": "+z",
+      "credit": {
+        "title": "Boeing 747 200",
+        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
+        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
+        "sourceUrl": "https://skfb.ly/pQYWQ",
+        "license": "CC BY 4.0",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    "B742": { "file": "boeing-747-200.glb", "lengthM": 70.7, "nose": "+z",
+      "credit": {
+        "title": "Boeing 747 200",
+        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
+        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
+        "sourceUrl": "https://skfb.ly/pQYWQ",
+        "license": "CC BY 4.0",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    "B743": { "file": "boeing-747-200.glb", "lengthM": 70.7, "nose": "+z",
+      "credit": {
+        "title": "Boeing 747 200",
+        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
+        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
+        "sourceUrl": "https://skfb.ly/pQYWQ",
+        "license": "CC BY 4.0",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    "B744": { "file": "boeing-747-200.glb", "lengthM": 70.7, "nose": "+z",
+      "credit": {
+        "title": "Boeing 747 200",
+        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
+        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
+        "sourceUrl": "https://skfb.ly/pQYWQ",
+        "license": "CC BY 4.0",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    "B748": { "file": "boeing-747-200.glb", "lengthM": 76.3, "nose": "+z",
+      "credit": {
+        "title": "Boeing 747 200",
+        "author": "zairiq-zairiq-123-pixar-cars-bfdi",
+        "authorUrl": "https://sketchfab.com/zairiqzairiqpixarcarsbfdi",
+        "sourceUrl": "https://skfb.ly/pQYWQ",
+        "license": "CC BY 4.0",
+        "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+      }
+    },
     "C17": { "file": "c-17_globemaster_iii__low_poly_3d_aircraft.glb", "lengthM": 53, "nose": "+x" },
     "F35": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
     "F16": { "file": "f35.glb", "lengthM": 15.7, "nose": "+x" },
