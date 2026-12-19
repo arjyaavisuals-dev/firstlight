@@ -7,7 +7,7 @@
 // out from the same positions the canvas is drawn from.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { haversineKm } from '../api/_route-math';
-import { createPlane3D } from './plane-3d';
+import { createPlane3D, type Plane3D } from './plane-3d';
 import { createPlanePanel, type PlaneRoute, type PlaneView } from './plane-panel';
 
 type Flight = {
@@ -202,7 +202,7 @@ const ART: Partial<Record<string, () => HTMLCanvasElement>> = {
   'fl-military': fighter,
 };
 
-export function addPlanes(map: MapLibreMap): void {
+export function addPlanes(map: MapLibreMap): Plane3D {
   let on = true;
   let feed: Feed = {};
   let timer = 0;
@@ -675,6 +675,14 @@ export function addPlanes(map: MapLibreMap): void {
   });
   document.body.append(button);
 
+  // An escort mission takes over the 3D view: let go of any plane it is following first.
+  window.addEventListener('mission-start', () => {
+    if (selected) deselect();
+    else if (view3d.isOn()) view3d.exit();
+  });
+
   document.addEventListener('visibilitychange', () => void load());
   void load();
+  // The escort mission flies in the same 3D view.
+  return view3d;
 }

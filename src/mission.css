@@ -1,0 +1,336 @@
+/* The escort mission: an "Escort" button at the top right and the card it opens. The card shares the
+   aircraft panel's dark bezel; the gold is the Planes button's. */
+#mission-open {
+  position: fixed;
+  top: calc(20px + env(safe-area-inset-top, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  z-index: 6;
+  padding: 10px 16px;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 999px;
+  background: rgba(10, 10, 15, 0.8);
+  backdrop-filter: blur(8px);
+  color: #c9c9d1;
+  font: 600 11px/1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+#mission-open[aria-expanded='true'] {
+  background: #d4af37;
+  color: #0a0a0f;
+}
+
+#mission {
+  --bezel: #16171a;
+  --edge: #2c2e33;
+  --cell: #1b1d21;
+  --ink: #f2f2f0;
+  --dim: #a7aaaf;
+  --faint: #868a91;
+  --gold: #d4af37;
+  --alert: #ff6a55;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  position: fixed;
+  z-index: 6;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  top: calc(66px + env(safe-area-inset-top, 0px));
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100dvh - 90px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--bezel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 22px 54px rgba(0, 0, 0, 0.6);
+  color: var(--dim);
+  font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+}
+
+#mission[hidden],
+#mission [hidden] {
+  display: none !important;
+}
+
+#mission[data-mode='idle'] .ms-only-flying,
+#mission[data-mode='flying'] .ms-only-idle {
+  display: none;
+}
+
+#mission h2,
+#mission p {
+  margin: 0;
+}
+
+#mission header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: 12px 14px 8px 16px;
+  border-bottom: 1px solid var(--edge);
+}
+
+#mission h2 {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+#mission .ms-x {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#mission .ms-x:hover {
+  color: var(--ink);
+  background: var(--cell);
+}
+
+#mission .ms-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #3a3d43 transparent;
+}
+
+#mission .ms-only-idle,
+#mission .ms-only-flying {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* A labelled control. */
+#mission .ms-field {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+#mission .ms-field > span,
+#mission .ms-label {
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+#mission input[type='text'],
+#mission select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--cell);
+  color: var(--ink);
+  font: inherit;
+}
+
+#mission input[type='text'][data-bad='true'] {
+  border-color: var(--alert);
+}
+
+#mission input[type='range'] {
+  width: 100%;
+  accent-color: var(--gold);
+}
+
+#mission input:focus-visible,
+#mission select:focus-visible,
+#mission button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+#mission .ms-group {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A row of buttons of which one is on. */
+#mission .ms-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--cell);
+}
+
+#mission .ms-seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+#mission .ms-seg button:hover {
+  color: var(--ink);
+}
+
+#mission .ms-seg button[aria-pressed='true'] {
+  background: var(--gold);
+  color: #17130a;
+}
+
+#mission .ms-escort {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+
+#mission .ms-escort legend {
+  padding: 0 6px;
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+#mission .ms-escorts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#mission .ms-swap {
+  align-self: flex-end;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+#mission .ms-swap:hover {
+  color: var(--gold);
+}
+
+#mission .ms-route {
+  font: 500 11px/1.4 var(--mono);
+  color: var(--dim);
+}
+
+#mission .ms-route[data-ok='false'] {
+  color: #e0b36a;
+}
+
+#mission .ms-title {
+  font: 600 15px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+#mission .ms-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--cell);
+  overflow: hidden;
+}
+
+#mission .ms-bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--gold);
+}
+
+#mission .ms-stats {
+  font: 500 11px/1.3 var(--mono);
+  color: var(--dim);
+}
+
+#mission .ms-msg {
+  min-height: 1.4em;
+  font-size: 12px;
+  color: var(--alert);
+}
+
+#mission footer {
+  display: flex;
+  gap: 8px;
+  flex: none;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--edge);
+}
+
+#mission footer button {
+  flex: 1 1 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+#mission .ms-go {
+  border: 1px solid var(--gold);
+  background: var(--gold);
+  color: #17130a;
+}
+
+#mission .ms-go:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+#mission .ms-ghost {
+  border: 1px solid var(--edge);
+  background: var(--cell);
+  color: var(--ink);
+}
+
+#mission .ms-stop {
+  border: 1px solid rgba(255, 106, 85, 0.55);
+  background: transparent;
+  color: var(--alert);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #mission:not([hidden]) {
+    animation: ms-in 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
+@keyframes ms-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}

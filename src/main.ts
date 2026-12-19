@@ -4,6 +4,7 @@ import './style.css';
 import { addHud } from './hud';
 import { addCameras } from './cameras';
 import { addClouds } from './clouds';
+import { addMission } from './mission';
 import { addPlanes } from './planes';
 import { plane3DIsFlat } from './plane-3d';
 import { addRain } from './rain';
@@ -35,7 +36,7 @@ const map = new maplibregl.Map({
 map.touchZoomRotate.disableRotation();
 // Before the layers, so the HUD sees their first requests.
 addHud(map);
-addPlanes(map);
+const planes3d = addPlanes(map);
 addWind(map);
 addRain(map);
 addClouds(map);
@@ -44,6 +45,7 @@ addBases(map);
 addFuds(map);
 addIss(map);
 addCameras(map);
+addMission(planes3d);
 
 // A new style comes in flat: make it a globe again (the 3D view keeps the map flat while it is open).
 map.on('style.load', () => map.setProjection({ type: plane3DIsFlat() ? 'mercator' : 'globe' }));

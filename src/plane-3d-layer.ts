@@ -35,6 +35,12 @@ import { buildModel, type Built, type ModelEntry } from './plane-3d-models';
 /** How the plane sits: banked, pitched, and how high the ground is beneath it. */
 export type Attitude = { rollDeg: number; pitchDeg: number; groundM: number };
 
+/** A plane flying with the lead: which model, how it is painted, and where it is from the lead, in metres. */
+export type EscortDraw = { entry: ModelEntry | null; tint: string | null; eastM: number; northM: number; upM: number };
+
+/** An escort's model, its size and its shadow. The model arrives after it is asked for, and is rebuilt when what is asked for changes. */
+type Wing = { key: string; token: number; built: Built | null; size: Measure | null; shadow: Shadow | null };
+
 export interface PlaneLayer extends CustomLayerInterface {
   /** Which model to draw: null draws the placeholder. `show` false draws nothing. */
   setModel(entry: ModelEntry | null, show?: boolean): void;
@@ -46,6 +52,8 @@ export interface PlaneLayer extends CustomLayerInterface {
   setAttitude(attitude: Attitude): void;
   /** Hide the model (as in the cockpit) while its shadow and the world stay. */
   setVisible(visible: boolean): void;
+  /** The planes flying with the lead: each is drawn at its offset from the lead and turned and banked as the lead is. null draws none. */
+  setEscorts(escorts: readonly EscortDraw[] | null): void;
   /** How far the model's lowest point is below its middle, in metres as drawn: lift it this much to stand it on the ground. */
   restHeightM(): number;
 }
@@ -90,6 +98,8 @@ export function createPlaneLayer(id: string): PlaneLayer {
   let sky: ThreeNS.HemisphereLight | null = null;
   let sun: ThreeNS.DirectionalLight | null = null;
   let light: { azimuthDeg: number; elevationDeg: number; color: string; power: number; ambient: number } | null = null;
+  const wings: Wing[] = [];
+  let wingDraws: readonly EscortDraw[] = [];
 
   const applySun = () => {
     if (!light || !sun || !sky) return;
@@ -144,6 +154,67 @@ export function createPlaneLayer(id: string): PlaneLayer {
     });
   };
 
+  /** Take an escort's model off the scene, keeping its shadow. */
+  const clearWing = (w: Wing) => {
+    if (w.built && scene) scene.remove(w.built.object);
+    w.built?.dispose();
+    w.built = null;
+    w.size = null;
+    w.shadow?.hide();
+  };
+
+  /** Forget an escort entirely, shadow too, so whatever is asked for next is built afresh. */
+  const dropWing = (w: Wing) => {
+    w.token += 1;
+    w.key = '';
+    clearWing(w);
+    if (w.shadow && scene) scene.remove(w.shadow.object);
+    w.shadow?.dispose();
+    w.shadow = null;
+  };
+
+  const rebuildWing = (w: Wing, d: EscortDraw | undefined) => {
+    if (!three || !scene) return;
+    // Escorts are drawn only while the lead is.
+    const key = show && d ? `${d.entry ? `${d.entry.file}|${d.entry.lengthM}|${d.entry.nose}` : 'placeholder'}|${d.tint ?? ''}` : '';
+    if (key === w.key) return;
+    w.key = key;
+    w.token += 1;
+    clearWing(w);
+    if (!key || !d) return;
+    const mine = w.token;
+    const THREE = three;
+    void buildModel(THREE, d.entry, { tint: d.tint }).then(built => {
+      if (mine !== w.token || !scene) {
+        built.dispose();
+        return;
+      }
+      try {
+        w.size = measureModel(THREE, built.object);
+      } catch (err) {
+        console.warn('[plane-3d] could not measure an escort', err instanceof Error ? err.message : err);
+        w.size = null;
+      }
+      built.object.traverse((o: ThreeNS.Object3D) => {
+        o.frustumCulled = false;
+      });
+      scene.add(built.object);
+      if (!w.shadow) {
+        w.shadow = createShadow(THREE);
+        scene.add(w.shadow.object);
+      }
+      w.built = built;
+      map?.triggerRepaint();
+    });
+  };
+
+  /** Make the escorts match what was asked for: one per request, each with the model it wants. */
+  const rebuildWings = () => {
+    while (wings.length < wingDraws.length) wings.push({ key: '', token: 0, built: null, size: null, shadow: null });
+    while (wings.length > wingDraws.length) dropWing(wings.pop()!);
+    wings.forEach((w, i) => rebuildWing(w, wingDraws[i]));
+  };
+
   const start = async () => {
     const mod = await import('three');
     if (gone || !map || !gl) return;
@@ -168,6 +239,7 @@ export function createPlaneLayer(id: string): PlaneLayer {
     scene.add(shadow.object);
     applySun();
     rebuild();
+    rebuildWings();
     map.triggerRepaint();
   };
 
@@ -187,6 +259,7 @@ export function createPlaneLayer(id: string): PlaneLayer {
     onRemove() {
       gone = true;
       clear();
+      wings.forEach(dropWing);
       requested = '';
       token += 1;
       shadow?.dispose();
@@ -210,6 +283,13 @@ export function createPlaneLayer(id: string): PlaneLayer {
       entry = next;
       show = visibleNow;
       rebuild();
+      rebuildWings();
+      map?.triggerRepaint();
+    },
+
+    setEscorts(next) {
+      wingDraws = next ?? [];
+      rebuildWings();
       map?.triggerRepaint();
     },
 
@@ -266,6 +346,36 @@ export function createPlaneLayer(id: string): PlaneLayer {
         sunAz: light?.azimuthDeg ?? 0,
         sunEl: light?.elevationDeg ?? 45,
       });
+
+      // The escorts fly with the lead: its heading, bank and pitch, at their places beside and behind it.
+      // The scene is in the lead's model metres (MODEL_SCALE of them to a metre on the map), east, up, south.
+      for (let i = 0; i < wings.length; i++) {
+        const w = wings[i];
+        const d = wingDraws[i];
+        if (!w.built || !d) {
+          w.shadow?.hide();
+          continue;
+        }
+        const o = w.built.object;
+        o.visible = true;
+        o.position.set(d.eastM / MODEL_SCALE, d.upM / MODEL_SCALE, -d.northM / MODEL_SCALE);
+        o.rotation.set(attitude.rollDeg * DEG, yaw, attitude.pitchDeg * DEG, 'YZX');
+        if (w.shadow) {
+          w.shadow.update({
+            yaw,
+            spanScene: w.size?.spanScene || 30,
+            heightM: above + d.upM,
+            sunAz: light?.azimuthDeg ?? 0,
+            sunEl: light?.elevationDeg ?? 45,
+          });
+          // The shadow is worked out under the lead: slide it to lie under this escort.
+          if (w.shadow.object.visible) {
+            w.shadow.object.position.x += d.eastM / MODEL_SCALE;
+            w.shadow.object.position.y += d.upM / MODEL_SCALE;
+            w.shadow.object.position.z -= d.northM / MODEL_SCALE;
+          }
+        }
+      }
 
       // The canvas may have been resized or rescaled since three.js last looked.
       renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);

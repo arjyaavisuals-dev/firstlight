@@ -31,7 +31,8 @@ import {
   type AttitudeState, type ViewId,
 } from './plane-3d-view';
 import { lookForElevation, sunPosition, type SunLook } from './sun';
-import { creditHtml, entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest } from './plane-3d-models';
+import { creditHtml, entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest, type ModelEntry } from './plane-3d-models';
+import { escortOffsets, type FormationId, type Stack } from './formation';
 
 const LAYER_ID = 'plane-3d';
 /** An empty source whose only job is to put the aircraft model's credit on the map while it is drawn. */
@@ -205,9 +206,30 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const wrap180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 const ease = (dt: number, tau: number) => 1 - Math.exp(-Math.max(0, dt) / tau);
 
+/** The planes flying with the lead: the formation they hold, and for each its model, its paint (a CSS colour) and its height. */
+export type EscortSetup = {
+  formation: FormationId;
+  spacing: number;
+  escorts: readonly { entry: ModelEntry | null; tint: string | null; stack: Stack }[];
+};
+
+/** What may be asked of the view beyond following a real plane (the escort mission uses all three). */
+export type EnterOptions = {
+  /** Where the plane is at a time, in place of steering it toward published positions: for a flight that is made up. */
+  drive?: (now: number) => Pose | null;
+  /** The model to draw for the plane, in place of the one its type code picks; null is the placeholder. */
+  lead?: ModelEntry | null;
+  /** How far back the camera starts, as a multiple of its usual distance. */
+  distance?: number;
+};
+
 export type Plane3D = {
   /** Open the view on the plane described by `state`. */
-  enter(state: Omit<Plane3DState, 'receivedAt'>): void;
+  enter(state: Omit<Plane3DState, 'receivedAt'>, options?: EnterOptions): void;
+  /** Fly these planes with the lead, or none with null; may change while the view is open. */
+  setEscorts(setup: EscortSetup | null): void;
+  /** Change the lead's model while the view is open (null is the placeholder). */
+  setLead(entry: ModelEntry | null): void;
   /** Close it, putting the map back as it was. */
   exit(): void;
   isOn(): boolean;
@@ -237,6 +259,12 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   /** How far the camera is from the plane, as a multiple of its usual distance. */
   let distance = 1;
   let view: ViewId = 'chase';
+  // A made-up flight and the planes flying with it (the escort mission); none while following a real plane.
+  let drive: ((now: number) => Pose | null) | null = null;
+  let leadOverride: { entry: ModelEntry | null } | null = null;
+  let escortSetup: EscortSetup | null = null;
+  /** The camera's distance when it is not being moved, as a multiple of its usual one. */
+  let baseDistance = 1;
   // Terrain
   let terrainOn = false;
   /** The ground's height under the plane, m, eased; groundReady says it has been measured. */
@@ -271,7 +299,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     view = next;
     lookTarget = LOOK_REST;
     shownLook = LOOK_REST;
-    distance = next === 'drone' ? DRONE_DISTANCE : 1;
+    distance = next === 'drone' ? DRONE_DISTANCE * baseDistance : baseDistance;
     layer.setVisible(next !== 'cockpit');
     hud.setView(next, announce);
   }
@@ -484,7 +512,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
       const dt = lastFrame ? Math.min(MAX_STEP_S, Math.max(0, (now - lastFrame) / 1000)) : 0;
       lastFrame = now;
       const still = reducedMotion();
-      shown = follower.step(now) ?? shown;
+      shown = (drive ? drive(now) : follower.step(now)) ?? shown;
       // The drone circles on its own until the viewer takes hold of the view.
       if (view === 'drone' && pointers.size === 0 && !still) {
         lookTarget = { yawDeg: wrapLookYaw(lookTarget.yawDeg + DRONE_YAW_DEG_S * dt), pitchDeg: lookTarget.pitchDeg };
@@ -498,7 +526,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         // A tilt near the horizon needs more than the map's usual limit.
         if (map.getMaxPitch() < MAX_PITCH_DEG) map.setMaxPitch(MAX_PITCH_DEG);
         const height = map.getCanvas().clientHeight || 800;
-        const model = manifest ? entryFor(manifest, state.typeCode, state.helicopter) : null;
+        const model = leadOverride ? leadOverride.entry : manifest ? entryFor(manifest, state.typeCode, state.helicopter) : null;
         const lengthM = model?.lengthM ?? PLACEHOLDER_LENGTH_M;
         showCredit(model?.credit ? creditHtml(model.credit) : null);
         const onGround = state.onGround;
@@ -550,6 +578,18 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         // Until the manifest is read nothing is drawn, so the plane never changes shape.
         layer.setModel(model, manifest !== null);
         layer.setPose(drawn);
+        // The escorts hold their places in the lead's own frame, so they turn with it.
+        const setup = escortSetup;
+        if (setup) {
+          const offsets = escortOffsets({
+            formation: setup.formation,
+            spacing: setup.spacing,
+            leadLengthM: lengthM,
+            headingDeg: drawn.headingDeg,
+            escorts: setup.escorts.map(e => ({ lengthM: e.entry?.lengthM ?? PLACEHOLDER_LENGTH_M, stack: e.stack })),
+          });
+          layer.setEscorts(offsets.map((off, i) => ({ entry: setup.escorts[i].entry, tint: setup.escorts[i].tint, ...off })));
+        }
 
         hud.update({
           headingDeg: shown.headingDeg,
@@ -633,10 +673,13 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   container.addEventListener('pointerdown', onPointerDown);
   container.addEventListener('wheel', onWheel, { passive: false });
 
-  function open(s: Omit<Plane3DState, 'receivedAt'>): void {
+  function open(s: Omit<Plane3DState, 'receivedAt'>, options: EnterOptions = {}): void {
     if (on) return;
     on = true;
     flat = true;
+    drive = options.drive ?? null;
+    leadOverride = options.lead !== undefined ? { entry: options.lead } : null;
+    baseDistance = options.distance !== undefined ? clampDistance(options.distance) : 1;
     state = { ...s, receivedAt: performance.now() };
     follower.reset();
     follower.update({ lng: s.lng, lat: s.lat, altM: s.altM, headingDeg: s.headingDeg, speedKt: s.speedKt, onGround: s.onGround, at: performance.now() });
@@ -668,7 +711,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     lastSun = 0;
     sunLook = null;
     sunNow = null;
-    distance = 1;
+    distance = baseDistance;
     shown = null;
     lastFrame = 0;
     groundM = 0;
@@ -705,6 +748,11 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     window.removeEventListener('pointerup', onPointerEnd);
     window.removeEventListener('pointercancel', onPointerEnd);
     hud.hide();
+    drive = null;
+    leadOverride = null;
+    escortSetup = null;
+    baseDistance = 1;
+    layer.setEscorts(null);
     layer.setPose(null);
     layer.setModel(null, false);
     layer.setVisible(true);
@@ -790,10 +838,20 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     enter: open,
     exit: () => close(false),
     isOn: () => on,
+    setEscorts(setup) {
+      escortSetup = setup;
+      if (!setup) layer.setEscorts(null);
+    },
+    setLead(entry) {
+      if (on) leadOverride = { entry };
+    },
     publish(s) {
       if (!on) return;
       state = { ...s, receivedAt: performance.now() };
-      follower.update({ lng: s.lng, lat: s.lat, altM: s.altM, headingDeg: s.headingDeg, speedKt: s.speedKt, onGround: s.onGround, at: performance.now() });
+      // A made-up flight is placed by its own clock, not steered toward positions.
+      if (!drive) {
+        follower.update({ lng: s.lng, lat: s.lat, altM: s.altM, headingDeg: s.headingDeg, speedKt: s.speedKt, onGround: s.onGround, at: performance.now() });
+      }
       if (!raf) raf = requestAnimationFrame(frame);
     },
   };

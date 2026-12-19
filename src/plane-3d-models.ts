@@ -35,7 +35,19 @@ export type ModelEntry = {
   credit?: ModelCredit;
 };
 
-export type Manifest = { default: ModelEntry | null; helicopter: ModelEntry | null; types: Record<string, ModelEntry> };
+/**
+ * A model the viewer can pick in the escort mission: an id to save the choice under, a name to show,
+ * and the model itself (null draws the placeholder).
+ */
+export type ModelChoice = { id: string; label: string; entry: ModelEntry | null };
+
+export type Manifest = {
+  default: ModelEntry | null;
+  helicopter: ModelEntry | null;
+  types: Record<string, ModelEntry>;
+  /** The planes the escort mission offers as the lead and as escorts (the manifest's "mission" section). */
+  mission: { lead: ModelChoice[]; escorts: ModelChoice[] };
+};
 
 export const MODELS_DIR = '/models/aircraft';
 /** The length the placeholder is drawn at, and the camera's guess until a model is known. */
@@ -46,7 +58,7 @@ const FALLBACK_LENGTH_M = 40;
 /** Give up on a model file after this long and draw the placeholder instead. */
 const LOAD_TIMEOUT_MS = 25_000;
 
-const EMPTY: Manifest = { default: null, helicopter: null, types: {} };
+const EMPTY: Manifest = { default: null, helicopter: null, types: {}, mission: { lead: [], escorts: [] } };
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
@@ -102,6 +114,26 @@ export function parseEntry(raw: unknown, credits: Record<string, ModelCredit> = 
   return credit ? { file, lengthM, nose, credit } : { file, lengthM, nose };
 }
 
+/** The mission's list of models: each needs a file; id and label are the file's name where they are missing. Bad entries are dropped. */
+function parseChoices(raw: unknown, credits: Record<string, ModelCredit> = {}): ModelChoice[] {
+  if (!Array.isArray(raw)) return [];
+  const taken = new Set<string>();
+  const out: ModelChoice[] = [];
+  for (const item of raw) {
+    const entry = parseEntry(item, credits);
+    if (!entry) continue;
+    const r = item as Record<string, unknown>;
+    const named = typeof r.id === 'string' ? r.id.trim().slice(0, 40) : '';
+    const base = named || entry.file.replace(/^.*\//, '').replace(/\.glb$/i, '');
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+    taken.add(id);
+    const label = typeof r.label === 'string' && r.label.trim() ? r.label.trim().slice(0, 60) : id;
+    out.push({ id, label, entry });
+  }
+  return out;
+}
+
 export function parseManifest(raw: unknown): Manifest {
   if (!raw || typeof raw !== 'object') return EMPTY;
   const r = raw as Record<string, unknown>;
@@ -119,7 +151,34 @@ export function parseManifest(raw: unknown): Manifest {
       if (entry) types[code.toUpperCase()] = entry;
     }
   }
-  return { default: parseEntry(r.default, credits), helicopter: parseEntry(r.helicopter, credits), types };
+  const mission = r.mission && typeof r.mission === 'object' ? (r.mission as Record<string, unknown>) : {};
+  return {
+    default: parseEntry(r.default, credits),
+    helicopter: parseEntry(r.helicopter, credits),
+    types,
+    mission: { lead: parseChoices(mission.lead, credits), escorts: parseChoices(mission.escorts, credits) },
+  };
+}
+
+/** What the mission offers when the manifest lists no models, or none that are usable. */
+export const PLACEHOLDER_CHOICE: ModelChoice = { id: 'placeholder', label: 'Placeholder', entry: null };
+
+/**
+ * The models to offer as the lead or as escorts: the manifest's own list; or, if it has none, the
+ * default airliner as the lead and the F35 (or the default) as the escort; or, with no models at all,
+ * the placeholder. Never empty.
+ */
+export function choicesFor(m: Manifest, role: 'lead' | 'escort'): ModelChoice[] {
+  const listed = role === 'lead' ? m.mission.lead : m.mission.escorts;
+  if (listed.length) return listed;
+  const entry = role === 'lead' ? m.default : m.types.F35 ?? m.default;
+  if (!entry) return [PLACEHOLDER_CHOICE];
+  return [{ id: role === 'lead' ? 'default' : 'f35', label: role === 'lead' ? 'Airliner' : 'Fighter', entry }];
+}
+
+/** The choice with this id, or the first one if there is none (a saved choice may have been removed). */
+export function pickChoice<T extends { id: string }>(choices: readonly T[], id: string): T | undefined {
+  return choices.find(c => c.id === id) ?? choices[0];
 }
 
 /** The model for an aircraft: its own type's, else the helicopter's or the default, else none. */
@@ -208,8 +267,42 @@ function placeholder(THREE: Three, lengthM: number): Built {
   };
 }
 
-/** The model for an entry, or the placeholder if there is none or it will not load. */
-export async function buildModel(THREE: Three, entry: ModelEntry | null): Promise<Built> {
+/**
+ * The model for an entry, or the placeholder if there is none or it will not load. With a `tint`
+ * (a CSS colour) it is painted: every material is copied and multiplied by the tint, so the copy
+ * that other planes share is left as it was.
+ */
+export async function buildModel(THREE: Three, entry: ModelEntry | null, o: { tint?: string | null } = {}): Promise<Built> {
+  const built = await buildPlain(THREE, entry);
+  return o.tint ? tinted(THREE, built, o.tint) : built;
+}
+
+/** A model whose materials are its own copies, multiplied by `tint`. */
+function tinted(THREE: Three, built: Built, tint: string): Built {
+  const color = new THREE.Color(tint);
+  const copies: ThreeNS.Material[] = [];
+  const recolor = (material: ThreeNS.Material): ThreeNS.Material => {
+    const copy = material.clone();
+    const paint = (copy as ThreeNS.MeshStandardMaterial).color;
+    if (paint && paint.isColor) paint.multiply(color);
+    copies.push(copy);
+    return copy;
+  };
+  built.object.traverse((o: ThreeNS.Object3D) => {
+    const mesh = o as ThreeNS.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(recolor) : recolor(mesh.material);
+  });
+  return {
+    object: built.object,
+    dispose: () => {
+      copies.forEach(m => m.dispose());
+      built.dispose();
+    },
+  };
+}
+
+async function buildPlain(THREE: Three, entry: ModelEntry | null): Promise<Built> {
   if (!entry) return placeholder(THREE, PLACEHOLDER_LENGTH_M);
   const scene = await loadFile(entry.file);
   if (!scene) return placeholder(THREE, entry.lengthM);
