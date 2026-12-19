@@ -57,15 +57,20 @@ const MAX_STEP_S = 0.1;
 
 const KT_TO_MS = 1852 / 3600;
 
+/** The haze colour by day: what the far ground and the unloaded far tiles fade into. */
+const DAY_FOG = '#bfd6ee';
+
 /** The sky seen above the horizon in the 3D view: deep blue overhead, pale blue toward the horizon. */
 const PLANE_SKY: SkySpecification = {
   'sky-color': '#2f7fe8',
-  'horizon-color': '#bfe0ff',
-  'fog-color': '#dcefff',
+  'horizon-color': '#c4def6',
+  'fog-color': DAY_FOG,
   'sky-horizon-blend': 0.55,
   'horizon-fog-blend': 0.7,
-  // Haze over the far ground, so the land fades into the sky as it does from a plane.
-  'fog-ground-blend': 0.82,
+  // Aerial perspective: 0 is the ground under the plane and 1 the horizon. The haze starts a third of
+  // the way out and thickens steadily, so the distance softens into the sky as in a flight simulator
+  // instead of staying sharp and then cutting to haze just below the horizon.
+  'fog-ground-blend': 0.33,
   'atmosphere-blend': 1,
 };
 
@@ -80,6 +85,10 @@ const imageryFor = (look: SunLook) => ({
   'raster-contrast': IMAGERY_PLANE['raster-contrast'] + (1 - look.imagery) * 0.15,
 });
 const IMAGERY_REST = { 'raster-opacity': 0.85, 'raster-saturation': 0, 'raster-contrast': 0, 'raster-brightness-max': 1 } as const;
+
+/** The satellite look's background layer: the colour that shows where the imagery has not arrived yet. */
+const BACKGROUND = 'base';
+const BACKGROUND_REST = '#0e0e0e';
 
 /** Show the Earth's imagery at full strength, or put it back, wherever the look has an imagery layer. */
 function setImagery(map: MapLibreMap, values: Record<string, number>): void {
@@ -317,6 +326,15 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     }
   };
 
+  /** Tint what shows through where far imagery is still loading, so it reads as haze and not as black patches. */
+  const paintBackground = (color: string) => {
+    try {
+      if (map.getLayer(BACKGROUND)) map.setPaintProperty(BACKGROUND, 'background-color', color);
+    } catch {
+      /* the style is being replaced */
+    }
+  };
+
   const removeCredit = () => {
     try {
       if (map.getLayer(MODEL_CREDIT)) map.removeLayer(MODEL_CREDIT);
@@ -362,9 +380,11 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
             type: 'hillshade',
             source: DEM_SOURCE,
             paint: {
-              'hillshade-exaggeration': 0.35,
-              'hillshade-shadow-color': 'rgba(12, 18, 32, 0.9)',
-              'hillshade-highlight-color': 'rgba(255, 255, 255, 0.5)',
+              'hillshade-exaggeration': 0.3,
+              // The imagery already carries its own light and shade: this only adds a little relief, and
+              // gently, since coarse far elevation tiles turn strong hillshade into blotches.
+              'hillshade-shadow-color': 'rgba(24, 34, 54, 0.75)',
+              'hillshade-highlight-color': 'rgba(255, 250, 240, 0.4)',
               'hillshade-accent-color': 'rgba(0, 0, 0, 0)',
               'hillshade-illumination-anchor': 'map',
               'hillshade-illumination-direction': 315,
@@ -398,7 +418,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     try {
       if (!map.getLayer(HILLSHADE)) return;
       map.setPaintProperty(HILLSHADE, 'hillshade-illumination-direction', azimuthDeg);
-      map.setPaintProperty(HILLSHADE, 'hillshade-exaggeration', 0.08 + 0.37 * clamp01((elevationDeg + 2) / 25));
+      map.setPaintProperty(HILLSHADE, 'hillshade-exaggeration', 0.06 + 0.26 * clamp01((elevationDeg + 2) / 25));
     } catch {
       /* the style is being replaced */
     }
@@ -448,6 +468,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
       /* the style is being replaced */
     }
     setImagery(map, imageryFor(sunLook));
+    paintBackground(sunLook.fog);
     nightOpacity = nightShare(pos.elevationDeg);
     addNight();
     paintNight();
@@ -634,6 +655,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     map.setSky(PLANE_SKY);
     window.dispatchEvent(new CustomEvent('plane-3d-look', { detail: { open: true } }));
     setImagery(map, IMAGERY_PLANE);
+    paintBackground(DAY_FOG);
     map.setMaxPitch(MAX_PITCH_DEG);
     // The view is ours now: the map's own pan and zoom would move the plane off the middle, and
     // the arrow keys turn the camera round the plane instead of panning.
@@ -702,6 +724,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     removeCredit();
     nightOpacity = 0;
     setImagery(map, IMAGERY_REST);
+    paintBackground(BACKGROUND_REST);
     window.dispatchEvent(new CustomEvent('plane-3d-look', { detail: { open: false } }));
     if (was) {
       map.setProjection({ type: was.projection });
@@ -735,6 +758,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     map.setProjection({ type: 'mercator' });
     map.setSky(sunLook ? skyFor(sunLook) : PLANE_SKY);
     setImagery(map, sunLook ? imageryFor(sunLook) : IMAGERY_PLANE);
+    paintBackground(sunLook ? sunLook.fog : DAY_FOG);
     addLayer();
     addTerrain();
     addNight();

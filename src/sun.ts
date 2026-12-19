@@ -35,8 +35,8 @@ const STOPS: Stop[] = [
   { el: -9, sky: '#0b1630', horizon: '#3a3a6a', fog: '#1a1f3c', light: '#9fb0ff', ambient: 0.5, sunPower: 0, imagery: 0.3 },
   { el: -2, sky: '#1f3566', horizon: '#e0728a', fog: '#a86b86', light: '#ffb089', ambient: 0.8, sunPower: 0.6, imagery: 0.6 },
   { el: 5, sky: '#3d6fb8', horizon: '#ffb673', fog: '#f0c49c', light: '#ffc58a', ambient: 1.1, sunPower: 1.6, imagery: 0.9 },
-  { el: 20, sky: '#2f7fe8', horizon: '#cfe4ff', fog: '#dcefff', light: '#fff1dc', ambient: 1.4, sunPower: 2.2, imagery: 1 },
-  { el: 45, sky: '#2f7fe8', horizon: '#bfe0ff', fog: '#dcefff', light: '#ffffff', ambient: 1.5, sunPower: 2.5, imagery: 1 },
+  { el: 20, sky: '#2f7fe8', horizon: '#d2e5f8', fog: '#c8dcf1', light: '#fff1dc', ambient: 1.4, sunPower: 2.2, imagery: 1 },
+  { el: 45, sky: '#2f7fe8', horizon: '#c4def6', fog: '#bfd6ee', light: '#ffffff', ambient: 1.5, sunPower: 2.5, imagery: 1 },
 ];
 
 export type SunLook = { sky: string; horizon: string; fog: string; light: string; ambient: number; sunPower: number; imagery: number };
