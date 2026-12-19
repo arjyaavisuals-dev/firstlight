@@ -30,6 +30,8 @@ export type ModelEntry = {
   file: string;
   /** The real length of the aircraft, metres: the model is scaled to it. */
   lengthM: number;
+  /** The real wingspan, metres, where it matters for how close planes may fly (a wide flying wing); left out, it is taken as the length. */
+  spanM?: number;
   nose: Nose;
   /** Shown on the map while the model is drawn, when the licence asks for it. */
   credit?: ModelCredit;
@@ -111,7 +113,11 @@ export function parseEntry(raw: unknown, credits: Record<string, ModelCredit> = 
   const nose = typeof r.nose === 'string' && (NOSES as readonly string[]).includes(r.nose.toLowerCase()) ? (r.nose.toLowerCase() as Nose) : '+z';
   // A credit is either written out, or the name of one in the manifest's `credits` table.
   const credit = typeof r.credit === 'string' ? credits[r.credit.trim()] : parseCredit(r.credit);
-  return credit ? { file, lengthM, nose, credit } : { file, lengthM, nose };
+  const span = typeof r.spanM === 'number' && Number.isFinite(r.spanM) && r.spanM > 0 ? r.spanM : undefined;
+  const entry: ModelEntry = { file, lengthM, nose };
+  if (span !== undefined) entry.spanM = span;
+  if (credit) entry.credit = credit;
+  return entry;
 }
 
 /** The mission's list of models: each needs a file; id and label are the file's name where they are missing. Bad entries are dropped. */

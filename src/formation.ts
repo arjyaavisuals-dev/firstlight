@@ -59,6 +59,8 @@ export function clampSpacing(v: unknown): number {
 const SLOT_BASE = 1.3;
 /** How far a high or low escort sits from the lead's level, as a share of the slot size. */
 const STACK_RISE = 0.18;
+/** How much wider than the two half-spans together the side gap is: wingtips keep a little air between them. */
+const WING_CLEARANCE = 1.15;
 const DEG = Math.PI / 180;
 
 /** The slot size in metres, from how long the lead and the escort are drawn. */
@@ -70,7 +72,7 @@ export function slotSizeM(leadDrawnM: number, escortDrawnM: number, spacing: num
 export type Offset = { eastM: number; northM: number; upM: number };
 
 /** What an escort needs to be placed: its model's real length, and how high or low it flies. */
-export type EscortSpec = { lengthM: number; stack: Stack };
+export type EscortSpec = { lengthM: number; spanM?: number; stack: Stack };
 
 /** A place in the lead's own frame, in metres on the map: ahead of its middle, to its right, and above its level. */
 export type SlotTarget = { forwardM: number; rightM: number; upM: number };
@@ -83,6 +85,8 @@ export function slotTargets(o: {
   formation: FormationId;
   spacing: number;
   leadLengthM: number;
+  /** The lead's wingspan, if it is wider than it is long. */
+  leadSpanM?: number;
   escorts: readonly EscortSpec[];
 }): { slots: SlotTarget[]; unitM: number } {
   const slots = SLOTS[isFormationId(o.formation) ? o.formation : DEFAULT_FORMATION];
@@ -90,11 +94,15 @@ export function slotTargets(o: {
   // One slot size for the whole formation, from the biggest escort, so it stays even if the models differ.
   const biggest = picked.reduce((m, e) => Math.max(m, e.lengthM), 0);
   const unitM = slotSizeM(o.leadLengthM * MODEL_SCALE, biggest * MODEL_SCALE, o.spacing);
+  // Beside each other, the gap must clear both wingspans: a wide flying wing needs more than its length suggests.
+  const widest = picked.reduce((m, e) => Math.max(m, e.spanM ?? e.lengthM), 0);
+  const clearM = WING_CLEARANCE * 0.5 * ((o.leadSpanM ?? o.leadLengthM) + widest) * MODEL_SCALE;
+  const sideM = Math.max(unitM, clearM * Math.max(1, clampSpacing(o.spacing)));
   return {
     unitM,
     slots: picked.map((escort, i) => ({
       forwardM: slots[i].forward * unitM,
-      rightM: slots[i].right * unitM,
+      rightM: slots[i].right * sideM,
       upM: (isStack(escort.stack) ? escort.stack : 0) * STACK_RISE * unitM,
     })),
   };

@@ -588,7 +588,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
             formation: setup.formation,
             spacing: setup.spacing,
             leadLengthM: lengthM,
-            escorts: setup.escorts.map(e => ({ lengthM: e.entry?.lengthM ?? PLACEHOLDER_LENGTH_M, stack: e.stack })),
+            leadSpanM: model?.spanM,
+            escorts: setup.escorts.map(e => ({ lengthM: e.entry?.lengthM ?? PLACEHOLDER_LENGTH_M, spanM: e.entry?.spanM, stack: e.stack })),
           });
           // A formation that has just been asked for starts formed; after that, a change is flown to, not jumped to.
           if (escortMotion.length !== slots.length) escortMotion = slots.map(settled);

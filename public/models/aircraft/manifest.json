@@ -246,7 +246,8 @@
     "C17": {
       "file": "c-17_globemaster_iii__low_poly_3d_aircraft.glb",
       "lengthM": 53,
-      "nose": "+x"
+      "nose": "+x",
+      "spanM": 51
     },
     "F35": {
       "file": "f35.glb",
@@ -351,16 +352,34 @@
         "lengthM": 53,
         "nose": "+x",
         "id": "c17",
-        "label": "C-17 Globemaster III"
+        "label": "C-17 Globemaster III",
+        "spanM": 51
       }
     ],
     "escorts": [
       {
         "file": "f35.glb",
         "lengthM": 15.7,
+        "spanM": 13.2,
         "nose": "+x",
         "id": "f35",
         "label": "F-35"
+      },
+      {
+        "file": "su-57_felon_aa_1__russian_air_force_warno.glb",
+        "lengthM": 20.1,
+        "spanM": 14.5,
+        "nose": "+x",
+        "id": "su57",
+        "label": "Su-57 Felon"
+      },
+      {
+        "file": "b-2_spirit_bomber__usaf_warno_mod.glb",
+        "lengthM": 21,
+        "spanM": 51.2,
+        "nose": "+x",
+        "id": "b2",
+        "label": "B-2 Spirit"
       }
     ]
   }

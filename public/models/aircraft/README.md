@@ -18,6 +18,9 @@ the manifest when it opens.
 - **`file`**: a path inside this folder (subfolders are fine).
 - **`lengthM`**: the real length of the aircraft in metres. The model is scaled to it, and the
   camera keeps its distance from it, so give each type its true length. Defaults to 40.
+- **`spanM`** (optional): the real wingspan in metres. Only needed for aircraft much wider than long (a flying wing);
+  the escort mission uses it to keep wingtips apart. Left out, the length is used.
+- **`mission`**: the planes the Escort card offers, as `lead` and `escorts` lists of `{ id, label, file, lengthM, nose }`.
 - **`nose`**: which axis of the file the nose points along: `+x`, `-x`, `+z` or `-z`.
   Defaults to `+z`, the glTF convention. If a plane flies backwards or sideways, change this.
   The model's up must be +Y (glTF's own convention).
