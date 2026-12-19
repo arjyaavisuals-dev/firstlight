@@ -22,6 +22,12 @@ const EARTH_M = 40_075_016.686;
 const TILE = 512;
 const MIN_ZOOM = 0.8;
 const MAX_ZOOM = 18;
+/** The tilt the camera arrives at, and the most it can be tilted to. */
+const ARRIVE_PITCH = 50;
+const MAX_PITCH = 80;
+/** How far the free camera can go in and out, in map zoom, around the station's own height. */
+const ZOOM_IN = 3.5;
+const ZOOM_OUT = 4;
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -76,7 +82,11 @@ export function openIssView(map: MapLibreMap, initial: Orbit, onClosed: () => vo
   root.append(bar, closeBtn);
   document.body.append(root);
 
-  // The map stays still under the user's hands while the camera follows the station.
+  // The map's own pan and zoom would move the station off the middle: the view has its own
+  // controls, like the aircraft view's. Dragging turns and tilts the camera round the station,
+  // the wheel or two fingers move it in and out.
+  const prevMaxPitch = map.getMaxPitch();
+  if (prevMaxPitch < MAX_PITCH) map.setMaxPitch(MAX_PITCH);
   const handlers = ['dragPan', 'scrollZoom', 'boxZoom', 'dragRotate', 'keyboard', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch'] as const;
   const wasOn = handlers.map(h => [h, map[h].isEnabled()] as const);
   for (const h of handlers) map[h].disable();
@@ -100,6 +110,7 @@ export function openIssView(map: MapLibreMap, initial: Orbit, onClosed: () => vo
     }
     root.remove();
     for (const [h, was] of wasOn) if (was) map[h].enable();
+    map.setMaxPitch(prevMaxPitch);
     hideDot(true);
     const g = groundAt(orbit, Date.now());
     map.flyTo({ center: [g.lon, g.lat], zoom: 3.5, pitch: 0, bearing: 0, duration: 2500, essential: true });
@@ -112,6 +123,84 @@ export function openIssView(map: MapLibreMap, initial: Orbit, onClosed: () => vo
   window.addEventListener('keydown', onKey);
   cleanups.push(() => window.removeEventListener('keydown', onKey));
 
+  // The free camera: where the user wants it, and where it is, easing toward it.
+  let target = { bearing: 0, pitch: ARRIVE_PITCH, zoom: 8 };
+  let shown = { ...target };
+  const arrivalZoom = () => zoomForHeight(groundAt(orbit, Date.now()).altKm, groundAt(orbit, Date.now()).lat, map.getCanvas().clientHeight || window.innerHeight);
+  const clampZoom = (z: number) => {
+    const base = arrivalZoom();
+    return Math.min(MAX_ZOOM, Math.max(Math.max(MIN_ZOOM, base - ZOOM_OUT), Math.min(z, base + ZOOM_IN)));
+  };
+  const container = map.getCanvasContainer();
+  const pointers = new Map<number, { x: number; y: number }>();
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  const onDown = (e: PointerEvent) => {
+    if (!following || (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    container.style.cursor = 'grabbing';
+  };
+  const onMove = (e: PointerEvent) => {
+    const last = pointers.get(e.pointerId);
+    if (!following || !last) return;
+    if (pointers.size >= 2) {
+      const was = spread();
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const now = spread();
+      if (was > 0 && now > 0) target.zoom = clampZoom(target.zoom + Math.log2(now / was));
+      return;
+    }
+    const dx = e.clientX - last.x;
+    const dy = e.clientY - last.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    target.bearing -= dx * 0.3;
+    target.pitch = Math.min(MAX_PITCH, Math.max(0, target.pitch - dy * 0.3));
+  };
+  const onUp = (e: PointerEvent) => {
+    pointers.delete(e.pointerId);
+    if (!pointers.size) container.style.cursor = 'grab';
+  };
+  const onWheel = (e: WheelEvent) => {
+    if (!following) return;
+    e.preventDefault();
+    const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    target.zoom = clampZoom(target.zoom - px * 0.0015);
+  };
+  const onCamKey = (e: KeyboardEvent) => {
+    if (!following || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (k === 'ArrowLeft') target.bearing += 8;
+    else if (k === 'ArrowRight') target.bearing -= 8;
+    else if (k === 'ArrowUp') target.pitch = Math.min(MAX_PITCH, target.pitch + 5);
+    else if (k === 'ArrowDown') target.pitch = Math.max(0, target.pitch - 5);
+    else if (k === '+' || k === '=') target.zoom = clampZoom(target.zoom + 0.4);
+    else if (k === '-') target.zoom = clampZoom(target.zoom - 0.4);
+    else return;
+    e.preventDefault();
+  };
+  const touchBefore = container.style.touchAction;
+  const cursorBefore = container.style.cursor;
+  container.style.touchAction = 'none';
+  container.style.cursor = 'grab';
+  container.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  container.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('keydown', onCamKey);
+  cleanups.push(() => {
+    container.style.touchAction = touchBefore;
+    container.style.cursor = cursorBefore;
+    container.removeEventListener('pointerdown', onDown);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    container.removeEventListener('wheel', onWheel);
+    window.removeEventListener('keydown', onCamKey);
+  });
+
   // Fly to the station, aiming where it will be when we arrive, at its own height, with the
   // direction of travel up the screen.
   const now0 = Date.now();
@@ -119,18 +208,20 @@ export function openIssView(map: MapLibreMap, initial: Orbit, onClosed: () => vo
   const bearing = headingAt(orbit, now0 + FLIGHT_MS);
   const zoom = zoomForHeight(arrive.altKm, arrive.lat, map.getCanvas().clientHeight || window.innerHeight);
   map.stop();
-  map.flyTo({ center: [arrive.lon, arrive.lat], zoom, pitch: 0, bearing, duration: FLIGHT_MS, essential: true });
-  map.once('moveend', () => {
-    if (!closed) following = true;
-  });
+  map.flyTo({ center: [arrive.lon, arrive.lat], zoom, pitch: ARRIVE_PITCH, bearing, duration: FLIGHT_MS, essential: true });
+  const startFollowing = () => {
+    if (closed || following) return;
+    target = { bearing: map.getBearing(), pitch: map.getPitch(), zoom: map.getZoom() };
+    shown = { ...target };
+    following = true;
+  };
+  map.once('moveend', startFollowing);
   // If the flight is cut short (a style change, say), follow anyway after its time.
-  const failsafe = window.setTimeout(() => {
-    if (!closed) following = true;
-  }, FLIGHT_MS + 1500);
+  const failsafe = window.setTimeout(startFollowing, FLIGHT_MS + 1500);
   cleanups.push(() => window.clearTimeout(failsafe));
 
   // The model, in a transparent canvas over the map.
-  let drawModel: ((bearingDeg: number) => void) | null = null;
+  let drawModel: ((bearingDeg: number, pitchDeg: number) => void) | null = null;
   void Promise.all([import('three'), import('three/examples/jsm/loaders/GLTFLoader.js')])
     .then(([T, g]) => {
       if (!closed) setupScene(T as Three, g.GLTFLoader);
@@ -148,7 +239,8 @@ export function openIssView(map: MapLibreMap, initial: Orbit, onClosed: () => vo
     });
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(30, 1, 0.1, 100);
-    camera.position.set(0, 2.1, 1.6); // above and a little behind, so the station reads as solid
+    camera.up.set(0, 0, -1);
+    camera.position.set(0, 2.6, 0);
     camera.lookAt(0, 0, 0);
     const resize = () => {
       const w = Math.max(1, root.clientWidth);
@@ -187,7 +279,11 @@ export function openIssView(map: MapLibreMap, initial: Orbit, onClosed: () => vo
       e => console.warn('[iss-view] station model unavailable', e)
     );
 
-    drawModel = bearingDeg => {
+    drawModel = (bearingDeg, pitchDeg) => {
+      // The model is seen from the same tilt as the map: straight down at 0, from the side near 90.
+      const p = rad(Math.min(pitchDeg, 85));
+      camera.position.set(0, Math.cos(p) * 2.6, Math.sin(p) * 2.6);
+      camera.lookAt(0, 0, 0);
       // The screen is rotated so the track runs up it; the model's long axis is along the track.
       const rel = rad(headingAt(orbit, Date.now()) - bearingDeg);
       holder.rotation.y = -rel;
@@ -196,7 +292,7 @@ export function openIssView(map: MapLibreMap, initial: Orbit, onClosed: () => vo
       const h = root.clientHeight;
       const wanted = Math.min(w, h) * MODEL_FRACTION;
       // At distance |camera| a unit spans about this many pixels.
-      const dist = camera.position.length();
+      const dist = 2.6;
       const pxPerUnit = h / (2 * Math.tan(rad(camera.fov) / 2) * dist);
       holder.scale.setScalar(wanted / (pxPerUnit * 1.6));
       renderer.render(scene, camera);
@@ -204,14 +300,21 @@ export function openIssView(map: MapLibreMap, initial: Orbit, onClosed: () => vo
   }
 
   let readoutAt = 0;
+  let lastT = performance.now();
   const frame = () => {
     if (closed) return;
     raf = requestAnimationFrame(frame);
     try {
       const now = Date.now();
+      const t = performance.now();
+      const dt = Math.min(0.1, (t - lastT) / 1000);
+      lastT = t;
       if (following) {
         const g = groundAt(orbit, now);
-        map.jumpTo({ center: [g.lon, g.lat] });
+        shown.bearing = target.bearing;
+        shown.pitch = target.pitch;
+        shown.zoom += (target.zoom - shown.zoom) * (1 - Math.exp(-dt * 10));
+        map.jumpTo({ center: [g.lon, g.lat], bearing: shown.bearing, pitch: shown.pitch, zoom: shown.zoom });
       }
       if (now - readoutAt > 500) {
         readoutAt = now;
@@ -223,7 +326,7 @@ export function openIssView(map: MapLibreMap, initial: Orbit, onClosed: () => vo
       }
       // The model appears once the camera has arrived.
       if (following && modelLoaded) root.classList.add('iss3d-ready');
-      drawModel?.(map.getBearing());
+      drawModel?.(map.getBearing(), map.getPitch());
     } catch (e) {
       console.warn('[iss-view] frame', e);
     }
