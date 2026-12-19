@@ -87,6 +87,39 @@ const SUN_EVERY_MS = 5000;
 const NIGHT_SOURCE = 'night-lights';
 const NIGHT_TILES = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png';
 
+const NIGHT_ROADS = 'night-roads';
+const NIGHT_ROADS_URL = 'https://tiles.openfreemap.org/planet';
+const MAJOR = ['motorway', 'trunk', 'primary'];
+const MINOR = ['secondary', 'tertiary', 'minor', 'service'];
+type NightLayer = { id: string; type: 'line' | 'fill'; source: string; 'source-layer': string; minzoom: number; filter?: unknown; paint: Record<string, unknown>; layout?: Record<string, unknown>; strength: number };
+const lineWidth = (a: number, b: number, c: number) => ['interpolate', ['exponential', 1.5], ['zoom'], 6, a, 12, b, 17, c];
+// Drawn bottom to top: a soft glow, the land that is built up, then the roads themselves.
+const NIGHT_VECTOR_LAYERS: NightLayer[] = [
+  {
+    id: 'night-built', type: 'fill', source: NIGHT_ROADS, 'source-layer': 'landuse', minzoom: 7, strength: 0.28,
+    filter: ['in', ['get', 'class'], ['literal', ['residential', 'commercial', 'retail', 'industrial']]],
+    paint: { 'fill-color': '#ff9a3c' },
+  },
+  {
+    id: 'night-glow', type: 'line', source: NIGHT_ROADS, 'source-layer': 'transportation', minzoom: 6, strength: 0.4,
+    filter: ['in', ['get', 'class'], ['literal', [...MAJOR, ...MINOR]]],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#ff8a2a', 'line-width': lineWidth(2, 7, 28), 'line-blur': lineWidth(2, 6, 22) },
+  },
+  {
+    id: 'night-roads-major', type: 'line', source: NIGHT_ROADS, 'source-layer': 'transportation', minzoom: 5, strength: 1,
+    filter: ['in', ['get', 'class'], ['literal', MAJOR]],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#ffd9a0', 'line-width': lineWidth(0.5, 1.4, 5) },
+  },
+  {
+    id: 'night-roads-minor', type: 'line', source: NIGHT_ROADS, 'source-layer': 'transportation', minzoom: 10, strength: 0.85,
+    filter: ['in', ['get', 'class'], ['literal', MINOR]],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#ffc98a', 'line-width': lineWidth(0.3, 0.8, 3) },
+  },
+];
+
 /** How much of the night picture shows for a sun at this elevation: none by day, nearly all in the dark. */
 const nightShare = (el: number) => Math.min(0.95, Math.max(0, (-1 - el) / 11));
 
@@ -153,7 +186,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     return { center: { lng: c.lng, lat: c.lat }, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
   };
 
-  /** The lights layer goes under the plane's own layer, and is only added if the map has a style. */
+  /** City lights at night. Far away: NASA's picture. Close up: roads and built-up land from OpenStreetMap, drawn as warm light, so they stay sharp at every zoom. */
   const addNight = () => {
     try {
       if (!map.getSource(NIGHT_SOURCE)) {
@@ -165,11 +198,28 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
           attribution: 'Night lights &copy; NASA Black Marble / GIBS',
         });
       }
+      if (!map.getSource(NIGHT_ROADS)) map.addSource(NIGHT_ROADS, { type: 'vector', url: NIGHT_ROADS_URL, attribution: '&copy; OpenStreetMap contributors, OpenFreeMap' });
+      const before = map.getLayer(LAYER_ID) ? LAYER_ID : undefined;
       if (!map.getLayer(NIGHT_SOURCE)) {
-        map.addLayer(
-          { id: NIGHT_SOURCE, type: 'raster', source: NIGHT_SOURCE, paint: { 'raster-opacity': nightOpacity, 'raster-fade-duration': 0 } },
-          map.getLayer(LAYER_ID) ? LAYER_ID : undefined
-        );
+        map.addLayer({ id: NIGHT_SOURCE, type: 'raster', source: NIGHT_SOURCE, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0 } }, before);
+      }
+      for (const def of NIGHT_VECTOR_LAYERS) {
+        if (!map.getLayer(def.id)) map.addLayer(def as unknown as Parameters<MapLibreMap['addLayer']>[0], before);
+      }
+      paintNight();
+    } catch {
+      /* the style is being replaced */
+    }
+  };
+
+  /** Set how strongly the night shows, on every night layer. */
+  const paintNight = () => {
+    try {
+      if (map.getLayer(NIGHT_SOURCE)) {
+        map.setPaintProperty(NIGHT_SOURCE, 'raster-opacity', ['interpolate', ['linear'], ['zoom'], 5.5, nightOpacity, 8.5, 0]);
+      }
+      for (const def of NIGHT_VECTOR_LAYERS) {
+        if (map.getLayer(def.id)) map.setPaintProperty(def.id, def.type === 'fill' ? 'fill-opacity' : 'line-opacity', nightOpacity * def.strength);
       }
     } catch {
       /* the style is being replaced */
@@ -178,8 +228,9 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
 
   const removeNight = () => {
     try {
+      for (const def of NIGHT_VECTOR_LAYERS) if (map.getLayer(def.id)) map.removeLayer(def.id);
       if (map.getLayer(NIGHT_SOURCE)) map.removeLayer(NIGHT_SOURCE);
-      if (map.getSource(NIGHT_SOURCE)) map.removeSource(NIGHT_SOURCE);
+      for (const id of [NIGHT_SOURCE, NIGHT_ROADS]) if (map.getSource(id)) map.removeSource(id);
     } catch {
       /* the style is being replaced */
     }
@@ -201,11 +252,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     setImagery(map, imageryFor(sunLook));
     nightOpacity = nightShare(pos.elevationDeg);
     addNight();
-    try {
-      if (map.getLayer(NIGHT_SOURCE)) map.setPaintProperty(NIGHT_SOURCE, 'raster-opacity', nightOpacity);
-    } catch {
-      /* the style is being replaced */
-    }
+    paintNight();
     layer.setSun({ azimuthDeg: pos.azimuthDeg, elevationDeg: pos.elevationDeg, color: sunLook.light, power: sunLook.sunPower, ambient: sunLook.ambient });
   };
 
