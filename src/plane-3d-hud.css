@@ -1,0 +1,184 @@
+/* The extras on top of the 3D view: view buttons, instruments, sun glare and a light vignette.
+   Only the buttons take the pointer; everything else lets drags and scrolls through to the map. */
+#p3d {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #e8f1ff;
+  --p3d-amber: #ffb020;
+}
+#p3d[hidden] {
+  display: none;
+}
+
+.p3d-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 46%, transparent 56%, rgba(0, 0, 12, 0.34) 100%);
+}
+
+/* The sun: a bright core and a warm bloom, only where the sun is in front of the camera. */
+.p3d-sun {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 90vmin;
+  height: 90vmin;
+  opacity: 0;
+  color: #fff1d6;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0, rgba(255, 255, 255, 0.55) 1.4%, rgba(255, 255, 255, 0) 5%),
+    radial-gradient(circle, currentColor 0, rgba(255, 220, 160, 0.16) 22%, transparent 60%);
+}
+
+/* View buttons */
+.p3d-views {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(8, 14, 24, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+.p3d-views button {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(232, 241, 255, 0.72);
+  background: transparent;
+  cursor: pointer;
+}
+.p3d-views button:hover {
+  color: #fff;
+}
+.p3d-views button[aria-pressed='true'] {
+  color: #1a1204;
+  background: var(--p3d-amber);
+}
+.p3d-views .p3d-sep {
+  width: 1px;
+  margin: 5px 3px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.p3d-toast {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(8, 14, 24, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  white-space: nowrap;
+}
+.p3d-toast[data-on='true'] {
+  opacity: 1;
+}
+
+/* The instruments */
+.p3d-pfd {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 84px 150px 84px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 8px;
+  border-radius: 16px;
+  background: rgba(8, 14, 24, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+#p3d[data-instruments='off'] .p3d-pfd {
+  display: none;
+}
+.p3d-tape {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.p3d-tape:last-of-type {
+  text-align: right;
+}
+.p3d-tape span {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.p3d-tape b {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.p3d-tape small {
+  font-size: 10px;
+  opacity: 0.7;
+  min-height: 12px;
+}
+.p3d-adi {
+  width: 150px;
+  height: 150px;
+  display: block;
+}
+.p3d-hdg {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+}
+.p3d-hdg i {
+  font-style: normal;
+  opacity: 0.6;
+}
+.p3d-keys {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.45;
+}
+
+/* On a phone the panel is in the way; the view buttons stay. */
+@media (max-width: 640px) {
+  .p3d-pfd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p3d-toast {
+    transition: none;
+  }
+}

@@ -1,6 +1,6 @@
 // The 3D view of the chosen plane: the map's camera flies behind and above it while a 3D model
 // of the plane is drawn at its real position. Ported from Aegis Martin (src/lib/aircraft-follow.ts,
-// MIT License), chase view only.
+// MIT License), chase view only at first; now with terrain, cockpit and drone views.
 //
 // planes.ts publishes where the plane is once a second; every frame this carries that on at the
 // plane's own speed, moves the camera to match and tells the layer where to draw the model.
@@ -9,10 +9,14 @@
 //  - the map switches from globe to mercator, because the model is placed with the mercator
 //    matrix and only there does it sit exactly where the camera expects (it is put back on exit);
 //  - the map may tilt up to 85°;
+//  - the ground is real: elevation tiles lift the mountains (with a little hillshade on the
+//    imagery), the plane stands on the ground at an airport on a hill, and its shadow is on it;
 //  - the sky above the horizon is blue (the map's own sky is put back on exit);
+//  - the plane banks into turns and pitches to climb and descend;
 //  - the view is free: dragging turns the camera round the plane, scrolling or pinching moves it
 //    closer or further, and the arrow keys turn it in steps. The map's own pan and zoom are off,
-//    so the plane stays in the middle; the 3D view button or Esc leaves.
+//    so the plane stays in the middle; V changes between the chase, cockpit and drone views,
+//    H hides the instruments, and the 3D view button or Esc leaves.
 import type { Map as MapLibreMap, SkySpecification } from 'maplibre-gl';
 import {
   blendPlans, chasePlan, clampLookPitch, easeLook, lookKeyStep, LOOK_REST, MAX_PITCH_DEG, MODEL_SCALE,
@@ -20,7 +24,12 @@ import {
   type CameraPlan, type Look, type Plane3DState, type Pose,
 } from './plane-3d-camera';
 import { createFollower } from './plane-3d-flight';
+import { createPlane3DHud } from './plane-3d-hud';
 import { createPlaneLayer } from './plane-3d-layer';
+import {
+  cameraAltOf, cockpitPlan, COCKPIT_EYE_FRAC, DRONE_DISTANCE, DRONE_YAW_DEG_S, LEVEL, nextView, stepAttitude,
+  type AttitudeState, type ViewId,
+} from './plane-3d-view';
 import { lookForElevation, sunPosition, type SunLook } from './sun';
 import { entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest } from './plane-3d-models';
 
@@ -44,15 +53,17 @@ const WHEEL_RATE = 0.0015;
 /** The longest step of time one frame is allowed to take, so a stalled tab does not leap. */
 const MAX_STEP_S = 0.1;
 
+const KT_TO_MS = 1852 / 3600;
+
 /** The sky seen above the horizon in the 3D view: deep blue overhead, pale blue toward the horizon. */
 const PLANE_SKY: SkySpecification = {
   'sky-color': '#2f7fe8',
   'horizon-color': '#bfe0ff',
   'fog-color': '#dcefff',
-  'sky-horizon-blend': 0.6,
-  'horizon-fog-blend': 0.5,
-  // Some haze over the far ground, so the land fades into the sky as it does from a plane.
-  'fog-ground-blend': 0.75,
+  'sky-horizon-blend': 0.55,
+  'horizon-fog-blend': 0.7,
+  // Haze over the far ground, so the land fades into the sky as it does from a plane.
+  'fog-ground-blend': 0.82,
   'atmosphere-blend': 1,
 };
 
@@ -148,6 +159,19 @@ const NIGHT_VECTOR_LAYERS: NightLayer[] = [
 /** How much of the night picture shows for a sun at this elevation: none by day, nearly all in the dark. */
 const nightShare = (el: number) => Math.min(0.95, Math.max(0, (-1 - el) / 11));
 
+// ── Terrain ─────────────────────────────────────────────────────────────────────────────
+// Elevation tiles (Mapzen's, on AWS: keyless and open) lift the ground into mountains and
+// valleys, with the imagery draped over them and a little hillshade to bring out the relief.
+const DEM_SOURCE = 'plane-3d-dem';
+const HILLSHADE = 'plane-3d-hillshade';
+const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+/** The drawn ground height closes on the measured one with this time constant, s. */
+const GROUND_TAU_S = 0.35;
+/** The camera's lift is followed with this time constant, s. */
+const LIFT_TAU_S = 0.3;
+/** A lift larger than this is a bad reading, not terrain. */
+const MAX_LIFT_M = 9000;
+
 /** A sky that draws nothing: used to take the blue sky away when the style had none of its own. */
 const NO_SKY: SkySpecification = {
   'sky-color': 'rgba(0,0,0,0)',
@@ -166,6 +190,9 @@ export const plane3DIsFlat = (): boolean => flat;
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 const clampDistance = (d: number) => Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, d));
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const wrap180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+const ease = (dt: number, tau: number) => 1 - Math.exp(-Math.max(0, dt) / tau);
 
 export type Plane3D = {
   /** Open the view on the plane described by `state`. */
@@ -179,6 +206,7 @@ export type Plane3D = {
 
 export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): Plane3D {
   const layer = createPlaneLayer(LAYER_ID);
+  const hud = createPlane3DHud({ onView: id => setView(id) });
   let on = false;
   let state: Plane3DState | null = null;
   let manifest: Manifest | null = null;
@@ -190,10 +218,24 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   let lastSun = 0;
   let nightOpacity = 0;
   let sunLook: SunLook | null = null;
+  let sunNow: { azimuthDeg: number; elevationDeg: number } | null = null;
   let lookTarget: Look = LOOK_REST;
   let shownLook: Look = LOOK_REST;
   /** How far the camera is from the plane, as a multiple of its usual distance. */
   let distance = 1;
+  let view: ViewId = 'chase';
+  // Terrain
+  let terrainOn = false;
+  /** The ground's height under the plane, m, eased; groundReady says it has been measured. */
+  let groundM = 0;
+  let groundReady = false;
+  /** By how much MapLibre has lifted its camera above where it was asked to put it, m (it keeps the camera off the ground). */
+  let camBias = 0;
+  /** The altitude the last frame asked the camera to sit at. */
+  let commandedAlt: number | null = null;
+  // How the plane sits
+  let attitude: AttitudeState = LEVEL;
+  let prevFlight: { headingDeg: number; altM: number } | null = null;
   let before: {
     projection: 'globe' | 'mercator';
     maxPitch: number;
@@ -210,6 +252,16 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     const c = map.getCenter();
     return { center: { lng: c.lng, lat: c.lat }, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
   };
+
+  /** Change the camera view. */
+  function setView(next: ViewId, announce = true): void {
+    view = next;
+    lookTarget = LOOK_REST;
+    shownLook = LOOK_REST;
+    distance = next === 'drone' ? DRONE_DISTANCE : 1;
+    layer.setVisible(next !== 'cockpit');
+    hud.setView(next, announce);
+  }
 
   /** City lights at night. Far away: NASA's picture. Close up: roads and built-up land from OpenStreetMap, drawn as warm light, so they stay sharp at every zoom. */
   const addNight = () => {
@@ -261,6 +313,98 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     }
   };
 
+  /** Lift the ground: elevation tiles as terrain, and a hillshade over the imagery for the relief. */
+  const addTerrain = () => {
+    try {
+      if (!map.getSource(DEM_SOURCE)) {
+        map.addSource(DEM_SOURCE, {
+          type: 'raster-dem',
+          tiles: [DEM_TILES],
+          tileSize: 256,
+          maxzoom: 15,
+          encoding: 'terrarium',
+          attribution: 'Terrain &copy; Mapzen, AWS Terrain Tiles',
+        });
+      }
+      if (!map.getLayer(HILLSHADE)) {
+        const above = map.getLayer(NIGHT_SOURCE) ? NIGHT_SOURCE : map.getLayer(LAYER_ID) ? LAYER_ID : undefined;
+        map.addLayer(
+          {
+            id: HILLSHADE,
+            type: 'hillshade',
+            source: DEM_SOURCE,
+            paint: {
+              'hillshade-exaggeration': 0.35,
+              'hillshade-shadow-color': 'rgba(12, 18, 32, 0.9)',
+              'hillshade-highlight-color': 'rgba(255, 255, 255, 0.5)',
+              'hillshade-accent-color': 'rgba(0, 0, 0, 0)',
+              'hillshade-illumination-anchor': 'map',
+              'hillshade-illumination-direction': 315,
+            },
+          },
+          above,
+        );
+      }
+      map.setTerrain({ source: DEM_SOURCE, exaggeration: 1 });
+      terrainOn = true;
+      if (sunNow) paintHillshade(sunNow.azimuthDeg, sunNow.elevationDeg);
+    } catch (err) {
+      terrainOn = false;
+      console.warn('[plane-3d] no terrain:', err instanceof Error ? err.message : err);
+    }
+  };
+
+  const removeTerrain = () => {
+    terrainOn = false;
+    try {
+      map.setTerrain(null);
+      if (map.getLayer(HILLSHADE)) map.removeLayer(HILLSHADE);
+      if (map.getSource(DEM_SOURCE)) map.removeSource(DEM_SOURCE);
+    } catch {
+      /* the style is being replaced */
+    }
+  };
+
+  /** Light the relief from where the sun is: strong by day, faint at night. */
+  const paintHillshade = (azimuthDeg: number, elevationDeg: number) => {
+    try {
+      if (!map.getLayer(HILLSHADE)) return;
+      map.setPaintProperty(HILLSHADE, 'hillshade-illumination-direction', azimuthDeg);
+      map.setPaintProperty(HILLSHADE, 'hillshade-exaggeration', 0.08 + 0.37 * clamp01((elevationDeg + 2) / 25));
+    } catch {
+      /* the style is being replaced */
+    }
+  };
+
+  /** The height of the ground at a place, m, or null when there is no terrain or it has not arrived. */
+  const groundAt = (lng: number, lat: number): number | null => {
+    if (!terrainOn) return null;
+    try {
+      const e = map.queryTerrainElevation([lng, lat]);
+      return typeof e === 'number' && Number.isFinite(e) ? e : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * With terrain MapLibre keeps its camera clear of the ground and may put it higher than asked.
+   * Where the camera really is, against where the last frame asked for it, says by how much; the
+   * next frame asks for that much less, so the camera ends up where the plane's chase needs it.
+   */
+  const measureLift = (dt: number) => {
+    if (!terrainOn || commandedAlt === null) return;
+    try {
+      const pos = map.getFreeCameraOptions().position;
+      if (!pos) return;
+      const lift = pos.z / pos.meterInMercatorCoordinateUnits() - commandedAlt;
+      if (!Number.isFinite(lift) || Math.abs(lift) > MAX_LIFT_M) return;
+      camBias += (lift - camBias) * ease(dt, LIFT_TAU_S);
+    } catch {
+      /* the camera cannot be read just now */
+    }
+  };
+
   const addLayer = () => {
     if (!map.getLayer(LAYER_ID)) map.addLayer(layer as unknown as Parameters<MapLibreMap['addLayer']>[0]);
   };
@@ -269,6 +413,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   const applySun = (lng: number, lat: number) => {
     const pos = sunPosition(new Date(), lat, lng);
     sunLook = lookForElevation(pos.elevationDeg);
+    sunNow = { azimuthDeg: pos.azimuthDeg, elevationDeg: pos.elevationDeg };
     try {
       map.setSky(skyFor(sunLook));
     } catch {
@@ -278,6 +423,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     nightOpacity = nightShare(pos.elevationDeg);
     addNight();
     paintNight();
+    paintHillshade(pos.azimuthDeg, pos.elevationDeg);
     layer.setSun({ azimuthDeg: pos.azimuthDeg, elevationDeg: pos.elevationDeg, color: sunLook.light, power: sunLook.sunPower, ambient: sunLook.ambient });
   };
 
@@ -290,6 +436,10 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
       lastFrame = now;
       const still = reducedMotion();
       shown = follower.step(now) ?? shown;
+      // The drone circles on its own until the viewer takes hold of the view.
+      if (view === 'drone' && pointers.size === 0 && !still) {
+        lookTarget = { yawDeg: wrapLookYaw(lookTarget.yawDeg + DRONE_YAW_DEG_S * dt), pitchDeg: lookTarget.pitchDeg };
+      }
       shownLook = easeLook(shownLook, lookTarget, dt * 1000, still);
       if (shown) {
         if (now - lastSun > SUN_EVERY_MS) {
@@ -300,16 +450,71 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         if (map.getMaxPitch() < MAX_PITCH_DEG) map.setMaxPitch(MAX_PITCH_DEG);
         const height = map.getCanvas().clientHeight || 800;
         const model = manifest ? entryFor(manifest, state.typeCode, state.helicopter) : null;
-        // The camera keeps a number of model lengths back, so scaling the length moves it in or out.
-        const plan = chasePlan(shown, (model?.lengthM ?? PLACEHOLDER_LENGTH_M) * MODEL_SCALE * distance, height, shownLook);
+        const lengthM = model?.lengthM ?? PLACEHOLDER_LENGTH_M;
+        const onGround = state.onGround;
+
+        // The ground under the plane, and where MapLibre really put the camera last frame.
+        measureLift(dt);
+        const ground = groundAt(shown.lng, shown.lat);
+        if (ground !== null) {
+          groundM = groundReady ? groundM + (ground - groundM) * ease(dt, GROUND_TAU_S) : ground;
+          groundReady = true;
+        }
+        // A plane on the ground stands on it, and one in the air is never drawn under it.
+        const floor = groundM + layer.restHeightM();
+        const drawn: Pose = {
+          lng: shown.lng,
+          lat: shown.lat,
+          altM: onGround ? floor : Math.max(shown.altM, floor),
+          headingDeg: shown.headingDeg,
+        };
+
+        // It banks into turns and pitches with its climb.
+        if (prevFlight && dt > 0.0005) {
+          attitude = stepAttitude(attitude, {
+            dtS: dt,
+            turnDegS: wrap180(shown.headingDeg - prevFlight.headingDeg) / dt,
+            climbMs: (shown.altM - prevFlight.altM) / dt,
+            speedMs: (state.speedKt ?? 0) * KT_TO_MS,
+            onGround,
+          });
+        }
+        prevFlight = { headingDeg: shown.headingDeg, altM: shown.altM };
+        layer.setAttitude({ rollDeg: attitude.bankDeg, pitchDeg: attitude.pitchDeg, groundM });
+
+        let plan: CameraPlan;
+        if (view === 'cockpit') {
+          const eyeAbove = COCKPIT_EYE_FRAC * lengthM;
+          const eye = onGround ? groundM + eyeAbove : Math.max(shown.altM, groundM + eyeAbove);
+          plan = cockpitPlan(drawn, eye - camBias, lengthM, height, shownLook);
+        } else {
+          // The camera keeps a number of model lengths back, so scaling the length moves it in or out.
+          plan = chasePlan({ ...drawn, altM: drawn.altM - camBias }, lengthM * MODEL_SCALE * distance, height, shownLook);
+        }
 
         const t = entry && !still ? Math.min(1, (now - entry.at) / FLY_IN_MS) : 1;
         const cam = entry && t < 1 ? blendPlans(entry.from, plan, smoothstep(t)) : plan;
         map.jumpTo({ center: [cam.center.lng, cam.center.lat], zoom: cam.zoom, bearing: cam.bearing, pitch: cam.pitch });
+        commandedAlt = cameraAltOf(cam, height);
 
         // Until the manifest is read nothing is drawn, so the plane never changes shape.
         layer.setModel(model, manifest !== null);
-        layer.setPose(shown);
+        layer.setPose(drawn);
+
+        hud.update({
+          headingDeg: shown.headingDeg,
+          altM: shown.altM,
+          speedKt: state.speedKt,
+          vsMs: attitude.vsMs,
+          rollDeg: attitude.bankDeg,
+          pitchDeg: attitude.pitchDeg,
+          aglM: terrainOn && groundReady ? Math.max(0, shown.altM - groundM) : null,
+          onGround,
+          sunAzimuthDeg: sunNow?.azimuthDeg ?? null,
+          sunElevationDeg: sunNow?.elevationDeg ?? null,
+          camBearingDeg: cam.bearing,
+          camPitchDeg: cam.pitch,
+        });
       }
     } catch (err) {
       console.error('3D plane frame failed', err);
@@ -411,10 +616,21 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     shownLook = LOOK_REST;
     lastSun = 0;
     sunLook = null;
+    sunNow = null;
     distance = 1;
     shown = null;
     lastFrame = 0;
+    groundM = 0;
+    groundReady = false;
+    camBias = 0;
+    commandedAlt = null;
+    attitude = LEVEL;
+    prevFlight = null;
     addLayer();
+    // If the look had to change to satellite, the new style brings the terrain in when it loads.
+    if (map.isStyleLoaded()) addTerrain();
+    setView('chase', false);
+    hud.show();
     entry = { at: performance.now(), from: readCamera() };
     void loadManifest().then(m => {
       manifest = m;
@@ -437,8 +653,13 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerEnd);
     window.removeEventListener('pointercancel', onPointerEnd);
+    hud.hide();
     layer.setPose(null);
     layer.setModel(null, false);
+    layer.setVisible(true);
+    view = 'chase';
+    camBias = 0;
+    commandedAlt = null;
     try {
       if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID);
     } catch {
@@ -446,6 +667,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     }
     const was = before;
     before = null;
+    // The terrain goes first: it cannot be on the globe.
+    removeTerrain();
     removeNight();
     nightOpacity = 0;
     setImagery(map, IMAGERY_REST);
@@ -476,13 +699,14 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     if (notify) hooks.onExit();
   }
 
-  // A new style takes the layer, the projection and the sky with it.
+  // A new style takes the layer, the projection, the terrain and the sky with it.
   map.on('style.load', () => {
     if (!on) return;
     map.setProjection({ type: 'mercator' });
     map.setSky(sunLook ? skyFor(sunLook) : PLANE_SKY);
     setImagery(map, sunLook ? imageryFor(sunLook) : IMAGERY_PLANE);
     addLayer();
+    addTerrain();
     addNight();
   });
 
@@ -490,6 +714,16 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     if (!on || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.key === 'v' || e.key === 'V') {
+      e.preventDefault();
+      setView(nextView(view));
+      return;
+    }
+    if (e.key === 'h' || e.key === 'H') {
+      e.preventDefault();
+      hud.toggleInstruments();
+      return;
+    }
     const step = lookKeyStep(e.key, e.shiftKey);
     if (!step) return;
     e.preventDefault();
