@@ -5,6 +5,7 @@ import './pill.css';
 import { createFilterEngine } from './filters/engine';
 import { mountFilterPill } from './filter-pill';
 import { addHud } from './hud';
+import { addHudCorner } from './hud-corner';
 import { addCameras } from './cameras';
 import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
@@ -49,6 +50,8 @@ const filters = createFilterEngine({
 map.on('render', () => filters.draw());
 const pill = document.getElementById('pill');
 if (pill) mountFilterPill(pill, filters);
+// The top right corner: LIVE tally, UTC clock and the ISS orbit line.
+addHudCorner();
 // Before the layers, so the HUD sees their first requests.
 addHud(map);
 const planes3d = addPlanes(map);

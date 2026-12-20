@@ -19,6 +19,18 @@ const COLOR = '#7dd3fc';
 
 const status = (state: 'load' | 'ok' | 'fail' | 'wait') => window.dispatchEvent(new CustomEvent('layer-status', { detail: { key: KEY, state } }));
 
+/** The station's height and heading, for the ORB line in the top right corner (hud-corner.ts). Null: layer off. */
+const telemetry = (detail: { altKm: number; heading: number } | null) => window.dispatchEvent(new CustomEvent('iss-telemetry', { detail }));
+
+/** Heading, degrees clockwise from north, of the ground track from a to b. */
+function bearing(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLon = rad(((b.lon - a.lon + 540) % 360) - 180);
+  const y = Math.sin(dLon) * Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
 type Fc = { type: 'FeatureCollection'; features: unknown[] };
 type Reply = { lat: number; lon: number; altKm: number; velKmh: number; heading: number; t: number };
 
@@ -80,6 +92,9 @@ export function addIss(map: MapLibreMap): void {
       (map.getSource('iss-track') as GeoJSONSource | undefined)?.setData(trackData());
     }
     paintCard();
+    const now = Date.now();
+    const here = groundAt(orbit, now);
+    telemetry({ altKm: here.altKm, heading: bearing(here, groundAt(orbit, now + 10_000)) });
   };
 
   const load = async () => {
@@ -119,6 +134,7 @@ export function addIss(map: MapLibreMap): void {
     closeCard();
     remove();
     status('wait');
+    telemetry(null);
   };
 
   // ── The card ────────────────────────────────────────────────────────────────────────────

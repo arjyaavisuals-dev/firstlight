@@ -1,0 +1,128 @@
+/* The top right HUD corner. From God's Eye View's Intel HUD ("dual-reg" style),
+   Copyright (c) 2026 Bilawal Sidhu, MIT License:
+   https://github.com/bilawalsidhu/gods-eye-view
+   Set in JetBrains Mono, which index.html already loads. */
+#hud-corner {
+  --ink: rgba(214, 236, 240, 0.72);
+  --hot: rgba(238, 249, 251, 0.94);
+  --dim: rgba(186, 214, 220, 0.52);
+  --amber: #ffb300;
+  --amber-line: rgba(255, 179, 0, 0.78);
+  --amber-tip: rgba(255, 179, 0, 0.16);
+  --red: #ff453a;
+  --red-ink: #ff5a50;
+  --glow: 0 0 5px rgba(150, 228, 240, 0.3), 0 0 1px rgba(0, 0, 0, 0.45);
+  --glow-hot: 0 0 8px rgba(170, 236, 248, 0.4), 0 0 1px rgba(0, 0, 0, 0.5);
+
+  position: fixed;
+  top: calc(112px + env(safe-area-inset-top, 0px));
+  right: calc(36px + env(safe-area-inset-right, 0px));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  font-variant-numeric: tabular-nums slashed-zero;
+  color: var(--ink);
+  text-shadow: var(--glow);
+  text-align: right;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The amber L-mark in the top right corner, fading along both arms. */
+#hud-corner .hc-bracket {
+  position: absolute;
+  top: -8px;
+  right: -12px;
+  width: 22px;
+  height: 22px;
+}
+
+#hud-corner .hc-bracket::before,
+#hud-corner .hc-bracket::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  box-shadow: 0 0 6px rgba(255, 179, 0, 0.32);
+}
+
+#hud-corner .hc-bracket::before {
+  width: 22px;
+  height: 1px;
+  background: linear-gradient(to left, var(--amber-line), var(--amber-tip));
+}
+
+#hud-corner .hc-bracket::after {
+  width: 1px;
+  height: 22px;
+  background: linear-gradient(to bottom, var(--amber-line), var(--amber-tip));
+}
+
+/* The tally: a 7px dot, LIVE, and the UTC time. */
+#hud-corner .hc-rec {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+#hud-corner .hc-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 8px rgba(255, 69, 58, 0.75);
+}
+
+#hud-corner .hc-label {
+  margin-inline-end: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--red-ink);
+  text-shadow: 0 0 8px rgba(255, 69, 58, 0.5);
+}
+
+#hud-corner .hc-stamp {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  color: var(--hot);
+  text-shadow: var(--glow-hot);
+}
+
+#hud-corner .hc-zulu {
+  margin-inline-start: -0.14em;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--amber);
+  text-shadow: 0 0 8px rgba(255, 179, 0, 0.5);
+}
+
+#hud-corner .hc-orbit {
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--dim);
+}
+
+#hud-corner .hc-orbit[hidden] {
+  display: none;
+}
+
+/* Phones show the logo only, as the brand block does. */
+@media (max-width: 767px) {
+  #hud-corner {
+    display: none;
+  }
+}
