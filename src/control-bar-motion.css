@@ -1,0 +1,259 @@
+/* Extra for the bottom deck: the search box in the left wing, and the animations.
+   Written with Claude, an AI assistant made by Anthropic, from the owner's design.
+   The old styles stay in control-bar.css. Nothing here moves the microphone: its look is still
+   drawn only while the voice is on. */
+
+/* ── Search (the left wing) ────────────────────────────────────────────────────── */
+#hud-bar .search-wing {
+  cursor: text;
+}
+
+#hud-bar .search-wing:active {
+  transform: none;
+}
+
+#hud-bar .search-wing .wing-title-row {
+  gap: 8px;
+}
+
+#hud-bar .search-input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  color: #eef8fb;
+  caret-color: #58d5e8;
+  text-shadow: 0 0 10px rgba(88, 213, 232, 0.25);
+  -webkit-appearance: none;
+  appearance: none;
+  /* The bar switches text selection off everywhere; typing needs it back on. */
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#hud-bar .search-input::placeholder {
+  color: rgba(238, 248, 251, 0.5);
+  text-shadow: none;
+}
+
+#hud-bar .search-input::-webkit-search-cancel-button,
+#hud-bar .search-input::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
+#hud-bar .search-go {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(88, 213, 232, 0.45);
+  border-radius: 4px;
+  background: rgba(88, 213, 232, 0.08);
+  color: #58d5e8;
+  cursor: pointer;
+  outline: none;
+  transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+#hud-bar .search-go svg {
+  width: 16px;
+  height: 16px;
+}
+
+#hud-bar .search-go:hover,
+#hud-bar .search-go:focus-visible {
+  background: rgba(88, 213, 232, 0.24);
+  box-shadow: 0 0 12px rgba(88, 213, 232, 0.5);
+}
+
+#hud-bar .search-go:active {
+  transform: scale(0.92);
+}
+
+#hud-bar .search-wing:focus-within .wing-underline-fill {
+  width: 100%;
+}
+
+#hud-bar .search-wing.busy .wing-underline-fill {
+  width: 100%;
+}
+
+/* ── Small touches that need no motion preference ──────────────────────────────── */
+#hud-bar .wing-icon {
+  transition: transform 0.3s ease, filter 0.3s ease;
+}
+
+#hud-bar .wing-btn:hover .wing-icon,
+#hud-bar .search-wing:focus-within .wing-icon {
+  transform: scale(1.1);
+  filter: drop-shadow(0 0 10px rgba(88, 213, 232, 0.85));
+}
+
+/* ── Animations ────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  /* The deck rises in, the wings slide out from the middle, then the writing fades up. */
+  #hud-bar .hud-dock {
+    animation: hb-rise 0.85s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  #hud-bar .hud-svg-layer > g {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  #hud-bar .hud-svg-layer > g:nth-of-type(1) {
+    animation: hb-slide-left 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
+  }
+
+  #hud-bar .hud-svg-layer > g:nth-of-type(2) {
+    animation: hb-slide-right 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
+  }
+
+  #hud-bar .hud-svg-layer > g:nth-of-type(3) {
+    animation: hb-core-in 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.05s backwards;
+  }
+
+  #hud-bar .wing-content,
+  #hud-bar .center-core {
+    animation: hb-fade-in 0.7s ease-out 0.55s backwards;
+  }
+
+  /* The bright rails on the two wings breathe. */
+  #hud-bar .hud-svg-layer > g:nth-of-type(1) line[filter],
+  #hud-bar .hud-svg-layer > g:nth-of-type(2) line[filter] {
+    animation: hb-breathe 3.2s ease-in-out 1.2s infinite;
+  }
+
+  /* A bright spark runs along each wing's underline. */
+  #hud-bar .wing-underline::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 28%;
+    background: linear-gradient(90deg, transparent, rgba(190, 246, 255, 0.95), transparent);
+    transform: translateX(-120%);
+    animation: hb-scan 2.8s ease-in-out 1s infinite;
+  }
+
+  /* A blinking cursor after the small labels, like a terminal. */
+  #hud-bar .tab-label::after {
+    content: '_';
+    margin-left: 2px;
+    color: #58d5e8;
+    animation: hb-blink 1.1s steps(1) infinite;
+  }
+
+  /* The icon glows while the search box is in use. */
+  #hud-bar .search-wing:focus-within .wing-icon {
+    animation: hb-icon-glow 1.6s ease-in-out infinite;
+  }
+
+  /* The name on the Visual Presets button swaps in with a short blur. */
+  #hud-bar .wing-title.swap {
+    animation: hb-swap 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* While a place is being looked up, the underline glows. */
+  #hud-bar .search-wing.busy .wing-underline-fill {
+    animation: hb-busy 0.7s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes hb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
+
+@keyframes hb-slide-left {
+  from {
+    opacity: 0;
+    transform: translateX(70px) scaleX(0.9);
+  }
+}
+
+@keyframes hb-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(-70px) scaleX(0.9);
+  }
+}
+
+@keyframes hb-core-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes hb-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes hb-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes hb-scan {
+  0% {
+    transform: translateX(-120%);
+  }
+  60%,
+  100% {
+    transform: translateX(430%);
+  }
+}
+
+@keyframes hb-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes hb-icon-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 4px rgba(88, 213, 232, 0.5));
+  }
+  50% {
+    filter: drop-shadow(0 0 12px rgba(88, 213, 232, 0.95));
+  }
+}
+
+@keyframes hb-swap {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+    filter: blur(5px);
+  }
+}
+
+@keyframes hb-busy {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
