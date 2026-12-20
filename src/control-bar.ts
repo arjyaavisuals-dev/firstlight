@@ -5,8 +5,9 @@
  *
  * What is wired today:
  *  - Location shows the coordinates at the centre of the map, live.
- *  - Visual Presets goes to the next visual filter (Normal, Thermal, NVG, CRT, Noir, Anime) and
- *    updates the ACTIVE STYLE readout. This is a stand-in until the filters have their own panel.
+ *  - Visual Presets goes to the next visual filter (Normal, Thermal, NVG, CRT, Noir, Anime), shows
+ *    the filter's name in place of "Visual presets" on the bar, and updates the ACTIVE STYLE
+ *    readout. This is a stand-in until the filters have their own panel.
  *  - The microphone switches the voice look on and off. There is no voice feature yet, so the
  *    spectrum is only drawn, and the cost stays at ~$0.00.
  */
@@ -48,6 +49,8 @@ export function mountControlBar(map: MapLibreMap, filters: Switch): void {
 
   // The ACTIVE STYLE readout in the top right corner follows the visual filter.
   const showStyle = mountStyleIndicator(FILTER_LABELS[filters.supported ? filters.get() : 'normal']);
+  // The name on the Visual Presets button: it shows the filter's name once a filter has been picked.
+  const presetsTitle = presetsBtn.querySelector<HTMLElement>('.wing-title');
 
   /* ── Toast and button pulse ─────────────────────────────────────────────────── */
   let toastTimer = 0;
@@ -89,6 +92,8 @@ export function mountControlBar(map: MapLibreMap, filters: Switch): void {
     const next = FILTER_ORDER[(FILTER_ORDER.indexOf(filters.get()) + 1) % FILTER_ORDER.length] as FilterId;
     filters.set(next);
     showStyle(FILTER_LABELS[next]);
+    if (presetsTitle) presetsTitle.textContent = FILTER_LABELS[next].toUpperCase();
+    presetsBtn.setAttribute('aria-label', `Visual presets: ${FILTER_LABELS[next]}`);
     toast(`PRESET // 03 \u2014 ${FILTER_LABELS[next].toUpperCase()}`);
   });
 
