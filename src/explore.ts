@@ -2,16 +2,16 @@
 // src/components/ExploreLayers.tsx, with its sizes, colours and wording.
 //
 // World radio: a purple dot for each geolocated internet radio station (api/radio.ts).
-// Tap dots and a small player lists the stations there. Sat passes: when the ISS,
-// Tiangong and Hubble next rise over a place, from api/passes.ts.
+// Tap dots and the radio player (src/radio-player.ts) opens on the stations there. Sat passes:
+// when the ISS, Tiangong and Hubble next rise over a place, from api/passes.ts.
 import type { LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import './explore.css';
+import { createRadioPlayer, type Station } from './radio-player';
 import type { SignalState } from './temperature-legend';
 
 const REFRESH_MS = 30 * 60_000;
 const RETRY_MS = 30_000;
 
-type Station = { id: string; name: string; url: string; country: string; tags: string };
 type PassRow = { name: string; start: string; end: string; maxElevation: number; from: string; visible: boolean };
 
 const report = (key: 'radio' | 'passes', state: SignalState, count = 0) =>
@@ -64,35 +64,27 @@ export function addRadio(map: MapLibreMap): void {
   let status = 'loading…';
   let timer = 0;
 
+  // Before a dot is tapped, a small hint; the player takes its place.
   const box = panel('am-radio');
   const head = div('am-head');
-  const now = div('am-now');
-  now.hidden = true;
-  const audio = document.createElement('audio');
-  audio.controls = true;
-  audio.hidden = true;
-  const list = document.createElement('ul');
-  list.className = 'am-list';
-  list.hidden = true;
   const hint = div('am-line am-dim', 'Tap a purple dot to hear stations there.');
-  box.append(head, now, audio, list, hint);
+  box.append(head, hint);
+
+  const player = createRadioPlayer({
+    onHome: station => {
+      if (!station.at) return;
+      window.dispatchEvent(new Event('stop-spin'));
+      map.flyTo({ center: station.at, zoom: Math.max(map.getZoom(), 3.5), essential: true });
+    },
+    onClose: () => {
+      box.hidden = !on;
+    },
+  });
 
   const heading = () => {
     head.textContent = `World radio · ${status}${/^\d+$/.test(status) ? ' stations' : ''}`;
   };
   heading();
-
-  const failed = (name: string) => {
-    now.textContent = `Cannot play: ${name}`;
-  };
-  function play(station: Station): void {
-    now.hidden = false;
-    now.textContent = `♪ ${station.name}`;
-    audio.hidden = false;
-    audio.src = station.url;
-    audio.onerror = () => failed(station.name);
-    audio.play().catch(() => failed(station.name));
-  }
 
   function ensure(): void {
     try {
@@ -176,34 +168,30 @@ export function addRadio(map: MapLibreMap): void {
       { layers: [RADIO_LAYER.id] },
     );
     if (!hits.length) return;
-    const found = new Map(hits.map(h => [h.properties.id as string, h.properties as unknown as Station]));
-    hint.hidden = true;
-    list.hidden = false;
-    list.replaceChildren(
-      ...[...found.values()].slice(0, 30).map(station => {
-        const item = document.createElement('li');
-        const pick = document.createElement('button');
-        pick.type = 'button';
-        pick.append(`${station.name} `);
-        const where = document.createElement('span');
-        where.textContent = [station.country, station.tags].filter(Boolean).join(' · ');
-        pick.append(where);
-        pick.addEventListener('click', () => play(station));
-        item.append(pick);
-        return item;
-      }),
-    );
+    const found = new Map<string, Station>();
+    for (const hit of hits) {
+      const id = hit.properties.id as string;
+      if (found.has(id)) continue;
+      const at = hit.geometry.type === 'Point' ? (hit.geometry.coordinates as [number, number]) : undefined;
+      found.set(id, { ...(hit.properties as unknown as Station), at });
+    }
+    box.hidden = true;
+    player.show([...found.values()].slice(0, 30));
   });
 
   layerButton('radio', 'World radio', next => {
     on = next;
-    box.hidden = !on;
-    if (!ready) return;
+    if (!ready) {
+      box.hidden = !on;
+      return;
+    }
     if (on) {
+      box.hidden = false;
       start();
     } else {
+      box.hidden = true;
       window.clearTimeout(timer);
-      audio.pause();
+      player.hide();
       map.getCanvas().style.cursor = '';
       remove();
     }

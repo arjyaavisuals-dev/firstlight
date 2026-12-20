@@ -1,0 +1,604 @@
+/* The World radio player, drawn to the supplied reference on a 590 x 280 design box.
+   Every number below is a pixel of that box; the script scales the whole box to fit the screen
+   with --rp-k. Coordinates are measured from the outer edge of the black frame. */
+
+.rp {
+  position: fixed;
+  z-index: 46;
+  left: 50%;
+  bottom: var(--rp-bottom, 150px);
+  width: 590px;
+  height: 280px;
+  transform: translateX(-50%) scale(var(--rp-k, 1));
+  transform-origin: 50% 100%;
+  font-family: Inter, -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  color: #1c1c1e;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rp[hidden],
+.rp [hidden] {
+  display: none;
+}
+
+.rp *,
+.rp *::before,
+.rp *::after {
+  box-sizing: border-box;
+}
+
+.rp button {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rp button:focus-visible,
+.rp .rp-find:focus-visible {
+  outline: 2px solid #2f7cf6;
+  outline-offset: 2px;
+}
+
+/* ── The case ─────────────────────────────────────────────────────────────────────────────── */
+
+.rp-shell {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 34px;
+  background: #f3f3f3;
+  box-shadow:
+    0 34px 60px -14px rgba(0, 0, 0, 0.5),
+    0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+/* The black frame is drawn over the face, so the face can run to the outer edge. */
+.rp-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  border: 5px solid #0a0a0a;
+  border-radius: 34px;
+  pointer-events: none;
+}
+
+.rp-stage {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#f6f6f6, #f1f1f1);
+}
+
+.rp-wave {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 590px;
+  height: 76px;
+}
+
+.rp-rule {
+  position: absolute;
+  left: 0;
+  top: 76px;
+  width: 590px;
+  height: 1px;
+  background: #d3d3d3;
+}
+
+.rp-ic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── The black display ────────────────────────────────────────────────────────────────────── */
+
+.rp-lcd {
+  position: absolute;
+  left: 48px;
+  top: 106px;
+  width: 135px;
+  height: 95px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #0a0a0a;
+  color: #f2f2f2;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* The glass: one diagonal sheen from the top right. */
+.rp-lcd::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(152deg, rgba(255, 255, 255, 0.13) 0 42%, rgba(255, 255, 255, 0) 42.3%);
+  pointer-events: none;
+}
+
+.rp-head {
+  position: absolute;
+  left: 7px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 13px;
+}
+
+.rp-pill {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 13px;
+  min-width: 23px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: #f4f4f4;
+  color: #111;
+  font: 700 6px/1 Inter, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.rp-pill i {
+  width: 4px;
+  height: 4px;
+  flex: none;
+  border-radius: 50%;
+  background: #111;
+}
+
+.rp-q,
+.rp-count {
+  font: 500 8px/11px Inter, system-ui, sans-serif;
+  color: #e6e6e6;
+}
+
+.rp-count {
+  position: absolute;
+  right: 6px;
+  top: 9px;
+}
+
+.rp-spec {
+  position: absolute;
+  left: 8px;
+  top: 50px;
+  font: 400 7.5px/10px Inter, system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  color: #d0d0d0;
+  white-space: nowrap;
+}
+
+.rp-n {
+  position: absolute;
+  bottom: 7px;
+  font: 500 19px/1 Inter, system-ui, sans-serif;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.rp-u {
+  position: absolute;
+  bottom: 11px;
+  font: 500 7px/1 Inter, system-ui, sans-serif;
+  color: #bdbdbd;
+}
+
+.rp-hh { left: 8px; }
+.rp-uh { left: 33px; }
+.rp-mm { left: 45px; }
+.rp-um { left: 74px; }
+.rp-ss { left: 86px; }
+.rp-us { left: 111px; }
+
+/* ── The grey card ────────────────────────────────────────────────────────────────────────── */
+
+.rp-card {
+  position: absolute;
+  left: 187px;
+  top: 103px;
+  width: 115px;
+  height: 102px;
+  border-radius: 8px;
+  background: #e9e9e9;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.025);
+}
+
+.rp-title {
+  position: absolute;
+  left: 5px;
+  right: 6px;
+  top: 14px;
+  overflow: hidden;
+  font: 600 9.5px/12px Inter, system-ui, sans-serif;
+  color: #111;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rp-sub {
+  position: absolute;
+  left: 5px;
+  right: 6px;
+  top: 27px;
+  overflow: hidden;
+  font: 400 8px/10px Inter, system-ui, sans-serif;
+  color: #6e6e6e;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rp-row {
+  position: absolute;
+  left: 5px;
+  right: 0;
+  height: 10px;
+}
+
+.rp-ch {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font: 600 7.5px/10px Inter, system-ui, sans-serif;
+  color: #1c1c1e;
+}
+
+.rp-meter {
+  position: absolute;
+  left: 6px;
+  top: 1.5px;
+  width: 70px;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, #c4c4c4 0 1px, transparent 1px 3px);
+}
+
+.rp-meter b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: repeating-linear-gradient(90deg, #2a2a2c 0 1px, transparent 1px 3px);
+}
+
+.rp-db {
+  position: absolute;
+  right: 10px;
+  top: 0;
+  font: 500 8px/10px Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #111;
+  white-space: nowrap;
+}
+
+.rp-scale {
+  position: absolute;
+  left: 0;
+  top: 64px;
+  width: 100%;
+  height: 10px;
+}
+
+.rp-mark {
+  position: absolute;
+  top: 0;
+  font: 500 6.5px/10px Inter, system-ui, sans-serif;
+  color: #b4b4b4;
+  white-space: nowrap;
+}
+
+.rp-strong {
+  color: #333;
+}
+
+/* ── The tray ─────────────────────────────────────────────────────────────────────────────── */
+
+.rp-bar {
+  position: absolute;
+  left: 45px;
+  top: 218px;
+  width: 256px;
+  height: 29px;
+  border-radius: 9px;
+  background: #ebebeb;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.04),
+    0 1px 0 #fff,
+    0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.rp-search,
+.rp-txt,
+.rp-tab {
+  position: absolute;
+  top: 2px;
+  height: 25px;
+}
+
+.rp-search {
+  left: 3px;
+  width: 29px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #c9c9c9;
+  border-radius: 7px;
+  background: linear-gradient(#fdfdfd, #f4f4f4);
+  color: #232323;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
+}
+
+.rp-txt {
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: 500 8.5px/1 Inter, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: #232323;
+}
+
+.rp-home { left: 44px; }
+.rp-back { left: 83px; }
+
+.rp-tab {
+  width: 61px;
+  padding: 0;
+  border: 1px solid #c3c3c3;
+  border-radius: 8px;
+  background: linear-gradient(#fdfdfd, #f1f1f1);
+  font: 600 8.5px/1 Inter, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: #1c1c1e;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
+}
+
+.rp-divide { left: 125px; }
+.rp-options { left: 192px; }
+
+/* ── The pad ──────────────────────────────────────────────────────────────────────────────── */
+
+.rp-pad {
+  position: absolute;
+  left: 328px;
+  top: 102px;
+  width: 136px;
+  height: 136px;
+  border: 1px solid #cdcdcd;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 28%, #fcfcfc 0, #f2f2f2 60%, #e6e6e6 100%);
+  box-shadow:
+    0 1px 0 #fff,
+    0 8px 16px rgba(0, 0, 0, 0.08),
+    inset 0 2px 4px rgba(255, 255, 255, 0.9),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.05);
+}
+
+/* The rim of the dish. */
+.rp-pad::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 0 0 1px rgba(0, 0, 0, 0.035);
+  pointer-events: none;
+}
+
+.rp-key {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #26262a;
+}
+
+.rp-key::after,
+.rp-search::after,
+.rp-txt::after,
+.rp-tab::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.rp-centre {
+  left: 39px;
+  top: 39px;
+  width: 56px;
+  height: 56px;
+  border: 1px solid #c8c8c8;
+  border-radius: 50%;
+  background: linear-gradient(#ffffff, #f3f3f3);
+  color: #111;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.14),
+    inset 0 1px 0 #fff;
+}
+
+.rp-arrow {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.rp-up { left: 52px; top: 3px; }
+.rp-down { left: 52px; top: 100px; }
+.rp-prev { left: 3px; top: 52px; }
+.rp-next { left: 100px; top: 52px; }
+
+/* ── Stop and mute ────────────────────────────────────────────────────────────────────────── */
+
+.rp-round {
+  position: absolute;
+  left: 490px;
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #c4c4c4;
+  border-radius: 50%;
+  background: linear-gradient(#ffffff, #f1f1f1);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.14),
+    0 3px 7px rgba(0, 0, 0, 0.05),
+    inset 0 1px 0 #fff;
+}
+
+.rp-stop { top: 101px; }
+.rp-mute { top: 182px; }
+
+.rp-sq {
+  width: 9px;
+  height: 9px;
+  border-radius: 1.5px;
+  background: #161616;
+}
+
+.rp-rec {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e5484d;
+}
+
+.rp-mute[aria-pressed='true'] .rp-rec {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px #e5484d;
+}
+
+.rp-cap {
+  position: absolute;
+  left: 465px;
+  width: 100px;
+  text-align: center;
+  font: 600 8.5px/10px Inter, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: #1c1c1e;
+}
+
+.rp-cap-stop { top: 158px; }
+.rp-cap-mute { top: 238px; }
+
+/* ── Pressing ─────────────────────────────────────────────────────────────────────────────── */
+
+.rp-centre,
+.rp-round,
+.rp-search,
+.rp-tab {
+  transition:
+    transform 0.06s ease,
+    box-shadow 0.06s ease;
+}
+
+.rp-centre:active,
+.rp-round:active,
+.rp-search:active,
+.rp-tab:active {
+  transform: translateY(1px);
+  box-shadow:
+    0 0 1px rgba(0, 0, 0, 0.18),
+    inset 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.rp-arrow:active,
+.rp-txt:active {
+  opacity: 0.55;
+}
+
+/* ── The station list ─────────────────────────────────────────────────────────────────────── */
+
+.rp-drawer {
+  position: absolute;
+  left: 45px;
+  bottom: calc(100% + 10px);
+  width: 300px;
+  padding: 8px;
+  border: 1px solid #d9d9d9;
+  border-radius: 16px;
+  background: #f3f3f3;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+}
+
+.rp-find {
+  display: block;
+  width: 100%;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid #c9c9c9;
+  border-radius: 8px;
+  background: #fbfbfb;
+  font: 500 10px/1 Inter, system-ui, sans-serif;
+  color: #111;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.rp-stations {
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: var(--rp-list, 150px);
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #c4c4c4 transparent;
+}
+
+.rp-stations button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 10px/13px Inter, system-ui, sans-serif;
+  color: #1c1c1e;
+}
+
+.rp-stations button:hover {
+  background: #e6e6e6;
+}
+
+.rp-stations button[aria-current='true'] {
+  background: #e2e2e2;
+  font-weight: 600;
+}
+
+.rp-stations button span {
+  margin-left: 6px;
+  font-weight: 400;
+  color: #7a7a7a;
+}
+
+.rp-none {
+  padding: 8px;
+  font: 400 10px/13px Inter, system-ui, sans-serif;
+  color: #7a7a7a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp * {
+    transition: none !important;
+  }
+}

@@ -54,6 +54,9 @@ function radioFeatures(body: unknown): Point[] {
         url,
         country: text(s.country, 60),
         tags: text(s.tags, 80).split(',').slice(0, 3).join(', '),
+        // What the player's display shows: the codec, and the bit rate in kbps (0 when unknown).
+        codec: text(s.codec, 12).toLowerCase(),
+        bitrate: String(Math.max(0, Math.round(Number(s.bitrate) || 0))),
       },
     });
   }
