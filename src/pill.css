@@ -1,0 +1,75 @@
+/* The pill at the bottom centre. Its liquid glass is copied from the dock in the supplied styles.css
+   (dark theme): a near-clear 1% tint, a light 4px blur, an inset ring, a soft shadow, and a
+   bright-to-clear gradient edge on ::before. Whatever goes inside it sits above the glass. */
+#pill {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: 240px;
+  min-height: 52px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 20px;
+  border: none;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.82);
+  font: 500 13px/1 Inter, -apple-system, 'Segoe UI', system-ui, sans-serif;
+  background: rgba(255, 255, 255, 0.01);
+  background-blend-mode: luminosity;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.1),
+    0 10px 34px rgba(0, 0, 0, 0.35);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The bright-to-clear edge: a 1.4px ring, brightest at the top. */
+#pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1.4px;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.35) 0%,
+    rgba(255, 255, 255, 0.1) 30%,
+    rgba(255, 255, 255, 0) 60%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+#pill > * {
+  position: relative;
+  z-index: 2;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #pill {
+    background: rgba(12, 14, 22, 0.8);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  #pill {
+    background: rgba(12, 14, 22, 0.92);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

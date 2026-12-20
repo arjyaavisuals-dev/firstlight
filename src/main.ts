@@ -1,6 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
+import './pill.css';
 import { addHud } from './hud';
 import { addCameras } from './cameras';
 import { addCyclones } from './cyclones';
