@@ -1,5 +1,11 @@
 // The left-hand HUD: a live readout, the data layers panel, and the feed status
 // line under the look buttons.
+//
+// The panel's markup and look are those of God's Eye View's Data Layers panel
+// (Copyright (c) 2026 Bilawal Sidhu, MIT License,
+// https://github.com/bilawalsidhu/gods-eye-view), rebuilt here without Vue: the same
+// classes, the same rows (icon and name, count, ON/OFF toggle, source line), the same
+// feed-state chips. The layers keep their own buttons; this moves each into its row.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import './hud.css';
 import { createIntel } from './intel';
@@ -59,6 +65,20 @@ const ICONS: Record<Key, string> = {
 /** One value for every layer. */
 const blank = <T>(value: T) => Object.fromEntries(KEYS.map(key => [key, value])) as Record<Key, T>;
 
+/** A row's count, as God's Eye View shortens it: 12.3K from a thousand up. */
+const formatCount = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
+
+/** How long ago, in God's Eye View's words. */
+function timeAgo(seconds: number): string {
+  if (seconds < 5) return 'just now';
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  return `${Math.floor(seconds / 3600)}h ago`;
+}
+
+/** The parts of one row that change. */
+type Row = { button: HTMLButtonElement; count: HTMLElement; meta: HTMLElement; controls: HTMLElement; info: HTMLElement };
+
 export function addHud(map: MapLibreMap): void {
   const state = blank<State>('wait');
   const at: Partial<Record<Key, number>> = {};
@@ -71,23 +91,34 @@ export function addHud(map: MapLibreMap): void {
   const hud = document.createElement('aside');
   hud.id = 'hud';
   hud.innerHTML = `
-    <section class="hud-panel" aria-label="Data layers">
-      <header><h2>Data layers</h2><button type="button" aria-expanded="true" aria-label="Collapse panel">−</button></header>
-      <div class="hud-rows"></div>
-    </section>`;
+    <div id="data-panel" class="panel-collapsible active">
+      <div class="panel-glow"></div>
+      <div class="data-panel-inner">
+        <div class="panel-header">
+          <span class="panel-title">DATA LAYERS</span>
+          <span class="panel-divider"></span>
+          <button type="button" class="panel-collapse-btn" aria-controls="data-toggles" aria-expanded="true" aria-label="Collapse DATA LAYERS" title="Collapse DATA LAYERS">−</button>
+        </div>
+        <div id="data-toggles" class="data-toggle-list"></div>
+      </div>
+    </div>`;
   const intel = createIntel(map);
   hud.prepend(intel.el);
   document.body.append(hud);
-  const rows = hud.querySelector<HTMLElement>('.hud-rows')!;
-  const fold = hud.querySelector<HTMLButtonElement>('header button')!;
+  const panel = hud.querySelector<HTMLElement>('#data-panel')!;
+  const rows = hud.querySelector<HTMLElement>('#data-toggles')!;
+  const fold = hud.querySelector<HTMLButtonElement>('.panel-collapse-btn')!;
   fold.addEventListener('click', () => {
-    const open = rows.hidden;
-    rows.hidden = !open;
+    const open = panel.classList.contains('collapsed');
+    panel.classList.toggle('collapsed', !open);
     fold.textContent = open ? '−' : '+';
     fold.setAttribute('aria-expanded', String(open));
-    fold.setAttribute('aria-label', open ? 'Collapse panel' : 'Expand panel');
+    const words = `${open ? 'Collapse' : 'Expand'} DATA LAYERS`;
+    fold.setAttribute('aria-label', words);
+    fold.title = words;
   });
 
+  const parts = new Map<Key, Row>();
   const feedLine = document.createElement('p');
   feedLine.className = 'hud-feed';
 
@@ -97,40 +128,71 @@ export function addHud(map: MapLibreMap): void {
     const failed: string[] = [];
     const active = blank(false);
     for (const key of KEYS) {
-      const button = document.getElementById(key);
-      if (!button) continue;
+      const part = parts.get(key);
+      if (!part) continue;
+      const { button, count, meta, controls, info } = part;
       const on = button.getAttribute('aria-pressed') === 'true';
       active[key] = on;
       const s = state[key];
       if (on && (s === 'load' || s === 'wait')) busy.push(NAMES[key]);
       if (on && s === 'fail') failed.push(NAMES[key]);
       const stamp = at[key];
-      const age = stamp ? Math.round((now - stamp) / 1000) : 0;
-      const ago = age < 60 ? `${age}s` : age < 3600 ? `${Math.floor(age / 60)}m` : `${Math.floor(age / 3600)}h`;
+      const age = stamp ? Math.max(0, Math.round((now - stamp) / 1000)) : 0;
+      const ago = timeAgo(age);
       const live = on && !!stamp && s !== 'fail';
 
-      // The pill reads this: off, loading (Enabling), failed (Lost) or on.
       button.dataset.state = !on ? 'off' : s === 'wait' ? 'load' : s;
 
-      // Line two: where the data comes from, and how fresh it is.
-      const meta = button.querySelector('em')!;
-      const word = !on
-        ? stamp ? `${ago} ago` : 'never'
-        : s === 'fail' ? 'no signal' : stamp ? 'live' : 'acquiring';
-      meta.textContent = `${SOURCES[key]} · ${word}`;
-      meta.dataset.s = !on ? 'off' : s === 'fail' ? 'fail' : stamp ? 'live' : 'wait';
+      // The toggle: OFF, ENABLING while the layer starts, LOADING while a feed is coming in,
+      // ON, or UNAVAILABLE when the feed is lost.
+      const classes = ['data-toggle-btn'];
+      let label = 'OFF';
+      if (on) {
+        classes.push('active');
+        if (s === 'fail') {
+          classes.push('feed-unavailable');
+          label = 'UNAVAILABLE';
+        } else if (s === 'wait') {
+          classes.push('transitioning', 'enabling');
+          label = 'ENABLING';
+        } else if (s === 'load') {
+          classes.push('feed-loading');
+          label = 'LOADING';
+        } else {
+          classes.push('feed-nominal');
+          label = 'ON';
+        }
+      }
+      button.className = classes.join(' ');
+      button.textContent = label;
+      button.setAttribute('aria-label', `${NAMES[key]}: ${label}`);
+      button.setAttribute('aria-busy', String(on && (s === 'wait' || s === 'load')));
 
-      // Line three: what the layer is showing, only while it has something to say.
-      button.querySelector('small')!.textContent = !on
+      // The count: how many the layer is drawing, or a dash.
+      const n = key === 'planes' ? (at.planes ? total : undefined) : counts[key];
+      count.textContent = n ? formatCount(n) : '—';
+      count.classList.toggle('data-count-empty', !n);
+
+      // The line under the name: where the data comes from, and how fresh it is.
+      meta.textContent = !on
+        ? `${SOURCES[key]} · ${stamp ? ago : 'never'}`
+        : s === 'fail'
+          ? `UNAVAILABLE · ${SOURCES[key]}`
+          : !stamp
+            ? `${SOURCES[key]} · loading...`
+            : `${SOURCES[key]} · ${ago}`;
+
+      // What the layer is showing, only while it has something to say.
+      const text = !on
         ? ''
         : s === 'fail'
           ? 'Retrying'
           : !live
             ? ''
             : key === 'planes'
-              ? `${total.toLocaleString('en-US')} tracked, ${ago} ago`
+              ? `${total.toLocaleString('en-US')} tracked, ${ago}`
               : key === 'wind'
-                ? `Peak ${peak} m/s, ${ago} ago`
+                ? `Peak ${peak} m/s, ${ago}`
                 : key === 'temperature'
                   ? 'Field current'
                   : key === 'rain'
@@ -138,8 +200,12 @@ export function addHud(map: MapLibreMap): void {
                     : key === 'clouds'
                       ? 'Imagery current'
                       : key === 'iss'
-                        ? `Refreshed every 30 min`
+                        ? 'Refreshed every 30 min'
                         : `${(counts[key] ?? 0).toLocaleString('en-US')} ${key === 'cameras' ? 'cameras' : 'sites'}`;
+      info.textContent = text;
+      info.hidden = !text;
+      // A quiet row stays quiet while its layer is off.
+      controls.hidden = !on || (key !== 'planes' && !text);
     }
     intel.update({
       planesOn: active.planes,
@@ -212,26 +278,50 @@ export function addHud(map: MapLibreMap): void {
   // The layers and look buttons are created right after this call: collect them then.
   queueMicrotask(() => {
     for (const key of KEYS) {
-      const button = document.getElementById(key);
+      const button = document.getElementById(key) as HTMLButtonElement | null;
       if (!button) continue;
-      button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[key]}</svg>
-        <span><b>${NAMES[key]}</b><em></em><small></small></span><i></i>`;
-      button.addEventListener('click', render);
       const group = GROUPS[key];
       if (group) {
-        const heading = document.createElement('p');
-        heading.className = 'hud-group';
+        const heading = document.createElement('h3');
+        heading.className = 'data-layer-group-heading';
         heading.textContent = group;
         rows.append(heading);
       }
-      rows.append(button);
-      if (key === 'planes') {
-        const legend = document.createElement('dl');
-        legend.innerHTML = KINDS.map(
-          ([feed, label, color]) => `<div style="--c:${color}"><dt>${label}</dt><dd data-k="${feed}">--</dd></div>`,
-        ).join('');
-        rows.append(legend);
-      }
+
+      const row = document.createElement('div');
+      row.className = 'data-toggle-row';
+      row.dataset.layerId = key;
+      row.innerHTML = `
+        <div class="data-toggle-top">
+          <div class="data-toggle-left">
+            <span class="data-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[key]}</svg></span>
+            <span class="data-name">${NAMES[key]}</span>
+          </div>
+          <div class="data-toggle-right"><span class="data-count data-count-empty">—</span></div>
+        </div>
+        <div class="data-toggle-meta"></div>
+        <div class="data-toggle-controls" hidden>${
+          key === 'planes'
+            ? KINDS.map(
+                ([feed, label, color]) =>
+                  `<span class="data-toggle-legend-item"><span class="data-toggle-legend-swatch" style="background:${color}"></span><span>${label} <span data-k="${feed}">--</span></span></span>`,
+              ).join('')
+            : ''
+        }<div class="data-toggle-controls-info" hidden></div></div>`;
+      // The layer's own button is the toggle: it keeps its id and its click handler.
+      button.className = 'data-toggle-btn';
+      button.textContent = 'OFF';
+      row.querySelector('.data-toggle-right')!.append(button);
+      rows.append(row);
+
+      parts.set(key, {
+        button,
+        count: row.querySelector<HTMLElement>('.data-count')!,
+        meta: row.querySelector<HTMLElement>('.data-toggle-meta')!,
+        controls: row.querySelector<HTMLElement>('.data-toggle-controls')!,
+        info: row.querySelector<HTMLElement>('.data-toggle-controls-info')!,
+      });
+      button.addEventListener('click', render);
     }
     document.getElementById('looks')?.append(feedLine);
     render();
