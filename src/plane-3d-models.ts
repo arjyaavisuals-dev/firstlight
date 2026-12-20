@@ -7,6 +7,7 @@
 //
 // Whatever the file's own axes and size, the model that comes out is in the layer's frame:
 // +X the nose, +Y up, centred on its bounding box and scaled to the length the manifest gives.
+import { parseEngines, type Engine } from './engines';
 import type * as ThreeNS from 'three';
 
 type Three = typeof ThreeNS;
@@ -32,6 +33,10 @@ export type ModelEntry = {
   lengthM: number;
   /** The real wingspan, metres, where it matters for how close planes may fly (a wide flying wing); left out, it is taken as the length. */
   spanM?: number;
+  /** Where the engines are, for contrails and exhaust glow (see engines.ts); left out, one nozzle at the tail. */
+  engines?: Engine[];
+  /** Whether it has an afterburner: its nozzles then glow, and flare when it speeds up. */
+  burner?: boolean;
   nose: Nose;
   /** Shown on the map while the model is drawn, when the licence asks for it. */
   credit?: ModelCredit;
@@ -116,6 +121,9 @@ export function parseEntry(raw: unknown, credits: Record<string, ModelCredit> = 
   const span = typeof r.spanM === 'number' && Number.isFinite(r.spanM) && r.spanM > 0 ? r.spanM : undefined;
   const entry: ModelEntry = { file, lengthM, nose };
   if (span !== undefined) entry.spanM = span;
+  const engines = parseEngines(r.engines);
+  if (engines) entry.engines = engines;
+  if (r.burner === true) entry.burner = true;
   if (credit) entry.credit = credit;
   return entry;
 }

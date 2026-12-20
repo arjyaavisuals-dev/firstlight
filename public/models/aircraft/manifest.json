@@ -353,7 +353,21 @@
         "nose": "+x",
         "id": "c17",
         "label": "C-17 Globemaster III",
-        "spanM": 51
+        "spanM": 51,
+        "engines": [
+          {
+            "x": 0.5,
+            "y": -2,
+            "z": 8.5,
+            "mirror": true
+          },
+          {
+            "x": -0.3,
+            "y": -2,
+            "z": 16.5,
+            "mirror": true
+          }
+        ]
       }
     ],
     "escorts": [
@@ -363,7 +377,16 @@
         "spanM": 13.2,
         "nose": "+x",
         "id": "f35",
-        "label": "F-35"
+        "label": "F-35",
+        "engines": [
+          {
+            "x": -7.3,
+            "y": -0.2,
+            "z": 0,
+            "r": 0.55
+          }
+        ],
+        "burner": true
       },
       {
         "file": "su-57_felon_aa_1__russian_air_force_warno.glb",
@@ -371,7 +394,17 @@
         "spanM": 14.5,
         "nose": "+x",
         "id": "su57",
-        "label": "Su-57 Felon"
+        "label": "Su-57 Felon",
+        "engines": [
+          {
+            "x": -9.4,
+            "y": -0.3,
+            "z": 1.5,
+            "r": 0.6,
+            "mirror": true
+          }
+        ],
+        "burner": true
       },
       {
         "file": "b-2_spirit_bomber__usaf_warno_mod.glb",
@@ -379,7 +412,23 @@
         "spanM": 51.2,
         "nose": "+x",
         "id": "b2",
-        "label": "B-2 Spirit"
+        "label": "B-2 Spirit",
+        "engines": [
+          {
+            "x": -7.5,
+            "y": 0.3,
+            "z": 4,
+            "r": 0.8,
+            "mirror": true
+          },
+          {
+            "x": -7.2,
+            "y": 0.3,
+            "z": 8,
+            "r": 0.8,
+            "mirror": true
+          }
+        ]
       }
     ]
   }

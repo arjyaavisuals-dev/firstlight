@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cues, settled, stepMotion, type Motion } from './formation-motion';
+import { cues, settled, stepMotion, thrustOf, type Motion } from './formation-motion';
 
 const UNIT = 400;
 const run = (m: Motion, t: { forwardM: number; rightM: number; upM: number }, seconds: number) => {
@@ -48,5 +48,14 @@ describe('cues', () => {
     const moving = { ...settled({ forwardM: 0, rightM: 0, upM: 0 }), vR: 200 };
     expect(cues(moving, UNIT).bankDeg).toBeGreaterThan(0);
     expect(cues(settled({ forwardM: 0, rightM: 0, upM: 0 }), UNIT).bankDeg).toBe(0);
+  });
+});
+
+describe('thrustOf', () => {
+  it('idles in the slot and works hardest closing on it', () => {
+    const rest = settled({ forwardM: 0, rightM: 0, upM: 0 });
+    expect(thrustOf(rest, UNIT)).toBe(0);
+    expect(thrustOf({ ...rest, vF: 0.3 * UNIT }, UNIT)).toBe(1);
+    expect(thrustOf({ ...rest, vR: 0.15 * UNIT }, UNIT)).toBeLessThan(0.6);
   });
 });

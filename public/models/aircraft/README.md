@@ -20,6 +20,11 @@ the manifest when it opens.
   camera keeps its distance from it, so give each type its true length. Defaults to 40.
 - **`spanM`** (optional): the real wingspan in metres. Only needed for aircraft much wider than long (a flying wing);
   the escort mission uses it to keep wingtips apart. Left out, the length is used.
+- **`engines`** (optional): where the engines are, as `{ "x", "y", "z", "r" }` in metres from the middle of the model
+  (`x` forward, `y` up, `z` to the side, `r` the nozzle's radius). `"mirror": true` makes the pair, one each side.
+  The escort mission starts its contrails here (one trail per side). Left out, one nozzle at the tail.
+- **`burner`** (optional): `true` for a plane with an afterburner. Its nozzles glow, and flare when it speeds up
+  to rejoin the formation.
 - **`mission`**: the planes the Escort card offers, as `lead` and `escorts` lists of `{ id, label, file, lengthM, nose }`.
 - **`nose`**: which axis of the file the nose points along: `+x`, `-x`, `+z` or `-z`.
   Defaults to `+z`, the glTF convention. If a plane flies backwards or sideways, change this.

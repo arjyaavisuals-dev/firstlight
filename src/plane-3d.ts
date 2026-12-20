@@ -33,7 +33,7 @@ import {
 import { lookForElevation, sunPosition, type SunLook } from './sun';
 import { creditHtml, entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest, type ModelEntry } from './plane-3d-models';
 import { slotTargets, toEastNorth, type FormationId, type Stack } from './formation';
-import { cues, settled, stepMotion, type Motion } from './formation-motion';
+import { cues, settled, stepMotion, thrustOf, type Motion } from './formation-motion';
 
 const LAYER_ID = 'plane-3d';
 /** An empty source whose only job is to put the aircraft model's credit on the map while it is drawn. */
@@ -599,6 +599,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
             tint: setup.escorts[i].tint,
             ...toEastNorth(m.forwardM, m.rightM, drawn.headingDeg),
             upM: m.upM,
+            thrust: thrustOf(m, unitM),
             ...(() => {
               const c = cues(m, unitM);
               return { bankDeg: c.bankDeg, headingDeg: c.headingDeg, pitchDeg: c.pitchDeg };
@@ -693,6 +694,8 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     on = true;
     flat = true;
     drive = options.drive ?? null;
+    // Contrails and afterburner glow belong to the escort mission, not to following a real plane.
+    layer.setEffects(drive !== null);
     leadOverride = options.lead !== undefined ? { entry: options.lead } : null;
     baseDistance = options.distance !== undefined ? clampDistance(options.distance) : 1;
     state = { ...s, receivedAt: performance.now() };
@@ -764,6 +767,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     window.removeEventListener('pointercancel', onPointerEnd);
     hud.hide();
     drive = null;
+    layer.setEffects(false);
     leadOverride = null;
     escortSetup = null;
     escortMotion = [];

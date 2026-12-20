@@ -30,7 +30,9 @@ import { MercatorCoordinate } from 'maplibre-gl';
 import type * as ThreeNS from 'three';
 import { MODEL_SCALE, yawForHeading, type Pose } from './plane-3d-camera';
 import { createShadow, measureModel, type Measure, type Shadow } from './plane-3d-extras';
-import { buildModel, type Built, type ModelEntry } from './plane-3d-models';
+import { buildModel, PLACEHOLDER_LENGTH_M, type Built, type ModelEntry } from './plane-3d-models';
+import { emitterPoints, enginesFor, type Vec3 } from './engines';
+import { createEffects, type Effects, type Glow } from './plane-3d-effects';
 
 /** How the plane sits: banked, pitched, and how high the ground is beneath it. */
 export type Attitude = { rollDeg: number; pitchDeg: number; groundM: number };
@@ -46,10 +48,12 @@ export type EscortDraw = {
   bankDeg?: number;
   headingDeg?: number;
   pitchDeg?: number;
+  /** How hard its engines are working, 0 (idling) to 1 (full afterburner): a plane with an afterburner glows and flares with it. */
+  thrust?: number;
 };
 
 /** An escort's model, its size and its shadow. The model arrives after it is asked for, and is rebuilt when what is asked for changes. */
-type Wing = { key: string; token: number; built: Built | null; size: Measure | null; shadow: Shadow | null };
+type Wing = { key: string; token: number; built: Built | null; size: Measure | null; shadow: Shadow | null; glow: Glow | null; emit: Vec3[]; lengthM: number };
 
 export interface PlaneLayer extends CustomLayerInterface {
   /** Which model to draw: null draws the placeholder. `show` false draws nothing. */
@@ -64,6 +68,8 @@ export interface PlaneLayer extends CustomLayerInterface {
   setVisible(visible: boolean): void;
   /** The planes flying with the lead: each is drawn at its offset from the lead and turned and banked as the lead is. null draws none. */
   setEscorts(escorts: readonly EscortDraw[] | null): void;
+  /** Contrails behind the engines and glow at the afterburners' nozzles: on for the escort mission, off for real planes. */
+  setEffects(on: boolean): void;
   /** How far the model's lowest point is below its middle, in metres as drawn: lift it this much to stand it on the ground. */
   restHeightM(): number;
 }
@@ -110,6 +116,25 @@ export function createPlaneLayer(id: string): PlaneLayer {
   let light: { azimuthDeg: number; elevationDeg: number; color: string; power: number; ambient: number } | null = null;
   const wings: Wing[] = [];
   let wingDraws: readonly EscortDraw[] = [];
+  // Contrails and exhaust glow (plane-3d-effects.ts), and where the lead's engines are.
+  let fx: Effects | null = null;
+  let effectsOn = false;
+  let leadGlow: Glow | null = null;
+  let leadEmit: Vec3[] = [];
+  let leadLengthM = PLACEHOLDER_LENGTH_M;
+
+  /** Put the glow for a model on its object (it is drawn in metres of the model, so it is not scaled with it). */
+  const addGlow = (built: Built, e: ModelEntry | null): Glow | null => {
+    const g = fx?.glow(e) ?? null;
+    if (!g) return null;
+    const k = (built.object as ThreeNS.Object3D).scale.x || 1;
+    g.group.scale.setScalar(1 / k);
+    g.group.traverse((o: ThreeNS.Object3D) => {
+      o.frustumCulled = false;
+    });
+    built.object.add(g.group);
+    return g;
+  };
 
   const applySun = () => {
     if (!light || !sun || !sky) return;
@@ -125,6 +150,9 @@ export function createPlaneLayer(id: string): PlaneLayer {
 
   const clear = () => {
     if (current && scene) scene.remove(current.object);
+    leadGlow?.dispose();
+    leadGlow = null;
+    leadEmit = [];
     size = null;
     current?.dispose();
     current = null;
@@ -160,6 +188,9 @@ export function createPlaneLayer(id: string): PlaneLayer {
       });
       scene.add(built.object);
       current = built;
+      leadLengthM = entry?.lengthM ?? PLACEHOLDER_LENGTH_M;
+      leadEmit = emitterPoints(enginesFor(entry, leadLengthM));
+      leadGlow = addGlow(built, entry);
       map?.triggerRepaint();
     });
   };
@@ -167,6 +198,9 @@ export function createPlaneLayer(id: string): PlaneLayer {
   /** Take an escort's model off the scene, keeping its shadow. */
   const clearWing = (w: Wing) => {
     if (w.built && scene) scene.remove(w.built.object);
+    w.glow?.dispose();
+    w.glow = null;
+    w.emit = [];
     w.built?.dispose();
     w.built = null;
     w.size = null;
@@ -209,6 +243,9 @@ export function createPlaneLayer(id: string): PlaneLayer {
         o.frustumCulled = false;
       });
       scene.add(built.object);
+      w.lengthM = d.entry?.lengthM ?? PLACEHOLDER_LENGTH_M;
+      w.emit = emitterPoints(enginesFor(d.entry, w.lengthM));
+      w.glow = addGlow(built, d.entry);
       if (!w.shadow) {
         w.shadow = createShadow(THREE);
         scene.add(w.shadow.object);
@@ -220,7 +257,7 @@ export function createPlaneLayer(id: string): PlaneLayer {
 
   /** Make the escorts match what was asked for: one per request, each with the model it wants. */
   const rebuildWings = () => {
-    while (wings.length < wingDraws.length) wings.push({ key: '', token: 0, built: null, size: null, shadow: null });
+    while (wings.length < wingDraws.length) wings.push({ key: '', token: 0, built: null, size: null, shadow: null, glow: null, emit: [], lengthM: PLACEHOLDER_LENGTH_M });
     while (wings.length > wingDraws.length) dropWing(wings.pop()!);
     wings.forEach((w, i) => rebuildWing(w, wingDraws[i]));
   };
@@ -247,6 +284,7 @@ export function createPlaneLayer(id: string): PlaneLayer {
     scene.add(sun);
     shadow = createShadow(mod);
     scene.add(shadow.object);
+    fx = createEffects(mod, scene);
     applySun();
     rebuild();
     rebuildWings();
@@ -270,6 +308,8 @@ export function createPlaneLayer(id: string): PlaneLayer {
       gone = true;
       clear();
       wings.forEach(dropWing);
+      fx?.dispose();
+      fx = null;
       requested = '';
       token += 1;
       shadow?.dispose();
@@ -300,6 +340,12 @@ export function createPlaneLayer(id: string): PlaneLayer {
     setEscorts(next) {
       wingDraws = next ?? [];
       rebuildWings();
+      map?.triggerRepaint();
+    },
+
+    setEffects(on) {
+      effectsOn = on;
+      if (!on) fx?.clearTrails();
       map?.triggerRepaint();
     },
 
@@ -385,6 +431,33 @@ export function createPlaneLayer(id: string): PlaneLayer {
             w.shadow.object.position.y += d.upM / MODEL_SCALE;
             w.shadow.object.position.z -= d.northM / MODEL_SCALE;
           }
+        }
+      }
+
+      // Contrails behind every engine, and the afterburners' glow: for the escort mission only.
+      if (fx) {
+        const nowMs = performance.now();
+        if (leadGlow) leadGlow.group.visible = effectsOn;
+        for (const w of wings) if (w.glow) w.glow.group.visible = effectsOn;
+        if (effectsOn) {
+          fx.face(camera.projectionMatrix);
+          leadGlow?.setThrust(0.25, nowMs / 1000);
+          const planes = [{ key: 'lead', object: current.object, emitters: leadEmit, lengthM: leadLengthM }];
+          wings.forEach((w, i) => {
+            if (!w.built || !wingDraws[i]) return;
+            w.glow?.setThrust(wingDraws[i].thrust ?? 0.25, nowMs / 1000);
+            planes.push({ key: `wing${i}`, object: w.built.object, emitters: w.emit, lengthM: w.lengthM });
+          });
+          fx.trails({
+            at,
+            s: at.meterInMercatorCoordinateUnits() * MODEL_SCALE,
+            nowMs,
+            altM: pose.altM,
+            ambient: light?.ambient ?? 1,
+            sunPower: light?.power ?? 1,
+            color: light?.color ?? '#ffffff',
+            planes,
+          });
         }
       }
 

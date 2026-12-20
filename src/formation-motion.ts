@@ -81,6 +81,14 @@ export function stepMotion(m: Motion, target: SlotTarget, unitM: number, dtS: nu
   return next;
 }
 
+/** How hard the escort's engines work: idling in its slot, up to full afterburner when it is closing on one at top speed. */
+export function thrustOf(m: Motion, unitM: number): number {
+  const vmax = MAX_SPEED * unitM;
+  if (!(vmax > 0)) return 0;
+  // Speeding up to catch the lead takes the most; sliding sideways or dropping back takes little.
+  return clamp(Math.hypot(m.vF, m.vR, m.vU) / vmax + (m.vF > 0 ? 0.15 : 0), 0, 1);
+}
+
 /** The lean an escort shows for how it is moving: it banks and yaws toward a move to the right, and pitches with a climb. */
 export function cues(m: Motion, unitM: number): Cues {
   const vmax = MAX_SPEED * unitM;
