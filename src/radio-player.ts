@@ -38,9 +38,9 @@ const BAR_PITCH = 4;
 const BAR_SEC = BAR_PITCH / PX_PER_SEC;
 const TICK_SEC = 3.75;
 /** How big the player is at most, against the 590 x 280 design. */
-const SIZE = 0.7;
-/** Its distance from the bottom edge, in px: clear of the map's info button. */
-const BOTTOM = 64;
+const SIZE = 0.9;
+/** Its distance from the bottom edge, in px: a tiny gap, the map credits now sit bottom left. */
+const BOTTOM = 8;
 const FONT = "Inter, -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif";
 
 /** The dB marks under the meters, and where each sits along the 70 px bar (0 to 1). */

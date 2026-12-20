@@ -102,12 +102,12 @@
       body:has(#looks button:nth-child(3)[aria-pressed='true']) #fade {
         display: block;
       }
-      /* The map credits sit at the bottom centre, clear of the fade, so they stay readable. */
-      #map .maplibregl-ctrl-bottom-right {
-        right: 50%;
-        transform: translateX(50%);
+      /* The map credits (Carto and the rest) sit in the bottom left corner, clear of the radio player. */
+      #map .maplibregl-ctrl-bottom-left {
+        left: 0;
+        bottom: 0;
         width: max-content;
-        max-width: 90vw;
+        max-width: 40vw;
       }
     </style>
   </head>

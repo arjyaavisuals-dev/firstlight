@@ -7,10 +7,10 @@
   position: fixed;
   z-index: 46;
   left: 50%;
-  bottom: var(--rp-bottom, 64px);
+  bottom: var(--rp-bottom, 8px);
   width: 590px;
   height: 280px;
-  transform: translateX(-50%) scale(var(--rp-k, 0.7));
+  transform: translateX(-50%) scale(var(--rp-k, 0.9));
   transform-origin: 50% 100%;
   font-family: Inter, -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
   color: #1c1c1e;

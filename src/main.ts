@@ -31,11 +31,13 @@ const map = new maplibregl.Map({
   pitch: 20,
   minZoom: 0.8,
   maxZoom: 18,
-  // Only the attribution the tile providers ask for, small and in a corner.
-  attributionControl: { compact: true },
+  // The attribution is added below, in the bottom left corner.
+  attributionControl: false,
   dragRotate: false,
   pitchWithRotate: false,
 });
+// Only the attribution the tile providers ask for, small and in the bottom left corner.
+map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 map.touchZoomRotate.disableRotation();
 // Before the layers, so the HUD sees their first requests.
 addHud(map);
