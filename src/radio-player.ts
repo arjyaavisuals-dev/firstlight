@@ -37,6 +37,10 @@ const PX_PER_SEC = 72.2 / 15;
 const BAR_PITCH = 4;
 const BAR_SEC = BAR_PITCH / PX_PER_SEC;
 const TICK_SEC = 3.75;
+/** How big the player is at most, against the 590 x 280 design. */
+const SIZE = 0.7;
+/** Its distance from the bottom edge, in px: clear of the map's info button. */
+const BOTTOM = 64;
 const FONT = "Inter, -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif";
 
 /** The dB marks under the meters, and where each sits along the 70 px bar (0 to 1). */
@@ -99,7 +103,7 @@ function rulerLabel(seconds: number): string {
 }
 
 const toDb = (level: number): number => (level < 0.001 ? -Infinity : 20 * Math.log10(level));
-const formatDb = (db: number): string => (Number.isFinite(db) ? `${Math.round(db)}dB` : '-∞dB');
+const formatDb = (db: number): string => (Number.isFinite(db) ? `${Math.round(db)}dB` : '-\u221edB');
 
 function meterFraction(db: number): number {
   if (!Number.isFinite(db) || db <= -60) return 0;
@@ -133,7 +137,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     document.head.append(link);
   }
 
-  /* ── The faces ───────────────────────────────────────────────────────────────────────────── */
+  /* ── The faces ── */
 
   const root = h('section', 'rp');
   root.hidden = true;
@@ -182,7 +186,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     const meter = h('div', 'rp-meter');
     const fill = h('b');
     meter.append(fill);
-    const readout = h('span', 'rp-db', '-∞dB');
+    const readout = h('span', 'rp-db', '-\u221edB');
     row.append(h('span', 'rp-ch', channel), meter, readout);
     return { row, fill, readout };
   };
@@ -262,7 +266,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
   root.append(drawer, shell);
   document.body.append(root);
 
-  /* ── State ───────────────────────────────────────────────────────────────────────────────── */
+  /* ── State ── */
 
   let mode: Mode = 'idle';
   let list: Station[] = [];
@@ -286,7 +290,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
   const bufL = new Uint8Array(512);
   const bufR = new Uint8Array(512);
 
-  /* ── Sound ───────────────────────────────────────────────────────────────────────────────── */
+  /* ── Sound ── */
 
   // Two players for one stream. The first asks for CORS so the meters can listen; a server that
   // refuses fails it, and the second plays the same address without looking inside it.
@@ -397,7 +401,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     });
   }
 
-  /* ── Actions ─────────────────────────────────────────────────────────────────────────────── */
+  /* ── Actions ── */
 
   function resetTimeline(): void {
     T = 0;
@@ -459,7 +463,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     applyVolume();
   }
 
-  /* ── Station list ────────────────────────────────────────────────────────────────────────── */
+  /* ── Station list ── */
 
   function toggleDrawer(focusFind: boolean): void {
     drawer.hidden = !drawer.hidden;
@@ -484,7 +488,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
         const pick = h('button');
         pick.type = 'button';
         pick.append(s.name);
-        const meta = [s.country, s.tags].filter(Boolean).join(' · ');
+        const meta = [s.country, s.tags].filter(Boolean).join(' \u00b7 ');
         if (meta) pick.append(h('span', '', meta));
         if (i === index) pick.setAttribute('aria-current', 'true');
         pick.addEventListener('click', () => {
@@ -504,7 +508,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     searchKey.focus();
   });
 
-  /* ── What the display says ───────────────────────────────────────────────────────────────── */
+  /* ── What the display says ── */
 
   const PILL: Record<Mode, string> = { idle: 'READY', loading: 'WAIT', playing: 'LIVE', paused: 'PAUSE', failed: 'ERROR' };
 
@@ -514,7 +518,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     if (!s) return '';
     const rate = Number(s.bitrate) || 0;
     const parts = [rate ? `${rate} kbps` : '', (s.codec ?? '').toUpperCase()].filter(Boolean);
-    return parts.length ? parts.join(' · ') : 'Live stream';
+    return parts.length ? parts.join(' \u00b7 ') : 'Live stream';
   }
 
   function render(): void {
@@ -525,14 +529,14 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     setText(quality, rate >= 128 ? 'HD' : rate > 0 ? 'SD' : '');
     setText(count, list.length ? `${index + 1}/${list.length}` : '');
     setText(title, s ? s.name : '');
-    const place = s ? [s.country, (s.tags || '').split(',')[0]?.trim()].filter(Boolean).join(' · ') : '';
+    const place = s ? [s.country, (s.tags || '').split(',')[0]?.trim()].filter(Boolean).join(' \u00b7 ') : '';
     setText(sub, mode === 'failed' ? 'Cannot play this station' : place || 'Internet radio');
     centre.replaceChildren(icon(running ? ICONS.pause : ICONS.play));
     centre.setAttribute('aria-label', running ? 'Pause' : 'Play');
     muteKey.setAttribute('aria-pressed', String(muted));
   }
 
-  /* ── Drawing ─────────────────────────────────────────────────────────────────────────────── */
+  /* ── Drawing ── */
 
   function draw(): void {
     if (!g) return;
@@ -626,11 +630,10 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
 
   /** Scales the 590 x 280 design to the screen and keeps the waveform sharp. */
   function layout(): void {
-    const bottom = window.innerHeight >= 600 ? 150 : 24;
-    const k = Math.max(0.35, Math.min(1, (window.innerWidth - 16) / W, (window.innerHeight - bottom - 16) / 280));
+    const k = Math.max(0.35, Math.min(SIZE, (window.innerWidth - 16) / W, (window.innerHeight - BOTTOM - 16) / 280));
     root.style.setProperty('--rp-k', String(k));
-    root.style.setProperty('--rp-bottom', `${bottom}px`);
-    const room = (window.innerHeight - bottom - 280 * k - 12) / k - 68;
+    root.style.setProperty('--rp-bottom', `${BOTTOM}px`);
+    const room = (window.innerHeight - BOTTOM - 280 * k - 12) / k - 68;
     root.style.setProperty('--rp-list', `${Math.max(60, Math.min(170, room))}px`);
     const dpr = window.devicePixelRatio || 1;
     const pw = Math.round(W * dpr * k);
@@ -643,7 +646,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     if (!root.hidden) layout();
   });
 
-  /* ── Opening and closing ────────────────────────────────────────────────────────────────── */
+  /* ── Opening and closing ── */
 
   function show(next: Station[]): void {
     stopAudio();

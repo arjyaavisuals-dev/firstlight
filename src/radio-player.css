@@ -1,15 +1,16 @@
 /* The World radio player, drawn to the supplied reference on a 590 x 280 design box.
    Every number below is a pixel of that box; the script scales the whole box to fit the screen
-   with --rp-k. Coordinates are measured from the outer edge of the black frame. */
+   with --rp-k and sets its distance from the bottom with --rp-bottom. Coordinates are measured
+   from the outer edge of the black frame. */
 
 .rp {
   position: fixed;
   z-index: 46;
   left: 50%;
-  bottom: var(--rp-bottom, 150px);
+  bottom: var(--rp-bottom, 64px);
   width: 590px;
   height: 280px;
-  transform: translateX(-50%) scale(var(--rp-k, 1));
+  transform: translateX(-50%) scale(var(--rp-k, 0.7));
   transform-origin: 50% 100%;
   font-family: Inter, -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
   color: #1c1c1e;
@@ -29,7 +30,8 @@
   box-sizing: border-box;
 }
 
-.rp button {
+/* :where() keeps this reset at zero weight, so every button class below can set its own font. */
+.rp :where(button) {
   font: inherit;
   color: inherit;
   margin: 0;
@@ -44,7 +46,7 @@
   outline-offset: 2px;
 }
 
-/* ── The case ─────────────────────────────────────────────────────────────────────────────── */
+/* ── The case ── */
 
 .rp-shell {
   position: absolute;
@@ -97,7 +99,7 @@
   justify-content: center;
 }
 
-/* ── The black display ────────────────────────────────────────────────────────────────────── */
+/* ── The black display ── */
 
 .rp-lcd {
   position: absolute;
@@ -200,7 +202,7 @@
 .rp-ss { left: 86px; }
 .rp-us { left: 111px; }
 
-/* ── The grey card ────────────────────────────────────────────────────────────────────────── */
+/* ── The grey card ── */
 
 .rp-card {
   position: absolute;
@@ -300,7 +302,7 @@
   color: #333;
 }
 
-/* ── The tray ─────────────────────────────────────────────────────────────────────────────── */
+/* ── The tray ── */
 
 .rp-bar {
   position: absolute;
@@ -367,7 +369,7 @@
 .rp-divide { left: 125px; }
 .rp-options { left: 192px; }
 
-/* ── The pad ──────────────────────────────────────────────────────────────────────────────── */
+/* ── The pad ── */
 
 .rp-pad {
   position: absolute;
@@ -442,7 +444,7 @@
 .rp-prev { left: 3px; top: 52px; }
 .rp-next { left: 100px; top: 52px; }
 
-/* ── Stop and mute ────────────────────────────────────────────────────────────────────────── */
+/* ── Stop and mute ── */
 
 .rp-round {
   position: absolute;
@@ -497,7 +499,7 @@
 .rp-cap-stop { top: 158px; }
 .rp-cap-mute { top: 238px; }
 
-/* ── Pressing ─────────────────────────────────────────────────────────────────────────────── */
+/* ── Pressing ── */
 
 .rp-centre,
 .rp-round,
@@ -523,7 +525,7 @@
   opacity: 0.55;
 }
 
-/* ── The station list ─────────────────────────────────────────────────────────────────────── */
+/* ── The station list ── */
 
 .rp-drawer {
   position: absolute;
