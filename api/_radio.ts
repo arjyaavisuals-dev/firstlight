@@ -2,8 +2,23 @@
 // from the Radio Browser directory (no key). Ported from Aegis Martin (MIT License):
 // src/app/api/explore/radio/route.ts and radioFeatures in src/lib/explore.ts.
 
-const MIRRORS = ['de1', 'de2', 'nl1'];
+// Radio Browser retires and adds mirrors, so the list is asked for first; these are only a fallback.
+const FALLBACK = ['all.api.radio-browser.info', 'de2.api.radio-browser.info', 'fi1.api.radio-browser.info', 'at1.api.radio-browser.info'];
 const QUERY = 'has_geo_info=true&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=4000';
+
+async function servers(): Promise<string[]> {
+  try {
+    const res = await fetch('https://all.api.radio-browser.info/json/servers', { signal: AbortSignal.timeout(8_000), cache: 'no-store' });
+    if (!res.ok) throw new Error(`servers ${res.status}`);
+    const names = ((await res.json()) as { name?: unknown }[])
+      .map(s => (typeof s?.name === 'string' ? s.name : ''))
+      .filter(name => /^[a-z0-9.-]+\.radio-browser\.info$/i.test(name));
+    if (names.length) return [...names.sort(() => Math.random() - 0.5), ...FALLBACK];
+  } catch (error) {
+    console.warn('[radio] server list', error);
+  }
+  return FALLBACK;
+}
 
 type Point = {
   type: 'Feature';
@@ -46,11 +61,12 @@ function radioFeatures(body: unknown): Point[] {
 }
 
 export async function GET() {
-  for (const mirror of MIRRORS) {
+  const failures: string[] = [];
+  for (const host of (await servers()).slice(0, 5)) {
     try {
-      const res = await fetch(`https://${mirror}.api.radio-browser.info/json/stations/search?${QUERY}`, {
+      const res = await fetch(`https://${host}/json/stations/search?${QUERY}`, {
         headers: { 'User-Agent': 'FirstLight/1.0' },
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(12_000),
         cache: 'no-store',
       });
       if (!res.ok) throw new Error(`Radio Browser ${res.status}`);
@@ -61,8 +77,9 @@ export async function GET() {
         { headers: { 'Cache-Control': 'public, s-maxage=21600, stale-while-revalidate=86400' } },
       );
     } catch (error) {
-      console.warn(`[radio] (${mirror})`, error);
+      failures.push(`${host}: ${error}`);
+      console.warn(`[radio] (${host})`, error);
     }
   }
-  return Response.json({ error: 'Radio directory unavailable' }, { status: 502 });
+  return Response.json({ error: 'Radio directory unavailable', detail: failures }, { status: 502 });
 }
