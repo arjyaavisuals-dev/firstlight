@@ -2,6 +2,8 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import './pill.css';
+import { createFilterEngine } from './filters/engine';
+import { mountFilterPill } from './filter-pill';
 import { addHud } from './hud';
 import { addCameras } from './cameras';
 import { addCyclones } from './cyclones';
@@ -40,6 +42,15 @@ const map = new maplibregl.Map({
 // Only the attribution the tile providers ask for, small and in the bottom left corner.
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 map.touchZoomRotate.disableRotation();
+// The visual filters (FLIR, NVG, CRT, Noir, Anime) draw over the map's own canvas, after every map frame.
+const filters = createFilterEngine({
+  source: map.getCanvas(),
+  repaint: () => map.triggerRepaint(),
+  background: '/milkman.jpg',
+});
+map.on('render', () => filters.draw());
+const pill = document.getElementById('pill');
+if (pill) mountFilterPill(pill, filters);
 // Before the layers, so the HUD sees their first requests.
 addHud(map);
 const planes3d = addPlanes(map);

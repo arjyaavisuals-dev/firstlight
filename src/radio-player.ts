@@ -633,6 +633,8 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     const k = Math.max(0.35, Math.min(SIZE, (window.innerWidth - 16) / W, (window.innerHeight - BOTTOM - 16) / 280));
     root.style.setProperty('--rp-k', String(k));
     root.style.setProperty('--rp-bottom', `${BOTTOM}px`);
+    // The filter pill sits just above the player while it is open.
+    document.documentElement.style.setProperty('--rp-lift', `${BOTTOM + 280 * k + 14}px`);
     const room = (window.innerHeight - BOTTOM - 280 * k - 12) / k - 68;
     root.style.setProperty('--rp-list', `${Math.max(60, Math.min(170, room))}px`);
     const dpr = window.devicePixelRatio || 1;
@@ -672,6 +674,7 @@ export function createRadioPlayer(options: { onHome(station: Station): void; onC
     mode = 'idle';
     resetTimeline();
     root.hidden = true;
+    document.documentElement.style.removeProperty('--rp-lift');
     drawer.hidden = true;
     cancelAnimationFrame(raf);
     raf = 0;
