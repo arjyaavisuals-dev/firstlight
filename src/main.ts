@@ -1,9 +1,8 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
-import './pill.css';
 import { createFilterEngine } from './filters/engine';
-import { mountFilterPill } from './filter-pill';
+import { mountControlBar } from './control-bar';
 import { addHud } from './hud';
 import { addHudCorner } from './hud-corner';
 import { addCameras } from './cameras';
@@ -48,8 +47,9 @@ const filters = createFilterEngine({
   background: '/milkman.jpg',
 });
 map.on('render', () => filters.draw());
-const pill = document.getElementById('pill');
-if (pill) mountFilterPill(pill, filters);
+// The control bar at the bottom (Location, voice, Visual Presets). It switches the filters for now.
+// The old filter pill (src/filter-pill.ts, src/pill.css) is no longer mounted but is kept.
+mountControlBar(map, filters);
 // The top right corner: LIVE tally, UTC clock and the ISS orbit line.
 addHudCorner();
 // Before the layers, so the HUD sees their first requests.

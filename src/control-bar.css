@@ -1,0 +1,494 @@
+/* The control bar at the bottom: Location, voice and Visual Presets.
+   Markup: index.html (#hud-bar). Behaviour: src/control-bar.ts.
+   Written with Claude, an AI assistant made by Anthropic, from the owner's design.
+   Titles are set in Rajdhani and the small print in JetBrains Mono (both loaded in index.html). */
+
+#hud-bar,
+#hud-toast {
+  --bg-deep: #0b141a;
+  --cyan-core: #58d5e8;
+  --cyan-border: #4ea4be;
+  --text-primary: #e6f4f8;
+  --text-secondary: #8eb2c2;
+  --led-off: rgba(78, 164, 190, 0.14);
+  --led-on: #58d5e8;
+}
+
+#hud-bar *,
+#hud-bar *::before,
+#hud-bar *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Fixed at the bottom centre. The bar is drawn 1040 by 220 and scaled to fit the screen
+   (--hud-scale is set by control-bar.ts). The box itself never takes a click: only the
+   buttons do, so the map stays draggable around them. */
+#hud-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  width: 1040px;
+  height: 220px;
+  transform: translateX(-50%) scale(var(--hud-scale, 1));
+  transform-origin: 50% 100%;
+  font-family: 'Rajdhani', sans-serif;
+  color: var(--text-primary);
+  pointer-events: none;
+}
+
+#hud-bar .wing-btn,
+#hud-bar .mic-button {
+  pointer-events: auto;
+}
+
+#hud-bar .hud-dock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 20px 35px rgba(0, 0, 0, 0.65));
+}
+
+#hud-bar .hud-svg-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* ── Wings ─────────────────────────────────────────────────────────────────────── */
+#hud-bar .wing-btn {
+  position: absolute;
+  top: 44px;
+  width: 356px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  cursor: pointer;
+  outline: none;
+  transition: filter 0.25s ease, transform 0.2s ease;
+}
+
+#hud-bar .wing-left {
+  left: 0;
+  padding: 0 28px 0 38px;
+}
+
+#hud-bar .wing-right {
+  right: 0;
+  padding: 0 38px 0 28px;
+}
+
+#hud-bar .wing-btn:hover {
+  filter: brightness(1.18) drop-shadow(0 0 12px rgba(88, 213, 232, 0.28));
+}
+
+#hud-bar .wing-btn:active {
+  transform: scale(0.992);
+}
+
+#hud-bar .wing-btn:focus-visible {
+  outline: 1px solid #bff6ff;
+  outline-offset: -6px;
+}
+
+#hud-bar .wing-btn.pulse {
+  animation: hb-wing-pulse 0.45s ease-out;
+}
+
+@keyframes hb-wing-pulse {
+  0% {
+    filter: brightness(1.45) drop-shadow(0 0 18px rgba(88, 213, 232, 0.7));
+  }
+  100% {
+    filter: brightness(1) drop-shadow(0 0 0 rgba(88, 213, 232, 0));
+  }
+}
+
+#hud-bar .tab-label {
+  position: absolute;
+  top: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #84b4c4;
+}
+
+#hud-bar .wing-left .tab-label {
+  left: 46px;
+}
+
+#hud-bar .wing-right .tab-label {
+  right: 46px;
+}
+
+#hud-bar .wing-content {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+#hud-bar .wing-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 0 6px rgba(88, 213, 232, 0.45));
+}
+
+#hud-bar .wing-text-group {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+
+#hud-bar .wing-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#hud-bar .wing-title {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 2.2px;
+  white-space: nowrap;
+  color: #eef8fb;
+  text-shadow: 0 0 10px rgba(88, 213, 232, 0.25);
+}
+
+#hud-bar .micro-telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0.65;
+}
+
+#hud-bar .micro-line-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 5.5px;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+  color: #7ab0c2;
+}
+
+#hud-bar .micro-bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+#hud-bar .micro-bar {
+  height: 2px;
+  border-radius: 1px;
+  background: #4ea4be;
+}
+
+#hud-bar .micro-bar.bar-1 {
+  width: 10px;
+}
+
+#hud-bar .micro-bar.bar-2 {
+  width: 5px;
+  opacity: 0.6;
+}
+
+#hud-bar .micro-bar.bar-3 {
+  width: 14px;
+}
+
+#hud-bar .wing-underline {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: rgba(78, 164, 190, 0.22);
+}
+
+#hud-bar .wing-underline-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 48%;
+  background: linear-gradient(90deg, #58d5e8 0%, #3d9db5 100%);
+  box-shadow: 0 0 8px rgba(88, 213, 232, 0.85);
+  transition: width 0.35s ease;
+}
+
+#hud-bar .wing-btn:hover .wing-underline-fill {
+  width: 72%;
+}
+
+/* ── Centre core ───────────────────────────────────────────────────────────────── */
+#hud-bar .center-core {
+  position: absolute;
+  top: 10px;
+  left: 356px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 328px;
+  height: 200px;
+  padding: 24px 30px 20px 30px;
+}
+
+#hud-bar .connector-bar {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 54px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: #58d5e8;
+  box-shadow: 0 0 12px #58d5e8, 0 0 24px rgba(88, 213, 232, 0.6);
+  transition: height 0.3s ease, box-shadow 0.3s ease;
+}
+
+#hud-bar .connector-bar.left {
+  left: -12px;
+}
+
+#hud-bar .connector-bar.right {
+  right: -12px;
+}
+
+#hud-bar .hud-dock.active .connector-bar {
+  height: 68px;
+  box-shadow: 0 0 16px #58d5e8, 0 0 32px rgba(88, 213, 232, 0.9);
+}
+
+#hud-bar .mic-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 96px;
+}
+
+#hud-bar .mic-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 82px;
+  height: 82px;
+  border: 2.5px solid #58d5e8;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(24, 62, 78, 0.72) 0%, rgba(12, 32, 42, 0.9) 100%);
+  box-shadow: 0 0 18px rgba(88, 213, 232, 0.55), inset 0 0 16px rgba(88, 213, 232, 0.35);
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.2s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+#hud-bar .mic-button::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 1px solid rgba(88, 213, 232, 0.28);
+  border-radius: 50%;
+  pointer-events: none;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+#hud-bar .mic-button:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 24px rgba(88, 213, 232, 0.8), inset 0 0 20px rgba(88, 213, 232, 0.45);
+}
+
+#hud-bar .mic-button:active {
+  transform: scale(0.96);
+}
+
+#hud-bar .mic-button:focus-visible {
+  outline: 1px solid #bff6ff;
+  outline-offset: 6px;
+}
+
+#hud-bar .hud-dock.active .mic-button {
+  border-color: #7ef0ff;
+  box-shadow: 0 0 28px rgba(88, 213, 232, 0.95), 0 0 48px rgba(88, 213, 232, 0.45),
+    inset 0 0 22px rgba(88, 213, 232, 0.6);
+}
+
+#hud-bar .hud-dock.active .mic-button::before {
+  animation: hb-ring-pulse 1.6s ease-out infinite;
+}
+
+@keyframes hb-ring-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+#hud-bar .mic-icon {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 0 6px rgba(88, 213, 232, 0.7));
+}
+
+#hud-bar .mic-toggle-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 1.6px;
+  color: #b7d7e2;
+}
+
+#hud-bar .voice-telemetry {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  width: 152px;
+}
+
+#hud-bar .status-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+}
+
+#hud-bar .status-pill {
+  padding: 2px 7px;
+  border: 1px solid rgba(110, 148, 165, 0.35);
+  border-radius: 3px;
+  background: rgba(14, 28, 36, 0.85);
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  color: #a4c3d0;
+  transition: all 0.25s ease;
+}
+
+#hud-bar .hud-dock.active .status-pill.state-badge {
+  border-color: #58d5e8;
+  background: rgba(88, 213, 232, 0.2);
+  box-shadow: 0 0 10px rgba(88, 213, 232, 0.45);
+  color: #7ef0ff;
+}
+
+#hud-bar .status-pill.std-badge {
+  border-color: rgba(88, 213, 232, 0.65);
+  background: rgba(18, 42, 54, 0.65);
+  color: #74d9ea;
+}
+
+#hud-bar .cost-readout {
+  margin-left: auto;
+  font-size: 10.5px;
+  letter-spacing: 0.5px;
+  color: #82a7b7;
+}
+
+/* 16 columns of LED segments */
+#hud-bar .spectrum-grid {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 3px;
+  align-items: end;
+  height: 54px;
+  padding: 2px 0;
+}
+
+#hud-bar .spectrum-col {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2.5px;
+  height: 100%;
+}
+
+#hud-bar .led-segment {
+  width: 100%;
+  height: 3.5px;
+  border-radius: 0.8px;
+  background-color: var(--led-off);
+  transition: background-color 0.08s ease, box-shadow 0.08s ease;
+}
+
+#hud-bar .led-segment.lit {
+  background-color: var(--led-on);
+  box-shadow: 0 0 5px rgba(88, 213, 232, 0.75);
+}
+
+#hud-bar .led-segment.peak {
+  background-color: #9bf4ff;
+  box-shadow: 0 0 7px rgba(155, 244, 255, 0.9);
+}
+
+#hud-bar .voice-status-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #9ec0ce;
+  transition: color 0.25s ease, text-shadow 0.25s ease;
+}
+
+#hud-bar .hud-dock.active .voice-status-text {
+  color: #7ef0ff;
+  text-shadow: 0 0 8px rgba(88, 213, 232, 0.6);
+}
+
+/* ── Toast: a short message above the bar ─────────────────────────────────────── */
+#hud-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(220px * var(--hud-scale, 1) + 24px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  padding: 8px 18px;
+  transform: translateX(-50%) translateY(16px);
+  border: 1px solid rgba(88, 213, 232, 0.45);
+  border-radius: 4px;
+  background: rgba(14, 30, 40, 0.88);
+  box-shadow: 0 0 16px rgba(88, 213, 232, 0.2);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  color: #c8ecf4;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+#hud-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hud-bar .hud-dock.active .mic-button::before,
+  #hud-bar .wing-btn.pulse {
+    animation: none;
+  }
+}
