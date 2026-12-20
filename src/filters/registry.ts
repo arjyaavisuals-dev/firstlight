@@ -41,7 +41,7 @@ export const SHADERS: Record<Exclude<FilterId, 'normal'>, FilterShader> = {
 
 export const FILTER_LABELS: Record<FilterId, string> = {
   normal: 'Normal',
-  thermal: 'FLIR',
+  thermal: 'Thermal',
   surveillance: 'NVG',
   retro: 'CRT',
   noir: 'Noir',
