@@ -7,6 +7,13 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#02020a" />
+    <!-- Installable app (PWA): manifest in public/manifest.webmanifest, offline cache in public/sw.js. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="First Light" />
     <title>First Light</title>
     <!-- The type God's Eye View's panels are set in, and Rajdhani for the control bar's titles. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -295,6 +302,14 @@
     </div>
     <div id="hud-toast" role="status" aria-live="polite"></div>
 
+    <!-- The offline cache (public/sw.js). Not on localhost, so development always sees fresh files. -->
+    <script>
+      if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
+        });
+      }
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
