@@ -6,6 +6,7 @@ import { createFilterEngine } from './filters/engine';
 import { mountFilterPill } from './filter-pill';
 import { addHud } from './hud';
 import { addCameras } from './cameras';
+import { addCredits } from './credits';
 import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
 import { addClouds } from './clouds';
@@ -34,13 +35,15 @@ const map = new maplibregl.Map({
   pitch: 20,
   minZoom: 0.8,
   maxZoom: 18,
-  // The attribution is added below, in the bottom left corner.
+  // The attribution is added below; the credit line in the bottom left corner shows it.
   attributionControl: false,
   dragRotate: false,
   pitchWithRotate: false,
 });
-// Only the attribution the tile providers ask for, small and in the bottom left corner.
+// Collects the attribution the tile providers ask for. It is not drawn itself: the credit line
+// (src/credits.ts) shows "Powered by ..." and opens this text from "Data attribution".
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+const setCreditsLook = addCredits(map, current);
 map.touchZoomRotate.disableRotation();
 // The visual filters (FLIR, NVG, CRT, Noir, Anime) draw over the map's own canvas, after every map frame.
 const filters = createFilterEngine({
@@ -135,6 +138,7 @@ function markCurrent(): void {
   const value = document.createElement('b');
   value.textContent = CODENAMES[current];
   readout.replaceChildren(label, value);
+  setCreditsLook(current);
 }
 markCurrent();
 
