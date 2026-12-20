@@ -10,10 +10,10 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import './hud.css';
 import { createIntel } from './intel';
 
-type Key = 'planes' | 'wind' | 'temperature' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras' | 'iss';
+type Key = 'planes' | 'wind' | 'temperature' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras' | 'iss' | 'cyclones' | 'radio' | 'passes';
 type State = 'wait' | 'load' | 'ok' | 'fail';
 
-const KEYS = ['planes', 'wind', 'temperature', 'rain', 'clouds', 'bases', 'fuds', 'cameras', 'iss'] as const;
+const KEYS = ['planes', 'wind', 'temperature', 'rain', 'clouds', 'bases', 'fuds', 'cameras', 'iss', 'cyclones', 'radio', 'passes'] as const;
 const NAMES: Record<Key, string> = {
   planes: 'Aircraft',
   wind: 'Wind',
@@ -24,6 +24,9 @@ const NAMES: Record<Key, string> = {
   fuds: 'Former defense sites',
   cameras: 'Traffic cameras',
   iss: 'ISS',
+  cyclones: 'Cyclones',
+  radio: 'World radio',
+  passes: 'Sat passes',
 };
 const SOURCES: Record<Key, string> = {
   planes: 'adsb.fi / adsb.lol',
@@ -35,9 +38,12 @@ const SOURCES: Record<Key, string> = {
   fuds: 'USACE FUDS',
   cameras: 'NDOT / Caltrans / NYC DOT',
   iss: 'wheretheiss.at',
+  cyclones: 'GDACS',
+  radio: 'Radio Browser',
+  passes: 'CelesTrak / SatNOGS',
 };
 /** The heading that opens each group of rows, above the first layer in it. */
-const GROUPS: Partial<Record<Key, string>> = { planes: 'Air traffic', wind: 'Weather', bases: 'Defense sites', cameras: 'Cameras', iss: 'Space' };
+const GROUPS: Partial<Record<Key, string>> = { planes: 'Air traffic', wind: 'Weather', bases: 'Defense sites', cameras: 'Cameras', iss: 'Space', cyclones: 'Hazards', radio: 'Explore' };
 const KINDS = [
   ['commercial_flights', 'Airline', '#ffffff'],
   ['private_flights', 'Private', '#ffd700'],
@@ -58,9 +64,21 @@ const ICONS: Record<Key, string> = {
     '<path d="M3 7h12v10H3zM15 10.5l6-3v9l-6-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7" cy="11" r="1.4" fill="currentColor"/>',
   // A dashed property line around a warning mark.
   iss: '<path d="M10 9l2-2 2 2-2 2zM3 12l5-3 1 1-5 3zM20 12l-5-3-1 1 5 3zM8 16l1 1-4 2zM16 16l-1 1 4 2z"/><circle cx="12" cy="15" r="1.6"/>',
+  // A hurricane swirl.
+  cyclones:
+    '<path d="M12 12m-1.6 0a1.600 1.600 0 1 0 3.200 0a1.600 1.600 0 1 0-3.200 0M12 4.500c4 0 7 2.800 7 6M12 19.500c-4 0-7-2.800-7-6M5 13.500c0-4 3-7.500 7.500-7.500M19 10.500c0 4-3 7.500-7.500 7.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  // A radio with an antenna.
+  radio:
+    '<path d="M4 9h16v10H4zM8 9l8-5.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="9" cy="14" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14.500 12.500h3M14.500 15.500h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  // A satellite's arc over the horizon.
+  passes:
+    '<path d="M3 18c3-8 15-8 18 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 2.500"/><path d="M11 6l1.500-1.500L14 6l-1.500 1.500zM7.500 8.500l3 1-1 1-3-1zM17.500 8.500l-3 1 1 1 3-1z"/>',
   fuds:
     '<path d="M4 7l8-4 8 4v10l-8 4-8-4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="3 2.4"/><path d="M12 8.5v4.5M12 15.6v.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
 };
+
+/** What each layer's count counts, where it is not sites. */
+const UNITS: Partial<Record<Key, string>> = { cameras: 'cameras', cyclones: 'storms', radio: 'stations', passes: 'passes' };
 
 /** One value for every layer. */
 const blank = <T>(value: T) => Object.fromEntries(KEYS.map(key => [key, value])) as Record<Key, T>;
@@ -201,7 +219,7 @@ export function addHud(map: MapLibreMap): void {
                       ? 'Imagery current'
                       : key === 'iss'
                         ? 'Refreshed every 30 min'
-                        : `${(counts[key] ?? 0).toLocaleString('en-US')} ${key === 'cameras' ? 'cameras' : 'sites'}`;
+                        : `${(counts[key] ?? 0).toLocaleString('en-US')} ${UNITS[key] ?? 'sites'}`;
       info.textContent = text;
       info.hidden = !text;
       // A quiet row stays quiet while its layer is off.
@@ -267,7 +285,7 @@ export function addHud(map: MapLibreMap): void {
   // Temperature, Rain, Clouds and the defense layers draw through the map, so they report their own state.
   window.addEventListener('layer-status', event => {
     const { key, state: next, count } = (event as CustomEvent<{ key: Key; state: State; count?: number }>).detail;
-    if (key !== 'temperature' && key !== 'rain' && key !== 'clouds' && key !== 'bases' && key !== 'fuds' && key !== 'cameras' && key !== 'iss') return;
+    if (key !== 'temperature' && key !== 'rain' && key !== 'clouds' && key !== 'bases' && key !== 'fuds' && key !== 'cameras' && key !== 'iss' && key !== 'cyclones' && key !== 'radio' && key !== 'passes') return;
     state[key] = next;
     if (typeof count === 'number') counts[key] = count;
     if (next === 'load') delete at[key];

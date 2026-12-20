@@ -3,6 +3,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { addHud } from './hud';
 import { addCameras } from './cameras';
+import { addCyclones } from './cyclones';
+import { addPasses, addRadio } from './explore';
 import { addClouds } from './clouds';
 import { addFarTiles } from './far-tiles';
 import { addMission } from './mission';
@@ -45,6 +47,9 @@ addTemperature(map);
 addBases(map);
 addFuds(map);
 addIss(map);
+addCyclones(map);
+addRadio(map);
+addPasses(map);
 addCameras(map);
 addMission(planes3d);
 // The distant ground in the 3D view: softer, and loaded further out.

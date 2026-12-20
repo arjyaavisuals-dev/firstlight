@@ -12,6 +12,7 @@
   "dependencies": {
     "hls.js": "1.6.16",
     "maplibre-gl": "5.1.0",
+    "satellite.js": "7.0.0",
     "three": "0.187.0"
   },
   "devDependencies": {

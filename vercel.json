@@ -14,7 +14,10 @@
     "api/cameras.ts": { "maxDuration": 30 },
     "api/cameras-korea.ts": { "maxDuration": 15 },
     "api/camera-image.ts": { "maxDuration": 15 },
-    "api/camera-stream.ts": { "maxDuration": 15 }
+    "api/camera-stream.ts": { "maxDuration": 15 },
+    "api/cyclones.ts": { "maxDuration": 30 },
+    "api/radio.ts": { "maxDuration": 30 },
+    "api/passes.ts": { "maxDuration": 30 }
   },
   "headers": [
     {
