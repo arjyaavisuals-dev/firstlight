@@ -96,6 +96,10 @@
       "destination": "/api/explore?layer=passes"
     },
     {
+      "source": "/api/weather",
+      "destination": "/api/explore?layer=weather"
+    },
+    {
       "source": "/api/camera-image",
       "destination": "/api/camera?kind=image"
     },

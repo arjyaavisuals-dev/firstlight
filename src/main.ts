@@ -17,6 +17,7 @@ import { addRain } from './rain';
 import { addBases, addFuds } from './sites';
 import { addIss } from './iss';
 import { addTemperature } from './temperature';
+import { addWeather } from './weather/weather';
 import { addWind } from './wind';
 import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
 import { LOOK_ICONS } from './look-icons';
@@ -59,6 +60,8 @@ addWind(map);
 addRain(map);
 addClouds(map);
 addTemperature(map);
+// The Weather section: radar, lightning and satellite infrared, their time controls and the panel on the right.
+addWeather(map);
 addBases(map);
 addFuds(map);
 addIss(map);
