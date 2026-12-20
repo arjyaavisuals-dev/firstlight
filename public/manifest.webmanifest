@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "First Light",
+  "short_name": "First Light",
+  "description": "Open source intelligence on a live globe: flights, weather, satellites and more.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#02020a",
+  "theme_color": "#02020a",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
