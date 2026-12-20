@@ -1,5 +1,4 @@
-// The filter pill: one small swatch per filter, drawn in the colours of the look it switches on.
-// The chosen filter opens up to show its name. The glass is in pill.css.
+// The filter pill: one name per filter. The chosen one sits on a glass lens. The glass is in pill.css.
 import { FILTER_LABELS, FILTER_ORDER, FILTER_TITLES, type FilterId } from './filters/registry';
 
 type Switch = { readonly supported: boolean; get(): FilterId; set(id: FilterId): void };
@@ -20,15 +19,11 @@ export function mountFilterPill(root: HTMLElement, engine: Switch): void {
     item.setAttribute('role', 'radio');
     item.title = FILTER_TITLES[id];
 
-    const chip = document.createElement('span');
-    chip.className = 'fp-chip';
-    chip.setAttribute('aria-hidden', 'true');
-
     const name = document.createElement('span');
     name.className = 'fp-name';
     name.textContent = FILTER_LABELS[id];
 
-    item.append(chip, name);
+    item.append(name);
     item.addEventListener('click', () => {
       engine.set(id);
       mark(id);
