@@ -1,7 +1,7 @@
 // The next passes of a few well-known satellites over ?lat=&lng=, for the Sat passes
 // layer. Orbit elements come from CelesTrak, with SatNOGS as the second source (no key).
 // Ported from Aegis Martin (MIT License): src/app/api/explore/passes/route.ts.
-import { nextPasses } from './_passes';
+import { nextPasses } from './_passes.js';
 
 const SATELLITES = [
   { id: 25544, name: 'International Space Station' },

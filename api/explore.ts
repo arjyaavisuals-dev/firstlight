@@ -1,8 +1,8 @@
 // One function for the Cyclones, World radio and Sat passes feeds, so the project stays
 // within Vercel's Hobby limit of 12 functions. vercel.json rewrites /api/cyclones,
 // /api/radio and /api/passes here with ?layer=; the handlers live in the _ files.
-import { GET as cyclones } from './_cyclones';
-import { GET as radio } from './_radio';
+import { GET as cyclones } from './_cyclones.js';
+import { GET as radio } from './_radio.js';
 
 async function route(request: Request) {
   const url = new URL(request.url, 'http://localhost');
@@ -12,7 +12,7 @@ async function route(request: Request) {
   if (layer === 'radio') return radio();
   if (layer === 'passes') {
     // Loaded only here, so a problem with satellite.js cannot take the other two layers down.
-    const { GET: passes } = await import('./_passes-route');
+    const { GET: passes } = await import('./_passes-route.js');
     return passes(request);
   }
   return Response.json({ error: 'Unknown layer' }, { status: 404 });

@@ -1,8 +1,8 @@
 // The tropical cyclones for the Cyclones layer: each current storm's track, forecast
 // cone and positions, from GDACS (no key). Ported from Aegis Martin (MIT License):
 // src/app/api/hazards/cyclones/route.ts.
-import { currentStorms, stormFeatures } from './_hazards';
-import { stealthFetch } from './_stealth-fetch';
+import { currentStorms, stormFeatures } from './_hazards.js';
+import { stealthFetch } from './_stealth-fetch.js';
 
 async function json(url: string): Promise<unknown> {
   const res = await stealthFetch(url, { signal: AbortSignal.timeout(15_000) });
