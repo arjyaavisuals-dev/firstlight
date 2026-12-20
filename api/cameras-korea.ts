@@ -56,7 +56,7 @@ async function seoul(): Promise<Camera[]> {
       road: '',
       lat,
       lng,
-      video: `/api/camera-stream?src=seoul&cam=${id}`,
+      video: `/api/camera?kind=stream&src=seoul&cam=${id}`,
       code: `SEOUL ${id.padStart(4, '0')}`,
     });
   }

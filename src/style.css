@@ -162,7 +162,7 @@ body {
 }
 
 /* The Planes on/off button. */
-#planes {
+body > #planes {
   position: fixed;
   top: calc(20px + env(safe-area-inset-top, 0px));
   right: calc(16px + env(safe-area-inset-right, 0px));
@@ -179,13 +179,13 @@ body {
   cursor: pointer;
 }
 
-#planes[aria-pressed='true'] {
+body > #planes[aria-pressed='true'] {
   background: #d4af37;
   color: #0a0a0f;
 }
 
 /* The Wind on/off button, under Planes. */
-#wind {
+body > #wind {
   position: fixed;
   top: calc(64px + env(safe-area-inset-top, 0px));
   right: calc(16px + env(safe-area-inset-right, 0px));
@@ -202,7 +202,7 @@ body {
   cursor: pointer;
 }
 
-#wind[aria-pressed='true'] {
+body > #wind[aria-pressed='true'] {
   background: #d4af37;
   color: #0a0a0f;
 }

@@ -90,7 +90,7 @@ export function addCyclones(map: MapLibreMap): void {
   async function load(): Promise<void> {
     window.clearTimeout(timer);
     try {
-      const res = await fetch('/api/cyclones', { signal: AbortSignal.timeout(30_000) });
+      const res = await fetch('/api/explore?layer=cyclones', { signal: AbortSignal.timeout(30_000) });
       if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json()) as GeoJSON.FeatureCollection & { storms?: number };
       if (!Array.isArray(body.features)) throw new Error('bad feed');

@@ -4,7 +4,7 @@
 import { GET as cyclones } from './_cyclones';
 import { GET as radio } from './_radio';
 
-export async function GET(request: Request) {
+async function route(request: Request) {
   const url = new URL(request.url, 'http://localhost');
   // The rewrite adds ?layer=; the path itself also names the layer if it was dropped.
   const layer = url.searchParams.get('layer') ?? url.pathname.split('/').pop();
@@ -16,4 +16,13 @@ export async function GET(request: Request) {
     return passes(request);
   }
   return Response.json({ error: 'Unknown layer' }, { status: 404 });
+}
+
+export async function GET(request: Request) {
+  try {
+    return await route(request);
+  } catch (e) {
+    console.warn('[explore]', e);
+    return Response.json({ error: 'Layer failed', detail: String(e) }, { status: 500 });
+  }
 }

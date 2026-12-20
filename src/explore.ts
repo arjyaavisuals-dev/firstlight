@@ -123,7 +123,7 @@ export function addRadio(map: MapLibreMap): void {
   async function load(): Promise<void> {
     window.clearTimeout(timer);
     try {
-      const res = await fetch('/api/radio', { signal: AbortSignal.timeout(30_000) });
+      const res = await fetch('/api/explore?layer=radio', { signal: AbortSignal.timeout(30_000) });
       if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json()) as GeoJSON.FeatureCollection;
       if (!Array.isArray(body.features) || !body.features.length) throw new Error('no stations');
@@ -260,7 +260,7 @@ export function addPasses(map: MapLibreMap): void {
     rows.replaceChildren(div('am-msg', 'Loading…'));
     report('passes', 'load');
     try {
-      const res = await fetch(`/api/passes?lat=${place.lat}&lng=${place.lng}`, { signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(`/api/explore?layer=passes&lat=${place.lat}&lng=${place.lng}`, { signal: AbortSignal.timeout(30_000) });
       if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json()) as { passes: PassRow[] };
       if (mineRun !== run) return;
