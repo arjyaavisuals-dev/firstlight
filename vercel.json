@@ -5,28 +5,77 @@
   "buildCommand": "vite build",
   "outputDirectory": "dist",
   "functions": {
-    "api/flights.ts": { "maxDuration": 60 },
-    "api/flight-route.ts": { "maxDuration": 15 },
-    "api/temperature.ts": { "maxDuration": 60 },
-    "api/bases.ts": { "maxDuration": 30 },
-    "api/fuds.ts": { "maxDuration": 30 },
-    "api/iss.ts": { "maxDuration": 15 },
-    "api/cameras.ts": { "maxDuration": 30 },
-    "api/cameras-korea.ts": { "maxDuration": 15 },
-    "api/camera-image.ts": { "maxDuration": 15 },
-    "api/camera-stream.ts": { "maxDuration": 15 },
-    "api/cyclones.ts": { "maxDuration": 30 },
-    "api/radio.ts": { "maxDuration": 30 },
-    "api/passes.ts": { "maxDuration": 30 }
+    "api/flights.ts": {
+      "maxDuration": 60
+    },
+    "api/flight-route.ts": {
+      "maxDuration": 15
+    },
+    "api/temperature.ts": {
+      "maxDuration": 60
+    },
+    "api/bases.ts": {
+      "maxDuration": 30
+    },
+    "api/fuds.ts": {
+      "maxDuration": 30
+    },
+    "api/iss.ts": {
+      "maxDuration": 15
+    },
+    "api/cameras.ts": {
+      "maxDuration": 30
+    },
+    "api/cameras-korea.ts": {
+      "maxDuration": 15
+    },
+    "api/explore.ts": {
+      "maxDuration": 30
+    },
+    "api/camera.ts": {
+      "maxDuration": 15
+    }
   },
   "headers": [
     {
       "source": "/universe.jpg",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
     },
     {
       "source": "/assets/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/cyclones",
+      "destination": "/api/explore?layer=cyclones"
+    },
+    {
+      "source": "/api/radio",
+      "destination": "/api/explore?layer=radio"
+    },
+    {
+      "source": "/api/passes",
+      "destination": "/api/explore?layer=passes"
+    },
+    {
+      "source": "/api/camera-image",
+      "destination": "/api/camera?kind=image"
+    },
+    {
+      "source": "/api/camera-stream",
+      "destination": "/api/camera?kind=stream"
     }
   ]
 }
