@@ -1,5 +1,6 @@
 // The filter pill: one name per filter. The chosen one sits on a glass lens. The glass is in pill.css.
 import { FILTER_LABELS, FILTER_ORDER, FILTER_TITLES, type FilterId } from './filters/registry';
+import { mountStyleIndicator } from './style-indicator';
 
 type Switch = { readonly supported: boolean; get(): FilterId; set(id: FilterId): void };
 
@@ -10,6 +11,8 @@ export function mountFilterPill(root: HTMLElement, engine: Switch): void {
   }
   root.setAttribute('role', 'radiogroup');
   root.setAttribute('aria-label', 'Visual filter');
+  // The ACTIVE STYLE readout in the top right corner follows the chosen filter.
+  const showStyle = mountStyleIndicator(FILTER_LABELS[engine.get()]);
 
   const items = FILTER_ORDER.map(id => {
     const item = document.createElement('button');
@@ -46,6 +49,7 @@ export function mountFilterPill(root: HTMLElement, engine: Switch): void {
       item.setAttribute('aria-checked', String(on));
       item.tabIndex = on ? 0 : -1;
     }
+    showStyle(FILTER_LABELS[current]);
   }
 
   root.replaceChildren(...items.map(({ item }) => item));
