@@ -42,7 +42,7 @@ async function elements(): Promise<Tle[]> {
 }
 
 export async function GET(request: Request) {
-  const query = new URL(request.url).searchParams;
+  const query = new URL(request.url, 'http://localhost').searchParams;
   const lat = Number(query.get('lat') || NaN);
   const lng = Number(query.get('lng') || NaN);
   if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) {

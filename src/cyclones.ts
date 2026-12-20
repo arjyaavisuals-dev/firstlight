@@ -4,14 +4,16 @@
 //
 // An ordinary MapLibre layer over the globe, put back after a look change and refreshed
 // every ten minutes. A click on a position opens a small card with the storm's name and alert.
-import { Popup, type GeoJSONSource, type LayerSpecification, type Map as MapLibreMap } from 'maplibre-gl';
-import './sites.css';
+import type { Popup } from 'maplibre-gl';
+import { type GeoJSONSource, type LayerSpecification, type Map as MapLibreMap } from 'maplibre-gl';
+import './explore.css';
+import { openPopup, statusChip } from './am-ui';
 import type { SignalState } from './temperature-legend';
 
 const SOURCE = 'cyclones';
 const REFRESH_MS = 10 * 60_000;
 const RETRY_MS = 30_000;
-const REACH = 8;
+const chip = statusChip('Cyclones');
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 const LAYERS: LayerSpecification[] = [
@@ -98,11 +100,13 @@ export function addCyclones(map: MapLibreMap): void {
       if (!on) return;
       ensure();
       (map.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(data);
+      chip.set(storms ? `${storms} active` : 'none active now');
       report('ok');
       timer = window.setTimeout(() => void load(), REFRESH_MS);
     } catch (e) {
       console.warn('[cyclones]', e);
       if (!on) return;
+      chip.set('unavailable, retrying');
       report('fail');
       timer = window.setTimeout(() => void load(), RETRY_MS);
     }
@@ -110,6 +114,7 @@ export function addCyclones(map: MapLibreMap): void {
 
   function start(): void {
     if (!loaded) report('load');
+    chip.set(loaded ? (storms ? `${storms} active` : 'none active now') : 'loading…');
     ensure();
     void load();
   }
@@ -122,16 +127,9 @@ export function addCyclones(map: MapLibreMap): void {
     remove();
   }
 
-  const pick = (point: { x: number; y: number }) => {
-    if (!map.getLayer('cyclone-position')) return undefined;
-    return map.queryRenderedFeatures(
-      [
-        [point.x - REACH, point.y - REACH],
-        [point.x + REACH, point.y + REACH],
-      ] as [[number, number], [number, number]],
-      { layers: ['cyclone-position'] },
-    )[0];
-  };
+  // The popup opens on the exact point clicked, as in Aegis Martin.
+  const pick = (point: { x: number; y: number }) =>
+    map.getLayer('cyclone-position') ? map.queryRenderedFeatures([point.x, point.y], { layers: ['cyclone-position'] })[0] : undefined;
 
   map.once('style.load', () => {
     ready = true;
@@ -157,22 +155,12 @@ export function addCyclones(map: MapLibreMap): void {
     const feature = pick(e.point);
     if (!feature || feature.geometry.type !== 'Point') return;
     const p = (feature.properties ?? {}) as Record<string, string>;
-    // Built from text nodes: nothing from the feed is ever read as markup.
-    const el = document.createElement('div');
-    const head = document.createElement('b');
-    head.textContent = p.name || 'Tropical cyclone';
-    el.append(head);
-    for (const line of [p.alert && `Alert: ${p.alert}`, p.severity, p.time && `Track time: ${p.time} UTC`, 'Source: GDACS']) {
-      if (!line) continue;
-      const row = document.createElement('span');
-      row.textContent = line;
-      el.append(row);
-    }
-    card?.remove();
-    card = new Popup({ closeButton: false, closeOnMove: false, className: 'site-popup', maxWidth: '240px', offset: 10 })
-      .setLngLat(feature.geometry.coordinates as [number, number])
-      .setDOMContent(el)
-      .addTo(map);
+    card = openPopup(
+      map,
+      [e.lngLat.lng, e.lngLat.lat],
+      [p.name, `Alert: ${p.alert}`, p.severity, p.time && `Track time: ${p.time} UTC`, 'Source: GDACS'],
+      card,
+    );
   });
 
   const button = document.createElement('button');
@@ -183,6 +171,8 @@ export function addCyclones(map: MapLibreMap): void {
   button.addEventListener('click', () => {
     on = !on;
     button.setAttribute('aria-pressed', String(on));
+    chip.show(on);
+    if (on) chip.set('loading…');
     if (!ready) return;
     if (on) start();
     else stop();

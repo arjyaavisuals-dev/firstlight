@@ -5,7 +5,8 @@ import { GET as image } from './_camera-image';
 import { GET as stream } from './_camera-stream';
 
 export async function GET(request: Request) {
-  const kind = new URL(request.url).searchParams.get('kind');
+  const url = new URL(request.url, 'http://localhost');
+  const kind = url.searchParams.get('kind') ?? url.pathname.split('/').pop()?.replace('camera-', '');
   if (kind === 'image') return image(request);
   if (kind === 'stream') return stream(request);
   return new Response('Unknown camera request', { status: 404 });

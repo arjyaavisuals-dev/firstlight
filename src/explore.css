@@ -1,135 +1,229 @@
-/* The World radio player and the Satellite passes list. */
+/* The Cyclones chip, the World radio player, the Satellite passes list and the click popup:
+   Aegis Martin's values (MIT License), from its Tailwind classes and globals.css. */
 
-.explore-panel {
+/* Status chips: top-16, centred, 10px mono, 0.16em, uppercase, white/70 on black/60. */
+.am-chips {
   position: fixed;
   z-index: 45;
-  padding: 10px 12px;
-  border: 1px solid rgba(130, 190, 215, 0.25);
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(12, 22, 32, 0.95), rgba(5, 10, 17, 0.95));
-  backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 0 rgba(190, 235, 250, 0.07), 0 12px 28px rgba(0, 0, 0, 0.5);
-  color: rgba(150, 180, 195, 0.9);
-  font: 500 11px/1.5 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
-  letter-spacing: 0.04em;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  font: 10px/1.5 'JetBrains Mono', 'Courier New', monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.7);
 }
 
-.explore-panel[hidden] {
+.am-chips span {
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 2px 8px;
+}
+
+.am-chips span[hidden] {
   display: none;
 }
 
-.radio-panel {
+/* Popups: no background of their own, no tip, the box carries the look. */
+.am-popup .maplibregl-popup-content {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.am-popup .maplibregl-popup-tip {
+  display: none !important;
+}
+
+.am-popup .maplibregl-popup-close-button {
+  color: #5c5a54 !important;
+  font-size: 16px !important;
+  padding: 4px 8px !important;
+}
+
+.am-popup .maplibregl-popup-close-button:hover {
+  color: #d4af37 !important;
+  background: none;
+}
+
+.am-popup-box {
+  font: 11px monospace;
+  background: rgba(8, 8, 14, 0.94);
+  color: #e8eaed;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  padding: 10px 30px 10px 12px;
+}
+
+/* Panels: rounded-xl border border-white/10 bg-black/80 p-3 font-mono text-[11px] text-white/80. */
+.am-panel {
+  position: fixed;
+  z-index: 45;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.8);
+  padding: 12px;
+  font: 11px/1.5 'JetBrains Mono', 'Courier New', monospace;
+  color: rgba(255, 255, 255, 0.8);
+  pointer-events: auto;
+}
+
+.am-panel[hidden] {
+  display: none;
+}
+
+.am-panel button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.am-radio {
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  bottom: 150px;
   transform: translateX(-50%);
-  width: 300px;
+  width: 280px;
   max-width: 88vw;
 }
 
-.passes-panel {
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  width: 260px;
+.am-passes {
+  right: 64px;
+  top: 96px;
+  width: 250px;
   max-width: 70vw;
-  max-height: 55vh;
+  max-height: calc(100vh - 260px);
   overflow-y: auto;
 }
 
-.explore-title {
-  font-size: 10px;
+.am-head {
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(150, 180, 195, 0.7);
+  color: rgba(255, 255, 255, 0.5);
 }
 
-.explore-now {
+.am-line {
+  margin-top: 4px;
+}
+
+.am-dim {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.am-now {
   margin-top: 4px;
   overflow: hidden;
-  color: #e3eef2;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: #fff;
 }
 
-.explore-now:empty {
-  display: none;
-}
-
-.explore-hint {
-  margin-top: 4px;
-  color: rgba(150, 180, 195, 0.6);
-}
-
-.explore-panel audio {
+.am-radio audio {
+  display: block;
+  margin-top: 8px;
   width: 100%;
   height: 32px;
-  margin-top: 8px;
 }
 
-.explore-panel audio[hidden] {
+.am-radio audio[hidden] {
   display: none;
 }
 
-.explore-list {
-  max-height: 140px;
+.am-list {
   margin: 8px 0 0;
   padding: 0;
+  max-height: 140px;
   overflow-y: auto;
   list-style: none;
 }
 
-.explore-list button,
-.explore-actions button {
-  font: inherit;
-  letter-spacing: inherit;
-  color: #e3eef2;
-  cursor: pointer;
-}
-
-.explore-list button {
+.am-list button {
   display: block;
   width: 100%;
-  padding: 6px 4px;
   overflow: hidden;
-  border: 0;
-  border-radius: 6px;
-  background: none;
+  border-radius: 4px;
+  padding: 6px 4px;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.explore-list button span {
-  color: rgba(150, 180, 195, 0.6);
+.am-list button span {
+  color: rgba(255, 255, 255, 0.4);
 }
 
-.explore-list button:hover,
-.explore-actions button:hover {
+.am-list button:hover,
+.am-actions button:hover {
   background: rgba(255, 255, 255, 0.1);
 }
 
-.explore-actions {
+.am-actions {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   margin-top: 8px;
 }
 
-.explore-actions button {
-  padding: 4px 8px;
+.am-actions button {
+  border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 6px;
-  background: none;
+  padding: 4px 8px;
 }
 
-.explore-pass {
+.am-msg {
   margin-top: 8px;
-  padding-top: 6px;
+}
+
+.am-pass {
+  margin-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 6px;
 }
 
-.explore-pass-name {
-  color: #e3eef2;
+.am-pass-name {
+  color: #fff;
 }
 
-.explore-visible {
+.am-pass-from {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.am-pass-visible {
   color: #4dd98a;
+}
+
+/* .styled-scrollbar, with the default theme's gold. */
+.am-list,
+.am-passes {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.2) transparent;
+}
+
+.am-list::-webkit-scrollbar,
+.am-passes::-webkit-scrollbar {
+  width: 3px;
+}
+
+.am-list::-webkit-scrollbar-track,
+.am-passes::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.am-list::-webkit-scrollbar-thumb,
+.am-passes::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.2);
+  border-radius: 10px;
+}
+
+.am-list::-webkit-scrollbar-thumb:hover,
+.am-passes::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 55, 0.4);
 }

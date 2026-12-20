@@ -1,5 +1,5 @@
 // Two layers from Aegis Martin's Explore group (MIT License):
-// src/components/ExploreLayers.tsx.
+// src/components/ExploreLayers.tsx, with its sizes, colours and wording.
 //
 // World radio: a purple dot for each geolocated internet radio station (api/radio.ts).
 // Tap dots and a small player lists the stations there. Sat passes: when the ISS,
@@ -8,6 +8,7 @@ import type { LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import './explore.css';
 import type { SignalState } from './temperature-legend';
 
+const REFRESH_MS = 30 * 60_000;
 const RETRY_MS = 30_000;
 
 type Station = { id: string; name: string; url: string; country: string; tags: string };
@@ -31,18 +32,18 @@ function layerButton(id: string, label: string, toggle: (on: boolean) => void): 
   document.body.append(button);
 }
 
-/** A panel built from text nodes: nothing from a feed is ever read as markup. */
+/** A panel; everything in it is built from text nodes, so feed text is never read as markup. */
 function panel(className: string): HTMLElement {
   const el = document.createElement('section');
-  el.className = `explore-panel ${className}`;
+  el.className = `am-panel ${className}`;
   el.hidden = true;
   document.body.append(el);
   return el;
 }
 
-const line = (className: string, text: string): HTMLElement => {
+const div = (className: string, text = ''): HTMLDivElement => {
   const el = document.createElement('div');
-  el.className = className;
+  if (className) el.className = className;
   el.textContent = text;
   return el;
 };
@@ -53,41 +54,44 @@ const RADIO_LAYER: LayerSpecification = {
   id: 'radio-dot',
   type: 'circle',
   source: 'radio',
-  paint: {
-    'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 2.2, 6, 4, 10, 6],
-    'circle-color': '#b388ff',
-    'circle-stroke-width': 1,
-    'circle-stroke-color': '#06060c',
-  },
+  paint: { 'circle-radius': 4, 'circle-color': '#b388ff', 'circle-stroke-width': 1, 'circle-stroke-color': '#06060c' },
 };
 
 export function addRadio(map: MapLibreMap): void {
   let on = false;
   let ready = false;
   let data: GeoJSON.FeatureCollection | null = null;
-  let loading = false;
+  let status = 'loading…';
   let timer = 0;
 
-  const box = panel('radio-panel');
-  const title = line('explore-title', 'World radio');
-  const now = line('explore-now', '');
+  const box = panel('am-radio');
+  const head = div('am-head');
+  const now = div('am-now');
+  now.hidden = true;
   const audio = document.createElement('audio');
   audio.controls = true;
   audio.hidden = true;
   const list = document.createElement('ul');
-  list.className = 'explore-list';
-  const hint = line('explore-hint', 'Tap a purple dot to hear stations there.');
-  box.append(title, now, audio, hint, list);
+  list.className = 'am-list';
+  list.hidden = true;
+  const hint = div('am-line am-dim', 'Tap a purple dot to hear stations there.');
+  box.append(head, now, audio, list, hint);
+
+  const heading = () => {
+    head.textContent = `World radio · ${status}${/^\d+$/.test(status) ? ' stations' : ''}`;
+  };
+  heading();
 
   const failed = (name: string) => {
     now.textContent = `Cannot play: ${name}`;
   };
   function play(station: Station): void {
+    now.hidden = false;
     now.textContent = `♪ ${station.name}`;
     audio.hidden = false;
     audio.src = station.url;
-    audio.play().catch(() => failed(station.name));
     audio.onerror = () => failed(station.name);
+    audio.play().catch(() => failed(station.name));
   }
 
   function ensure(): void {
@@ -117,37 +121,41 @@ export function addRadio(map: MapLibreMap): void {
   }
 
   async function load(): Promise<void> {
-    if (data) {
-      ensure();
-      report('radio', 'ok', data.features.length);
-      return;
-    }
-    if (loading) return;
-    loading = true;
+    window.clearTimeout(timer);
     try {
       const res = await fetch('/api/radio', { signal: AbortSignal.timeout(30_000) });
       if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json()) as GeoJSON.FeatureCollection;
       if (!Array.isArray(body.features) || !body.features.length) throw new Error('no stations');
       data = body;
-      if (on) {
-        ensure();
-        report('radio', 'ok', body.features.length);
-      }
+      status = String(body.features.length);
+      heading();
+      if (!on) return;
+      ensure();
+      (map.getSource('radio') as { setData(d: GeoJSON.FeatureCollection): void } | undefined)?.setData(body);
+      report('radio', 'ok', body.features.length);
+      timer = window.setTimeout(() => void load(), REFRESH_MS);
     } catch (e) {
       console.warn('[radio]', e);
-      if (on) {
-        report('radio', 'fail');
-        timer = window.setTimeout(() => void load(), RETRY_MS);
-      }
-    } finally {
-      loading = false;
+      if (!on) return;
+      status = 'unavailable, retrying';
+      heading();
+      report('radio', 'fail');
+      timer = window.setTimeout(() => void load(), RETRY_MS);
     }
+  }
+
+  function start(): void {
+    status = data ? String(data.features.length) : 'loading…';
+    heading();
+    if (!data) report('radio', 'load');
+    ensure();
+    void load();
   }
 
   map.once('style.load', () => {
     ready = true;
-    if (on) void load();
+    if (on) start();
   });
   map.on('style.load', () => {
     if (ready && on) ensure();
@@ -170,14 +178,15 @@ export function addRadio(map: MapLibreMap): void {
     if (!hits.length) return;
     const found = new Map(hits.map(h => [h.properties.id as string, h.properties as unknown as Station]));
     hint.hidden = true;
+    list.hidden = false;
     list.replaceChildren(
       ...[...found.values()].slice(0, 30).map(station => {
         const item = document.createElement('li');
         const pick = document.createElement('button');
         pick.type = 'button';
-        pick.textContent = station.name;
+        pick.append(`${station.name} `);
         const where = document.createElement('span');
-        where.textContent = ` ${[station.country, station.tags].filter(Boolean).join(' · ')}`;
+        where.textContent = [station.country, station.tags].filter(Boolean).join(' · ');
         pick.append(where);
         pick.addEventListener('click', () => play(station));
         item.append(pick);
@@ -191,8 +200,7 @@ export function addRadio(map: MapLibreMap): void {
     box.hidden = !on;
     if (!ready) return;
     if (on) {
-      report('radio', 'load');
-      void load();
+      start();
     } else {
       window.clearTimeout(timer);
       audio.pause();
@@ -208,10 +216,9 @@ export function addPasses(map: MapLibreMap): void {
   let place: { lat: number; lng: number; label: string } | null = null;
   let run = 0;
 
-  const box = panel('passes-panel');
-  const where = line('explore-hint', '');
-  const actions = document.createElement('div');
-  actions.className = 'explore-actions';
+  const box = panel('am-passes');
+  const where = div('am-line am-dim');
+  const actions = div('am-actions');
   const mine = document.createElement('button');
   mine.type = 'button';
   mine.textContent = 'My location';
@@ -220,7 +227,7 @@ export function addPasses(map: MapLibreMap): void {
   centre.textContent = 'Map centre';
   actions.append(mine, centre);
   const rows = document.createElement('div');
-  box.append(line('explore-title', 'Satellite passes · 48 h'), where, actions, rows);
+  box.append(div('am-head', 'Satellite passes · 48 h'), where, actions, rows);
 
   // One decimal place (about 10 km) is plenty for pass times, and is all that is sent.
   const at = (lat: number, lng: number, label: string) => {
@@ -235,8 +242,10 @@ export function addPasses(map: MapLibreMap): void {
     navigator.geolocation?.getCurrentPosition(
       p => at(p.coords.latitude, p.coords.longitude, 'My location'),
       () => {
-        where.textContent = 'Location not allowed, using map centre';
-        fromCentre();
+        if (place) {
+          place.label = 'Location not allowed, using map centre';
+          where.textContent = `${place.label} (${place.lat.toFixed(1)}, ${place.lng.toFixed(1)})`;
+        }
       },
     ),
   );
@@ -248,7 +257,7 @@ export function addPasses(map: MapLibreMap): void {
     if (!place) return;
     const mineRun = ++run;
     where.textContent = `${place.label} (${place.lat.toFixed(1)}, ${place.lng.toFixed(1)})`;
-    rows.replaceChildren(line('explore-hint', 'Loading…'));
+    rows.replaceChildren(div('am-msg', 'Loading…'));
     report('passes', 'load');
     try {
       const res = await fetch(`/api/passes?lat=${place.lat}&lng=${place.lng}`, { signal: AbortSignal.timeout(30_000) });
@@ -256,19 +265,18 @@ export function addPasses(map: MapLibreMap): void {
       const body = (await res.json()) as { passes: PassRow[] };
       if (mineRun !== run) return;
       if (!body.passes.length) {
-        rows.replaceChildren(line('explore-hint', 'No passes above 10° here.'));
+        rows.replaceChildren(div('am-msg', 'No passes above 10° here.'));
       } else {
         rows.replaceChildren(
           ...body.passes.map(r => {
-            const item = document.createElement('div');
-            item.className = 'explore-pass';
+            const item = div('am-pass');
             const minutes = Math.max(1, Math.round((Date.parse(r.end) - Date.parse(r.start)) / 60_000));
             item.append(
-              line('explore-pass-name', r.name),
-              line('', `${time(r.start)} · ${minutes} min`),
-              line('explore-hint', `From ${r.from} · up to ${r.maxElevation}°`),
+              div('am-pass-name', r.name),
+              div('', `${time(r.start)} · ${minutes} min`),
+              div('am-pass-from', `From ${r.from} · up to ${r.maxElevation}°`),
             );
-            if (r.visible) item.append(line('explore-visible', 'Visible to the eye, if clear'));
+            if (r.visible) item.append(div('am-pass-visible', 'Visible to the eye, if clear'));
             return item;
           }),
         );
@@ -277,7 +285,7 @@ export function addPasses(map: MapLibreMap): void {
     } catch (e) {
       console.warn('[passes]', e);
       if (mineRun !== run) return;
-      rows.replaceChildren(line('explore-hint', 'Orbit data unavailable.'));
+      rows.replaceChildren(div('am-msg', 'Orbit data unavailable.'));
       report('passes', 'fail');
     }
   }
