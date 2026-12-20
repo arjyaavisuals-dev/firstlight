@@ -4,6 +4,7 @@ import './style.css';
 import { addHud } from './hud';
 import { addCameras } from './cameras';
 import { addClouds } from './clouds';
+import { addFarTiles } from './far-tiles';
 import { addMission } from './mission';
 import { addPlanes } from './planes';
 import { plane3DIsFlat } from './plane-3d';
@@ -46,6 +47,8 @@ addFuds(map);
 addIss(map);
 addCameras(map);
 addMission(planes3d);
+// The distant ground in the 3D view: softer, and loaded further out.
+addFarTiles(map, plane3DIsFlat);
 
 // A new style comes in flat: make it a globe again (the 3D view keeps the map flat while it is open).
 map.on('style.load', () => map.setProjection({ type: plane3DIsFlat() ? 'mercator' : 'globe' }));
