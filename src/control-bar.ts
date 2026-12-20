@@ -25,6 +25,11 @@ const DESIGN_WIDTH = 1040;
 const DESIGN_HEIGHT = 220;
 /** On a wide screen the bar takes this share of the screen width (matches the reference). */
 const BAR_WIDTH_SHARE = 0.3;
+/** On a tablet the bar is a little bigger. It takes this share at TABLET_WIDTH and below,
+ *  and eases back down to BAR_WIDTH_SHARE by DESKTOP_WIDTH. */
+const TABLET_BAR_WIDTH_SHARE = 0.5;
+const TABLET_WIDTH = 1024;
+const DESKTOP_WIDTH = 1440;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
@@ -147,11 +152,15 @@ export function mountControlBar(map: MapLibreMap, filters: Switch): void {
 
   /* ── Fit the 1040 by 220 bar to the screen ──────────────────────────────────── */
   const fit = () => {
+    const w = window.innerWidth;
+    // 0 on a tablet, 1 on a desktop, easing in between
+    const t = Math.max(0, Math.min(1, (w - TABLET_WIDTH) / (DESKTOP_WIDTH - TABLET_WIDTH)));
+    const share = TABLET_BAR_WIDTH_SHARE + (BAR_WIDTH_SHARE - TABLET_BAR_WIDTH_SHARE) * t;
     const scale = Math.min(
       1,
-      (window.innerWidth - 32) / DESIGN_WIDTH,
+      (w - 32) / DESIGN_WIDTH,
       (window.innerHeight - 32) / DESIGN_HEIGHT,
-      (window.innerWidth * BAR_WIDTH_SHARE) / DESIGN_WIDTH,
+      (w * share) / DESIGN_WIDTH,
     );
     document.documentElement.style.setProperty('--hud-scale', String(Math.max(0.32, scale)));
   };
