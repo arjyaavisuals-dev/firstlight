@@ -1,6 +1,6 @@
 # Earth
 
-A full-screen 3D globe with three looks and live plane, wind, temperature, rain and cloud layers.
+A full-screen 3D globe with three looks and live plane, wind, temperature, rain, cloud and weather layers.
 
 It turns slowly until you touch it. Drag to turn it, scroll or pinch to zoom.
 
@@ -86,6 +86,47 @@ Martin. Turn it on with the **Clouds** row in the Data layers panel; it starts
 off. The clouds thin out as you zoom in and are gone by street level. The
 browser fetches the imagery from NOAA itself, so this layer also works under
 `npm run dev`.
+
+## Weather
+
+The weather section of Bilawal-gods-eye, ported to this app (`src/weather/`). A
+**WEATHER** panel sits on the right, under the LIVE corner. It starts folded; **+**
+opens it. Its cards are the original's `.rail-card` design, copied as it is
+(`src/weather/weather.css`) so it can be redesigned later.
+
+- **Weather here**: the temperature, conditions, wind, humidity, cloud, rain and
+  pressure at the middle of the map, from Open-Meteo (free, keyless). It is read
+  when the map holds still, so a turning globe is read once you touch it, or press
+  **Read map centre**, which stops the turning.
+- **Rain radar · US**: NOAA MRMS radar reflectivity for the contiguous United
+  States, with its dBZ legend.
+- **Lightning density · 15 min**: NOAA/NWS lightning density over the Americas and
+  the Pacific, with its legend.
+- **Satellite clouds**: infrared imagery, GOES regional (North America, about 5
+  minutes) or the global hourly mosaic. **Clouds only** keeps just the bright, cold
+  cloud tops; the **Filter** slider sets how much, and **Full** shows the whole
+  image.
+
+Every card has its own ON/OFF, opacity (Soft or Vivid), coverage and source lines,
+and **View coverage**, which flies there. Radar and lightning fade with height as
+in the original: full across Country and Regional views, thinner outside, and never
+less than about half when switched on by hand. While a layer is on, a **Time** card
+gives step back and forward, play at 10, 20 or 40 minutes a second, and **Live**.
+All the layers move together, each showing the frame nearest that time.
+
+The imagery comes through `api/_weather.ts` (manifest and 256 px web-mercator
+tiles from NOAA nowCOAST). It is reached through `api/explore.ts` (`/api/weather`
+is rewritten there in `vercel.json`) so the project stays within the Hobby plan's 12
+functions. Like the planes, the layers need the Vercel deployment or `vercel dev`,
+not plain `npm run dev`; the point readout works in both.
+
+What differs from the original: it draws on a Cesium globe with a world timeline, a
+Vue panel framework, Smart Layers and translations. Here the map is MapLibre, so
+the frames are raster tiles (`weather://` protocol), time is a small clock of its own
+(`weather-clock.ts`), the panel is plain DOM, and the text is English only. The
+original's whole-image and detail-window routes, host-supplied frame feeds, and
+Smart Layers' auto mode have no equivalent here yet; `setAutoManaged` is kept so
+they can be added.
 
 ## Traffic cameras
 

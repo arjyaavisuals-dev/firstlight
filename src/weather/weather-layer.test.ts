@@ -1,8 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createLocalWorldClock, createWeatherClock } from './weather-clock';
 import { createWeatherLayer } from './weather-layer';
 import type { WeatherRendering } from './weather-rendering';
 import type { WeatherFeed, WeatherSnapshot } from './weather-source';
+
+// The tests run in plain Node: the layer only needs a page that is visible and a window to send events to.
+beforeAll(() => {
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }));
+  vi.stubGlobal('window', new EventTarget());
+});
+afterAll(() => vi.unstubAllGlobals());
 
 const MIN = 60_000;
 const stamp = (minutesAgo: number) => new Date(Math.floor((Date.now() - minutesAgo * MIN) / MIN) * MIN).toISOString();
@@ -41,9 +48,9 @@ const fakeMap = () =>
     fitBounds: vi.fn(),
   }) as never;
 
-function setup(id = 'weather-radar') {
+function fakeRendering(): WeatherRendering & { shown: () => string | null } {
   let time: string | null = null;
-  const rendering: WeatherRendering = {
+  return {
     setFrame: vi.fn(async (_m, t) => {
       time = t;
       return true;
@@ -59,7 +66,12 @@ function setup(id = 'weather-radar') {
     updateSnapshot: vi.fn(),
     getDiagnostics: () => ({ time, loading: false, error: null }),
     destroy: vi.fn(),
+    shown: () => time,
   };
+}
+
+function setup(id = 'weather-radar') {
+  const rendering = fakeRendering();
   const times = [stamp(20), stamp(10), stamp(0)];
   const feed: WeatherFeed = { getSnapshot: vi.fn(async ({ product }) => snapshot(product, times)) };
   const world = createLocalWorldClock();
@@ -176,13 +188,19 @@ describe('the weather layer', () => {
     window.addEventListener('stop-spin', stop);
     const feed: WeatherFeed = { getSnapshot: async ({ product }) => snapshot(product, [stamp(0)]) };
     const clock = createWeatherClock({ world: createLocalWorldClock() });
-    const layer = createWeatherLayer({ map, feed, clock, createRendering: () => ({ setFrame: async () => true, prefetch: async () => {}, cancelPrefetch() {}, clear() {}, rehome() {}, setAlpha() {}, setHidden() {}, updateSnapshot() {}, getDiagnostics: () => ({ time: null, loading: false, error: null }), destroy() {} }) });
+    const layer = createWeatherLayer({ map, feed, clock, createRendering: () => fakeRendering() });
     layer.init();
     layer.enable();
     await layer.update();
     layer.setParams({ focus: true });
     expect(stop).toHaveBeenCalled();
-    expect((map as { fitBounds: ReturnType<typeof vi.fn> }).fitBounds).toHaveBeenCalledWith([[-130, 20], [-60, 55]], expect.objectContaining({ maxZoom: 6 }));
+    expect((map as { fitBounds: ReturnType<typeof vi.fn> }).fitBounds).toHaveBeenCalledWith(
+      [
+        [-130, 20],
+        [-60, 55],
+      ],
+      expect.objectContaining({ maxZoom: 6 }),
+    );
     window.removeEventListener('stop-spin', stop);
   });
 });
