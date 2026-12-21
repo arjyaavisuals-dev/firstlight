@@ -192,6 +192,16 @@
   cursor: pointer;
 }
 
+/* A row with too many choices for one line, as the formations are: four to a line. */
+#mission .ms-seg.ms-wrap {
+  flex-wrap: wrap;
+}
+
+#mission .ms-seg.ms-wrap button {
+  flex: 1 1 22%;
+  padding: 7px 2px;
+}
+
 #mission .ms-seg button:hover {
   color: var(--ink);
 }
@@ -199,6 +209,14 @@
 #mission .ms-seg button[aria-pressed='true'] {
   background: var(--gold);
   color: #17130a;
+}
+
+/* A line of small print under a control: how many aircraft the formation flies. */
+#mission .ms-note {
+  margin: -4px 0 0;
+  font: 500 10px/1.3 var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--faint);
 }
 
 #mission .ms-escort {
