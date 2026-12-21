@@ -172,7 +172,7 @@ const NIGHT_VECTOR_LAYERS: NightLayer[] = [
 /** How much of the night picture shows for a sun at this elevation: none by day, nearly all in the dark. */
 const nightShare = (el: number) => Math.min(0.95, Math.max(0, (-1 - el) / 11));
 
-// ── Terrain ─────────────────────────────────────────────────────────────────────────────
+// ── Terrain ────────────────────────────────────────────────────────────────────────────────────────────────
 // Elevation tiles (Mapzen's, on AWS: keyless and open) lift the ground into mountains and
 // valleys, with the imagery draped over them and a little hillshade to bring out the relief.
 const DEM_SOURCE = 'plane-3d-dem';
@@ -206,6 +206,9 @@ const clampDistance = (d: number) => Math.min(MAX_DISTANCE, Math.max(MIN_DISTANC
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const wrap180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 const ease = (dt: number, tau: number) => 1 - Math.exp(-Math.max(0, dt) / tau);
+
+/** How far behind its place, in slot sizes, an escort that joins a formation starts, and flies up from. */
+const JOIN_FROM_BEHIND = 3;
 
 /** The planes flying with the lead: the formation they hold, and for each its model, its paint (a CSS colour) and its height. */
 export type EscortSetup = {
@@ -591,8 +594,20 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
             leadSpanM: model?.spanM,
             escorts: setup.escorts.map(e => ({ lengthM: e.entry?.lengthM ?? PLACEHOLDER_LENGTH_M, spanM: e.entry?.spanM, stack: e.stack })),
           });
-          // A formation that has just been asked for starts formed; after that, a change is flown to, not jumped to.
-          if (escortMotion.length !== slots.length) escortMotion = slots.map(settled);
+          // A formation that has just been asked for starts formed. After that a change is flown to, not jumped to:
+          // a formation with more or fewer places keeps the planes already flying, which go to their new places, and
+          // each plane it adds comes up from behind.
+          if (escortMotion.length === 0) {
+            escortMotion = slots.map(settled);
+          } else if (escortMotion.length !== slots.length) {
+            const flying = escortMotion;
+            escortMotion = slots.map((s, i) => flying[i] ?? {
+              ...settled(s),
+              forwardM: s.forwardM - JOIN_FROM_BEHIND * unitM,
+              // One that is to fly in line with the lead starts beside it, so it does not come up through it.
+              rightM: s.rightM !== 0 ? s.rightM : 1.5 * unitM,
+            });
+          }
           escortMotion = escortMotion.map((m, i) => stepMotion(m, slots[i], unitM, dt));
           layer.setEscorts(escortMotion.map((m, i) => ({
             entry: setup.escorts[i].entry,
@@ -628,7 +643,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     if (on && state) raf = requestAnimationFrame(frame);
   };
 
-  // ── Free view: drag to turn, scroll or pinch to move in and out ────────────────────────────
+  // ── Free view: drag to turn, scroll or pinch to move in and out ───────────────────────────────────────────────────────────────
   const container = map.getCanvasContainer();
   const pointers = new Map<number, { x: number; y: number }>();
 
