@@ -12,6 +12,14 @@
       "sourceUrl": "https://skfb.ly/pQYWQ",
       "license": "CC BY 4.0",
       "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+    },
+    "airbus-a380-800": {
+      "title": "Airbus A380 - 800",
+      "author": "Nobilis 2",
+      "authorUrl": "https://sketchfab.com/nobilishornet2",
+      "sourceUrl": "https://skfb.ly/pIPz6",
+      "license": "CC BY 4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
     }
   },
   "types": {
@@ -242,6 +250,126 @@
       "lengthM": 68.3,
       "nose": "+z",
       "credit": "boeing-747-200"
+    },
+    "A306": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 54.1,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A310": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 46.7,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A318": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 31.4,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A319": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 33.8,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A19N": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 33.8,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A320": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 37.6,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A20N": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 37.6,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A321": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 44.5,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A21N": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 44.5,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A332": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 58.8,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A333": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 63.7,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A338": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 58.8,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A339": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 63.7,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A342": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 59.4,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A343": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 63.7,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A345": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 75.4,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A346": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 75.3,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A359": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 66.8,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A35K": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 73.8,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
+    },
+    "A388": {
+      "file": "airbus_a380_-_800.glb",
+      "lengthM": 72.7,
+      "nose": "+z",
+      "credit": "airbus-a380-800"
     },
     "C17": {
       "file": "c-17_globemaster_iii__low_poly_3d_aircraft.glb",

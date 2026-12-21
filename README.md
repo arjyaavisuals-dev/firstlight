@@ -48,6 +48,11 @@ Every civil Boeing jet (707 to 787, listed in the manifest) uses the model
 on the map while the model is drawn, and the full credits for every model are in
 `public/models/aircraft/README.md`.
 
+Every Airbus airliner (A300 to A380, listed in the manifest) uses the model
+["Airbus A380 - 800"](https://skfb.ly/pIPz6) by Nobilis 2, licensed under
+[Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/). Its credit is shown
+on the map while the model is drawn.
+
 ## Temperature
 
 Current air temperature, 2 m above ground, as a smooth colour field over the

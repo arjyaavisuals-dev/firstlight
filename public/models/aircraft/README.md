@@ -47,3 +47,8 @@ the manifest when it opens.
   under [Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/). Used for every
   civil Boeing jet type in the manifest (707, 717, 727, 737, 747, 757, 767, 777, 787), each scaled to its own real length. The file is used as downloaded; the 3D view
   only scales it to the aircraft's length. The credit is also shown on the map while the model is drawn.
+- `airbus_a380_-_800.glb`: ["Airbus A380 - 800"](https://skfb.ly/pIPz6) by
+  [Nobilis 2](https://sketchfab.com/nobilishornet2) is licensed under
+  [Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/). Used for every
+  Airbus airliner type in the manifest (A300, A310, A318 to A321 and the neos, A330, A340, A350, A380), each scaled to its own real length. The file is used as downloaded; the 3D view
+  only scales it to the aircraft's length. The credit is also shown on the map while the model is drawn.
