@@ -6,18 +6,113 @@
 // by a share of how big they look, whichever models are chosen.
 import { MODEL_SCALE } from './plane-3d-camera';
 
-export type FormationId = 'vic' | 'abreast' | 'echelon-right' | 'echelon-left';
+export type FormationId =
+  | 'vic'
+  | 'abreast'
+  | 'echelon-right'
+  | 'echelon-left'
+  | 'cross'
+  | 'box'
+  | 'diamond'
+  | 'wedge'
+  | 'trail'
+  | 'line-abreast';
+
+/** The most planes that can fly with the lead. */
+export const MAX_ESCORTS = 4;
+
+/** A place in the formation, in units of the slot size: `forward` ahead of the lead's middle (negative is behind), `right` to starboard. `name` is what the escort in it is called. */
+type Slot = { forward: number; right: number; name: string };
+
+/**
+ * Each formation's places, in the order the escorts are numbered. The lead is always in the middle of the
+ * picture, at (0, 0); the first escort takes the first place, and so on.
+ */
+const SLOTS: Record<FormationId, readonly Slot[]> = {
+  // Both behind the lead, one off each wing.
+  vic: [
+    { forward: -0.8, right: -1, name: 'Left wing' },
+    { forward: -0.8, right: 1, name: 'Right wing' },
+  ],
+  // Level with the lead, one on each side.
+  abreast: [
+    { forward: 0, right: -1, name: 'Left' },
+    { forward: 0, right: 1, name: 'Right' },
+  ],
+  // Stepped back in a line off one wing.
+  'echelon-right': [
+    { forward: -0.8, right: 1, name: 'Right inner' },
+    { forward: -1.6, right: 2, name: 'Right outer' },
+  ],
+  'echelon-left': [
+    { forward: -0.8, right: -1, name: 'Left inner' },
+    { forward: -1.6, right: -2, name: 'Left outer' },
+  ],
+  // The lead in the middle with one plane ahead, one behind and one off each wing: five in all.
+  cross: [
+    { forward: 1, right: 0, name: 'Front' },
+    { forward: -1, right: 0, name: 'Back' },
+    { forward: 0, right: -1, name: 'Left' },
+    { forward: 0, right: 1, name: 'Right' },
+  ],
+  // One at each corner of a square round the lead.
+  box: [
+    { forward: 0.8, right: -1, name: 'Front left' },
+    { forward: 0.8, right: 1, name: 'Front right' },
+    { forward: -0.8, right: -1, name: 'Rear left' },
+    { forward: -0.8, right: 1, name: 'Rear right' },
+  ],
+  // The lead at the nose: a wing off each side behind it and one flying in its wake.
+  diamond: [
+    { forward: -0.8, right: -1, name: 'Left wing' },
+    { forward: -0.8, right: 1, name: 'Right wing' },
+    { forward: -1.6, right: 0, name: 'Trail' },
+  ],
+  // A vic with a second pair stepped back outside the first.
+  wedge: [
+    { forward: -0.8, right: -1, name: 'Inner left' },
+    { forward: -0.8, right: 1, name: 'Inner right' },
+    { forward: -1.6, right: -2, name: 'Outer left' },
+    { forward: -1.6, right: 2, name: 'Outer right' },
+  ],
+  // One behind another in the lead's wake.
+  trail: [
+    { forward: -1, right: 0, name: 'First astern' },
+    { forward: -2, right: 0, name: 'Second astern' },
+  ],
+  // All five in a row, wingtip to wingtip, the lead in the middle.
+  'line-abreast': [
+    { forward: 0, right: -1, name: 'Inner left' },
+    { forward: 0, right: 1, name: 'Inner right' },
+    { forward: 0, right: -2, name: 'Outer left' },
+    { forward: 0, right: 2, name: 'Outer right' },
+  ],
+};
 
 export const FORMATIONS: readonly { id: FormationId; label: string }[] = [
   { id: 'vic', label: 'Vic' },
   { id: 'abreast', label: 'Abreast' },
   { id: 'echelon-right', label: 'Echelon R' },
   { id: 'echelon-left', label: 'Echelon L' },
+  { id: 'cross', label: 'Cross' },
+  { id: 'box', label: 'Box' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'wedge', label: 'Wedge' },
+  { id: 'trail', label: 'Trail' },
+  { id: 'line-abreast', label: 'Line of 5' },
 ];
 
 export const DEFAULT_FORMATION: FormationId = 'vic';
 
 export const isFormationId = (v: unknown): v is FormationId => FORMATIONS.some(f => f.id === v);
+
+const slotsOf = (id: unknown): readonly Slot[] => SLOTS[isFormationId(id) ? id : DEFAULT_FORMATION];
+
+/** How many escorts a formation takes. */
+export const escortCount = (id: unknown): number => slotsOf(id).length;
+
+/** What each escort of a formation is called ("Front", "Left wing"), in the order they are numbered. */
+export const slotNames = (id: unknown): readonly string[] => slotsOf(id).map(s => s.name);
 
 /** An escort flying below the lead's level, on it, or above it. */
 export type Stack = -1 | 0 | 1;
@@ -29,19 +124,6 @@ export const STACKS: readonly { value: Stack; label: string }[] = [
 ];
 
 export const isStack = (v: unknown): v is Stack => v === -1 || v === 0 || v === 1;
-
-/** A place in the formation, in units of the slot size: `forward` ahead of the lead's middle (negative is behind), `right` to starboard. */
-type Slot = { forward: number; right: number };
-
-const SLOTS: Record<FormationId, readonly [Slot, Slot]> = {
-  // Both behind the lead, one off each wing.
-  vic: [{ forward: -0.8, right: -1 }, { forward: -0.8, right: 1 }],
-  // Level with the lead, one on each side.
-  abreast: [{ forward: 0, right: -1 }, { forward: 0, right: 1 }],
-  // Stepped back in a line off one wing.
-  'echelon-right': [{ forward: -0.8, right: 1 }, { forward: -1.6, right: 2 }],
-  'echelon-left': [{ forward: -0.8, right: -1 }, { forward: -1.6, right: -2 }],
-};
 
 /** How far apart the planes sit. Tight keeps wingtips clear of each other at 0.8 whichever models are drawn. */
 export const MIN_SPACING = 0.8;
@@ -79,7 +161,8 @@ export type SlotTarget = { forwardM: number; rightM: number; upM: number };
 
 /**
  * Where each escort belongs, in the lead's own frame (so the slots turn with the lead), and the slot
- * size those places are measured in. Lengths are the real ones; the result is in map metres.
+ * size those places are measured in. Lengths are the real ones; the result is in map metres. A formation
+ * with fewer places than escorts leaves the rest out; one with more places than escorts leaves places empty.
  */
 export function slotTargets(o: {
   formation: FormationId;
@@ -89,7 +172,7 @@ export function slotTargets(o: {
   leadSpanM?: number;
   escorts: readonly EscortSpec[];
 }): { slots: SlotTarget[]; unitM: number } {
-  const slots = SLOTS[isFormationId(o.formation) ? o.formation : DEFAULT_FORMATION];
+  const slots = slotsOf(o.formation);
   const picked = o.escorts.slice(0, slots.length);
   // One slot size for the whole formation, from the biggest escort, so it stays even if the models differ.
   const biggest = picked.reduce((m, e) => Math.max(m, e.lengthM), 0);

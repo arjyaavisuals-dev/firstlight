@@ -1,9 +1,9 @@
 // The escort mission's controls: an "Escort" button at the top right that opens a card. Before the
 // flight the card picks the two airports; throughout it picks the lead aircraft, the formation and
-// each escort's model, paint and height, and the card's footer launches, pauses or ends the flight.
-// It only draws and reports choices: mission.ts acts on them.
+// the model, paint and height of each escort the formation has a place for, and the card's footer
+// launches, pauses or ends the flight. It only draws and reports choices: mission.ts acts on them.
 import './mission.css';
-import { FORMATIONS, MAX_SPACING, MIN_SPACING, STACKS } from './formation';
+import { FORMATIONS, MAX_ESCORTS, MAX_SPACING, MIN_SPACING, STACKS, escortCount, slotNames } from './formation';
 import { PAINTS, airportByIcao, findAirport, type AirportChoice, type MissionConfig, type PaintId } from './mission-config';
 import { CRUISE_KT, WARPS, flightTimeS, formatDuration, formatKm } from './mission-flight';
 import { MIN_ROUTE_M, distanceM } from './mission-route';
@@ -43,7 +43,7 @@ type Handlers = {
   onRestart(): void;
 };
 
-const cloneConfig = (c: MissionConfig): MissionConfig => ({ ...c, escorts: [{ ...c.escorts[0] }, { ...c.escorts[1] }] });
+const cloneConfig = (c: MissionConfig): MissionConfig => ({ ...c, escorts: c.escorts.map(e => ({ ...e })) });
 
 function option(value: string, label?: string): HTMLOptionElement {
   const o = document.createElement('option');
@@ -58,13 +58,15 @@ function fill(select: HTMLSelectElement, items: readonly { value: string; label:
   select.value = items.some(i => i.value === value) ? value : items[0]?.value ?? '';
 }
 
-/** A row of buttons of which one is pressed. Returns what redraws it when the value changed from outside. */
+/** A row of buttons of which one is pressed. Returns what redraws it when the value changed from outside. With `wrap`, a row too long for the card goes on to a second line. */
 function segmented<T extends string | number>(
   host: HTMLElement,
   items: readonly { value: T; label: string }[],
   current: () => T,
   pick: (value: T) => void,
+  wrap = false,
 ): () => void {
+  if (wrap) host.classList.add('ms-wrap');
   const buttons = items.map(item => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -117,6 +119,7 @@ export function createMissionPanel(o: Handlers): MissionPanel {
       </div>
       <label class="ms-field"><span>Aircraft</span><select data-k="lead"></select></label>
       <div class="ms-group"><span class="ms-label">Formation</span><div class="ms-seg" data-k="formation"></div></div>
+      <p class="ms-note" data-k="count"></p>
       <label class="ms-field"><span>Spacing</span><input type="range" data-k="spacing" min="${MIN_SPACING}" max="${MAX_SPACING}" step="0.05"></label>
       <div class="ms-escorts"></div>
       <div class="ms-group"><span class="ms-label">Time</span><div class="ms-seg" data-k="warp"></div></div>
@@ -144,11 +147,12 @@ export function createMissionPanel(o: Handlers): MissionPanel {
   const leadSelect = q<HTMLSelectElement>('[data-k="lead"]');
   const spacing = q<HTMLInputElement>('[data-k="spacing"]');
   const message = q<HTMLElement>('[data-k="msg"]');
+  const countNote = q<HTMLElement>('[data-k="count"]');
   const inputs = { from: fromInput, to: toInput };
 
   const changed = () => o.onChange(cloneConfig(config));
 
-  // ── Route ──────────────────────────────────────────────────────────────────────────────
+  // ── Route ───────────────────────────────────────────────────────────────────────────────────────────────────────
   const airport = (which: 'from' | 'to') => (resolved[which] ? airportByIcao(o.airports, config[which]) : null);
 
   function showRoute(): void {
@@ -212,16 +216,23 @@ export function createMissionPanel(o: Handlers): MissionPanel {
     changed();
   });
 
-  // ── Aircraft, formation, spacing ────────────────────────────────────────────────────────
+  // ── Aircraft, formation, spacing ─────────────────────────────────────────────────────────────────────────────────
   leadSelect.addEventListener('change', () => {
     config.lead = leadSelect.value;
     changed();
   });
 
-  segmented(q('[data-k="formation"]'), FORMATIONS.map(f => ({ value: f.id, label: f.label })), () => config.formation, v => {
-    config.formation = v;
-    changed();
-  });
+  segmented(
+    q('[data-k="formation"]'),
+    FORMATIONS.map(f => ({ value: f.id, label: f.label })),
+    () => config.formation,
+    v => {
+      config.formation = v;
+      showEscorts();
+      changed();
+    },
+    true,
+  );
 
   spacing.value = String(config.spacing);
   spacing.addEventListener('input', () => {
@@ -229,9 +240,11 @@ export function createMissionPanel(o: Handlers): MissionPanel {
     changed();
   });
 
-  // ── Escorts ─────────────────────────────────────────────────────────────────────────────
+  // ── Escorts ─────────────────────────────────────────────────────────────────────────────────────────────
+  // One block for each place a formation can have; a formation shows as many as it has places for.
   const escortModels: HTMLSelectElement[] = [];
-  [0, 1].forEach(i => {
+  const blocks: { block: HTMLFieldSetElement; legend: HTMLElement }[] = [];
+  for (let i = 0; i < MAX_ESCORTS; i++) {
     const block = document.createElement('fieldset');
     block.className = 'ms-escort';
     block.innerHTML = `
@@ -256,16 +269,29 @@ export function createMissionPanel(o: Handlers): MissionPanel {
       changed();
     });
     escortModels.push(model);
-  });
+    blocks.push({ block, legend: block.querySelector<HTMLElement>('legend')! });
+  }
 
-  // ── Time ────────────────────────────────────────────────────────────────────────────────
+  /** Show a block for each escort the formation flies, named for the place it takes ("Escort 1 · Front"). */
+  function showEscorts(): void {
+    const names = slotNames(config.formation);
+    const n = escortCount(config.formation);
+    blocks.forEach(({ block, legend }, i) => {
+      block.hidden = i >= n;
+      legend.textContent = names[i] ? `Escort ${i + 1} \u00b7 ${names[i]}` : `Escort ${i + 1}`;
+    });
+    countNote.textContent = `${n + 1} aircraft: the lead and ${n} escort${n === 1 ? '' : 's'}`;
+  }
+  showEscorts();
+
+  // ── Time ───────────────────────────────────────────────────────────────────────────────────────────────────────
   segmented(q('[data-k="warp"]'), WARPS.map(w => ({ value: w, label: `${w}×` })), () => config.warp, v => {
     config.warp = v;
     showRoute();
     changed();
   });
 
-  // ── Footer ──────────────────────────────────────────────────────────────────────────────
+  // ── Footer ───────────────────────────────────────────────────────────────────────────────────────────────────────
   launch.addEventListener('click', () => o.onLaunch(cloneConfig(config)));
   pause.addEventListener('click', () => {
     paused = !paused;
@@ -278,7 +304,7 @@ export function createMissionPanel(o: Handlers): MissionPanel {
   });
   q('[data-act="end"]').addEventListener('click', () => o.onEnd());
 
-  // ── Opening and closing ─────────────────────────────────────────────────────────────────
+  // ── Opening and closing ──────────────────────────────────────────────────────────────────────────────────────────
   const isOpen = () => !root.hidden;
   const show = (on: boolean) => {
     root.hidden = !on;

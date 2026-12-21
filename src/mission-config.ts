@@ -2,7 +2,7 @@
 // each escort's model, paint and height; plus the airport list the pickers search. Pure, so it can be
 // tested; mission-panel.ts draws the controls and mission.ts acts on the choices.
 import {
-  DEFAULT_FORMATION, DEFAULT_SPACING, clampSpacing, isFormationId, isStack,
+  DEFAULT_FORMATION, DEFAULT_SPACING, MAX_ESCORTS, clampSpacing, isFormationId, isStack,
   type FormationId, type Stack,
 } from './formation';
 import { DEFAULT_WARP, isWarp, type Warp } from './mission-flight';
@@ -39,7 +39,8 @@ export type MissionConfig = {
   lead: string;
   formation: FormationId;
   spacing: number;
-  escorts: [EscortConfig, EscortConfig];
+  /** A choice for each of the MAX_ESCORTS places; the formation flies as many of them as it has places for, from the first. */
+  escorts: EscortConfig[];
   warp: Warp;
 };
 
@@ -55,7 +56,7 @@ export function defaultConfig(): MissionConfig {
     lead: '',
     formation: DEFAULT_FORMATION,
     spacing: DEFAULT_SPACING,
-    escorts: [defaultEscort(), defaultEscort()],
+    escorts: Array.from({ length: MAX_ESCORTS }, defaultEscort),
     warp: DEFAULT_WARP,
   };
 }
@@ -79,7 +80,7 @@ function parseEscort(raw: unknown): EscortConfig {
   };
 }
 
-/** A config from whatever was saved (or nothing): every field that is missing or wrong is the default. */
+/** A config from whatever was saved (or nothing): every field that is missing or wrong is the default. A save from when there were two escorts gets the default for the others. */
 export function parseConfig(raw: unknown): MissionConfig {
   const r = record(raw);
   const d = defaultConfig();
@@ -90,12 +91,12 @@ export function parseConfig(raw: unknown): MissionConfig {
     lead: modelId(r.lead),
     formation: isFormationId(r.formation) ? r.formation : d.formation,
     spacing: clampSpacing(r.spacing),
-    escorts: [parseEscort(escorts[0]), parseEscort(escorts[1])],
+    escorts: Array.from({ length: MAX_ESCORTS }, (_, i) => parseEscort(escorts[i])),
     warp: isWarp(r.warp) ? r.warp : d.warp,
   };
 }
 
-// ── Airports ─────────────────────────────────────────────────────────────────────────────
+// ── Airports ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type AirportLike = { iata: string; icao: string; name: string; city: string; country: string; lat: number; lng: number };
 

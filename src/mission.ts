@@ -1,12 +1,13 @@
-// The escort mission. The viewer picks two airports, a lead aircraft and two escorts; a made-up flight
-// then follows the great circle between the airports at cruise, and the 3D view (plane-3d.ts) shows it:
-// the lead plane with the escorts holding formation beside and behind it. Takeoff and landing are left
-// out: the flight starts at cruise and stops at the far airport.
+// The escort mission. The viewer picks two airports, a lead aircraft and up to four escorts; a made-up
+// flight then follows the great circle between the airports at cruise, and the 3D view (plane-3d.ts) shows
+// it: the lead plane with the escorts holding formation round it. Takeoff and landing are left out: the
+// flight starts at cruise and stops at the far airport.
 //
 // This file connects the pieces: the choices (mission-panel.ts, mission-config.ts), the flight's clock
 // (mission-flight.ts, mission-route.ts) and the 3D view, which asks for the plane's pose every frame
 // and draws the escorts from the formation maths (formation.ts).
 import { AIRPORTS_BY_ICAO } from '../api/_airports';
+import { escortCount } from './formation';
 import type { EscortSetup, Plane3D } from './plane-3d';
 import type { Pose } from './plane-3d-camera';
 import {
@@ -65,7 +66,8 @@ export function addMission(view3d: Plane3D): void {
     const setup: EscortSetup = {
       formation: config.formation,
       spacing: config.spacing,
-      escorts: config.escorts.map(e => ({
+      // Only as many escorts as the formation has places for, from the first.
+      escorts: config.escorts.slice(0, escortCount(config.formation)).map(e => ({
         entry: pickChoice(escorts, e.model)?.entry ?? null,
         tint: paintColor(e.paint),
         stack: e.stack,
