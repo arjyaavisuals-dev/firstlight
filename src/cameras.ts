@@ -2,7 +2,7 @@
 // Francisco), NYC DOT (Manhattan), Seoul TOPIS, Daegu and nadmorski24.pl (Poland) as icons on the globe, and a video panel for the one you click. The
 // list comes from api/cameras.ts. Video plays straight from the agency's HLS
 // servers; a camera without a working stream falls back to its JPEG snapshot,
-// refreshed every few seconds.
+// refreshed every few seconds. The panel is a chamfered HUD card (styles in cameras.css).
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './cameras.css';
 import { ICON, ICON_RATIO, ICON_SELECTED, iconImages } from './camera-icon';
@@ -36,6 +36,8 @@ const REACH = 8;
 const RETRY_MS = 30_000;
 const SNAPSHOT_MS = 5_000;
 const STREAM_TIMEOUT_MS = 25_000;
+/** How long the opening boot sequence runs before its class comes off. */
+const BOOT_MS = 1800;
 
 const report = (state: SignalState, count?: number) =>
   window.dispatchEvent(new CustomEvent('layer-status', { detail: { key: 'cameras', state, count } }));
@@ -160,47 +162,89 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   el.id = 'cam';
   el.hidden = true;
   el.setAttribute('role', 'dialog');
-  // The feed comes first and carries its own controls, so they survive full screen.
-  // Text inside the picture is on-screen display, the way a recorder burns it in.
+  // A floating UTC pill, then one chamfered glass card. The picture carries its own controls
+  // (inside .cam-feed), so they survive full screen. Text inside the picture is on-screen
+  // display, the way a recorder burns it in.
   el.innerHTML = `
-    <div class="cam-view" aria-busy="true">
-      <video muted playsinline autoplay hidden></video>
-      <img alt="" referrerpolicy="no-referrer" hidden />
-      <iframe title="Live embed" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
-      <div class="cam-bars" aria-hidden="true"></div>
-      <div class="cam-scan" aria-hidden="true"></div>
-      <div class="cam-message" aria-live="polite"><p></p></div>
-      <span class="osd osd-id" data-k="cam"></span>
-      <span class="osd cam-status" aria-live="polite"><span class="cam-lamp" aria-hidden="true"></span><span data-k="label"></span></span>
-      <span class="osd osd-time" data-k="time" role="timer" aria-label="Camera local time"></span>
-      <div class="cam-ctl">
-        <button type="button" data-act="pause" aria-label="Pause" title="Pause" hidden>
-          <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5v13M15 5.5v13"/></svg>
-          <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13l10-6.5-10-6.5z"/></svg>
-        </button>
-        <button type="button" data-act="full" aria-label="Full screen" title="Full screen">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
-        </button>
-      </div>
+    <div class="cam-laser" aria-hidden="true"></div>
+    <div class="cam-utc hud-brk">
+      <span class="cam-lamp" aria-hidden="true"></span>
+      <span class="cam-utc-tag">UTC</span>
+      <span data-k="utc" role="timer" aria-label="Universal time"></span>
     </div>
-    <header class="cam-head">
-      <div class="cam-title">
-        <h2></h2>
-        <p class="cam-road"></p>
-        <p class="cam-geo" data-k="at"></p>
+    <section class="cam-card">
+      <div class="cam-sweep" aria-hidden="true"></div>
+      <svg class="cam-frame" viewBox="0 0 460 612" preserveAspectRatio="none" aria-hidden="true">
+        <polygon class="cam-frame-outer" points="18,2 442,2 458,18 458,594 442,610 18,610 2,594 2,18" stroke="#3c7c8e" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+        <polygon points="23,9 437,9 451,23 451,589 437,603 23,603 9,589 9,23" stroke="rgba(89, 169, 189, 0.34)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        <polygon points="40,2 108,2 100,9 48,9" fill="rgba(60, 124, 142, 0.24)" stroke="#4e9cb0" stroke-width="0.9" vector-effect="non-scaling-stroke"/>
+        <polygon points="352,2 420,2 412,9 360,9" fill="rgba(60, 124, 142, 0.24)" stroke="#4e9cb0" stroke-width="0.9" vector-effect="non-scaling-stroke"/>
+        <polygon points="158,604 302,604 294,610 166,610" fill="#44b5c7" opacity="0.58"/>
+        <polyline points="2,42 2,18 18,2 42,2" stroke="#4e9cb0" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        <polyline points="418,2 442,2 458,18 458,42" stroke="#4e9cb0" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        <polyline points="2,570 2,594 18,610 42,610" stroke="#4e9cb0" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        <polyline points="418,610 442,610 458,594 458,570" stroke="#4e9cb0" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="cam-flow">
+        <header class="cam-top">
+          <div class="cam-top-l">
+            <span class="cam-id" data-k="cam"></span>
+            <span class="cam-sys" data-k="kind"></span>
+          </div>
+          <span class="cam-status hud-brk" aria-live="polite"><span class="cam-lamp" aria-hidden="true"></span><span data-k="label"></span></span>
+        </header>
+        <div class="cam-feed">
+          <div class="cam-view" aria-busy="true">
+            <video muted playsinline autoplay hidden></video>
+            <img alt="" referrerpolicy="no-referrer" hidden />
+            <iframe title="Live embed" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
+            <div class="cam-bars" aria-hidden="true"></div>
+            <div class="cam-scan" aria-hidden="true"></div>
+            <div class="cam-grid" aria-hidden="true"></div>
+            <div class="vp-bracket vp-tl" aria-hidden="true"></div>
+            <div class="vp-bracket vp-tr" aria-hidden="true"></div>
+            <div class="vp-bracket vp-bl" aria-hidden="true"></div>
+            <div class="vp-bracket vp-br" aria-hidden="true"></div>
+            <span class="vp-cross l" aria-hidden="true">+</span>
+            <span class="vp-cross r" aria-hidden="true">+</span>
+            <div class="cam-message" aria-live="polite"><p></p></div>
+            <div class="cam-paused" aria-hidden="true"><span>FEED PAUSED</span></div>
+            <span class="vp-stamp" data-k="stamp" aria-hidden="true"></span>
+          </div>
+          <div class="cam-sub">
+            <span class="cam-time" data-k="time" role="timer" aria-label="Camera local time"></span>
+            <div class="cam-ctl">
+              <button type="button" class="oct" data-act="pause" aria-label="Pause" title="Pause" hidden>
+                <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="0.8"/><rect x="14" y="4" width="4" height="16" rx="0.8"/></svg>
+                <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
+              </button>
+              <button type="button" class="oct" data-act="full" aria-label="Full screen" title="Full screen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <header class="cam-head">
+          <div class="cam-title">
+            <h2></h2>
+            <div class="cam-row"><p class="cam-road"></p><span class="cam-tag">SRC // AGENCY</span></div>
+            <div class="cam-row"><p class="cam-geo" data-k="at"></p><span class="cam-tag">LOC // GPS</span></div>
+          </div>
+          <button type="button" class="oct" data-act="close" aria-label="Close camera" title="Close (Esc)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </header>
+        <div class="cam-why" role="status" hidden>
+          <p data-k="why"></p>
+          <button type="button" data-act="retry">Try live video</button>
+        </div>
+        <div class="cam-chans" role="group" aria-label="Nearby cameras"></div>
       </div>
-      <button type="button" data-act="close" aria-label="Close camera" title="Close (Esc)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </header>
-    <div class="cam-why" role="status" hidden>
-      <p data-k="why"></p>
-      <button type="button" data-act="retry">Try live video</button>
-    </div>
-    <div class="cam-chans" role="group" aria-label="Nearby cameras"></div>`;
+    </section>`;
   document.body.append(el);
 
   const q = <T extends Element>(s: string) => el.querySelector<T>(s)!;
+  const feed = q<HTMLElement>('.cam-feed');
   const view = q<HTMLElement>('.cam-view');
   const video = q<HTMLVideoElement>('video');
   const img = q<HTMLImageElement>('img');
@@ -208,7 +252,12 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   const message = q<HTMLElement>('.cam-message p');
   const status = q<HTMLElement>('[data-k="label"]');
   const pause = q<HTMLButtonElement>('[data-act="pause"]');
-  // 2026-12-18 17:15:27 PST: year first and 24-hour, as on a recorder.
+  /** Names the kind of feed in the header: HLS video, a still picture or an embedded player. */
+  const kind = (k: string) => {
+    q('[data-k="kind"]').textContent = `SYS // ${k}`;
+  };
+  // 2026-12-18 17:15:27 PST: year first and 24-hour, as on a recorder. The stamp is the short
+  // form (12/18/2026 17:15:27) burned into the picture.
   const clockFor = (timeZone = 'America/Los_Angeles') => {
     const f = new Intl.DateTimeFormat('en-US', {
       timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -216,7 +265,10 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     });
     return (t: number) => {
       const o = Object.fromEntries(f.formatToParts(t).map(x => [x.type, x.value]));
-      return `${o.year}-${o.month}-${o.day} ${o.hour}:${o.minute}:${o.second} ${o.timeZoneName}`;
+      return {
+        full: `${o.year}-${o.month}-${o.day} ${o.hour}:${o.minute}:${o.second} ${o.timeZoneName}`,
+        stamp: `${o.month}/${o.day}/${o.year}  ${o.hour}:${o.minute}:${o.second}`,
+      };
     };
   };
 
@@ -231,8 +283,29 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   /** Jumps a paused live stream back to the live edge. */
   let goLive = () => {};
   let clockTimer = 0;
+  let bootTimer = 0;
   /** Stops the channel thumbnails' streams and refresh timers. */
   let stopThumbs = () => {};
+
+  /** Plays the opening sequence: laser line, card unfolds, frame draws, the rest staggers in. */
+  function boot(): void {
+    el.classList.remove('is-switching');
+    el.classList.remove('is-booting');
+    void el.offsetWidth; // restart the CSS animations
+    el.classList.add('is-booting');
+    window.clearTimeout(bootTimer);
+    bootTimer = window.setTimeout(() => el.classList.remove('is-booting'), BOOT_MS);
+  }
+
+  /** Switching camera while open: only the picture re-syncs. */
+  function resync(): void {
+    el.classList.remove('is-booting');
+    el.classList.remove('is-switching');
+    void el.offsetWidth;
+    el.classList.add('is-switching');
+    window.clearTimeout(bootTimer);
+    bootTimer = window.setTimeout(() => el.classList.remove('is-switching'), 600);
+  }
 
   function set(state: 'load' | 'live' | 'still' | 'fail', label: string, note = ''): void {
     el.dataset.state = state;
@@ -267,6 +340,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
 
   function snapshot(cam: Camera, why: string): void {
     stopFeed();
+    kind('STILL');
     q('[data-k="why"]').textContent = why;
     q<HTMLElement>('.cam-why').hidden = false;
     retry.hidden = !cam.video;
@@ -310,6 +384,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   /** An embedded player (YouTube): the page's own controls, no pause or snapshot fallback. */
   function embed(url: string): void {
     stopFeed();
+    kind('EMBED');
     q<HTMLElement>('.cam-why').hidden = true;
     video.hidden = true;
     img.hidden = true;
@@ -327,6 +402,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
 
   function stream(cam: Camera, url: string): void {
     stopFeed();
+    kind('HLS');
     q<HTMLElement>('.cam-why').hidden = true;
     set('load', 'Connecting');
     let gone = false;
@@ -394,21 +470,29 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     stopThumbs();
     stopThumbs = () => {};
     window.clearInterval(clockTimer);
-    if (document.fullscreenElement === view) void document.exitFullscreen();
+    window.clearTimeout(bootTimer);
+    el.classList.remove('is-booting', 'is-switching');
+    if (document.fullscreenElement === feed) void document.exitFullscreen();
     el.hidden = true;
     closed();
   }
 
   function open(cam: Camera): void {
+    const wasHidden = el.hidden;
     current = cam;
     q('h2').textContent = cam.name;
-    q('[data-k="cam"]').textContent = cam.code ?? `CAM ${String(cam.id).padStart(4, '0')}`;
+    q('[data-k="cam"]').textContent = (cam.code ?? `CAM ${String(cam.id).padStart(4, '0')}`).toUpperCase();
     q('.cam-road').textContent = cam.road && cam.road !== cam.name ? `${cam.road}, ${cam.agency}` : cam.agency;
     q('[data-k="at"]').textContent = `${cam.lat.toFixed(4)}, ${cam.lng.toFixed(4)}`;
     el.setAttribute('aria-label', `Traffic camera: ${cam.name}`);
     const clock = clockFor(cam.tz);
     const tick = () => {
-      q('[data-k="time"]').textContent = clock(Date.now());
+      const now = Date.now();
+      const local = clock(now);
+      q('[data-k="time"]').textContent = local.full;
+      q('[data-k="stamp"]').textContent = local.stamp;
+      const iso = new Date(now).toISOString();
+      q('[data-k="utc"]').textContent = `${iso.slice(0, 10)}  ${iso.slice(11, 19)} Z`;
     };
     tick();
     window.clearInterval(clockTimer);
@@ -422,7 +506,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     stopThumbs();
     const stops: (() => void)[] = [];
     q('.cam-chans').replaceChildren(
-      ...near.map(({ c, miles }) => {
+      ...near.map(({ c, miles }, i) => {
         const away = `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
         const b = document.createElement('button');
         b.type = 'button';
@@ -431,6 +515,11 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
         const thumb = document.createElement('span');
         thumb.className = 'cam-thumb';
         stops.push(liveThumb(c, thumb));
+        const tab = document.createElement('span');
+        tab.className = 'cam-tab';
+        tab.setAttribute('aria-hidden', 'true');
+        tab.textContent = `FEED // ${'ABC'[i]}`;
+        thumb.append(tab);
         const name = document.createElement('span');
         name.className = 'cam-chan-name';
         name.textContent = c.name;
@@ -445,6 +534,8 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     stopThumbs = () => stops.forEach(stop => stop());
 
     el.hidden = false;
+    if (wasHidden) boot();
+    else resync();
     if (cam.embed) embed(cam.embed);
     else if (cam.video) stream(cam, cam.video);
     else snapshot(cam, `${cam.agency} publishes a still picture for this camera, updated as it comes in.`);
@@ -453,7 +544,10 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
   q('[data-act="close"]').addEventListener('click', close);
   const full = q<HTMLButtonElement>('[data-act="full"]');
   full.hidden = !document.fullscreenEnabled;
-  full.addEventListener('click', () => void view.requestFullscreen().catch(() => {}));
+  full.addEventListener('click', () => {
+    if (document.fullscreenElement === feed) void document.exitFullscreen();
+    else void feed.requestFullscreen().catch(() => {});
+  });
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !document.fullscreenElement) close();
   });
