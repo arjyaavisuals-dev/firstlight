@@ -207,11 +207,11 @@ export function createWeatherRendering({ map, id, onChange }: { map: MapLibreMap
       shown = null;
       if (!was) return;
       try {
-        const key = was.key;
-        const [product] = key.split('|');
-        const frame: Frame = { ...was, id: `weather-${id}-${++counter}`, state: 'loading', removed: false };
         if (!map.getStyle()) return;
-        map.addSource(frame.id, { type: 'raster', tileSize: 256, maxzoom: 8, tiles: [weatherTileUrl(product as WeatherSnapshot['product'], frame.time, frame.infrared)], attribution: credit });
+        // It was on screen, so it counts as loaded: its tiles come in again as the map asks, and a frame left
+        // "loading" would keep the panel saying so.
+        const frame: Frame = { ...was, id: `weather-${id}-${++counter}`, state: 'loaded', removed: false };
+        map.addSource(frame.id, { type: 'raster', tileSize: 256, maxzoom: 8, tiles: [weatherTileUrl(frame.product, frame.time, frame.infrared)], attribution: credit });
         map.addLayer(
           { id: frame.id, type: 'raster', source: frame.id, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 0, delay: 0 } } },
           beneath(map),

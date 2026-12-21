@@ -36,6 +36,12 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: { class?: strin
   return node;
 }
 
+/** What names a control across a rebuild of the cards, so keyboard focus can be put back on it. */
+function focusKey(node: HTMLElement): string | null {
+  const { act, layer, params, time, param } = node.dataset;
+  return act ? [act, layer, params, time, param].join('|') : null;
+}
+
 export type WeatherPanel = {
   el: HTMLElement;
   invalidate(): void;
@@ -65,6 +71,8 @@ export function createWeatherPanel({
   let frame = 0;
   let dragging = false;
   let dirtyAfterDrag = false;
+  /** What the cards last drawn said: a rebuild that would say the same is skipped. */
+  let drawn = '';
   const shownListeners: Array<() => void> = [];
   const refreshListeners: Array<() => void> = [];
 
@@ -262,18 +270,29 @@ export function createWeatherPanel({
     const words = `${collapsed ? 'Expand' : 'Collapse'} WEATHER`;
     collapse.setAttribute('aria-label', words);
     collapse.title = words;
-    if (collapsed) return;
+    if (collapsed) {
+      // Opened again, it is built afresh.
+      drawn = '';
+      return;
+    }
     // A slider being dragged keeps its element until it is let go.
     if (dragging) {
       dirtyAfterDrag = true;
       return;
     }
-    const top = body.scrollTop;
     const cards: HTMLElement[] = [hereCard()];
     if (layers.some(layer => layer.isEnabled())) cards.push(timeCard());
     for (const layer of layers) cards.push(layerCard(layer));
+    // Nothing has changed: leave the cards as they are, so a press that is under way is not lost and the
+    // keyboard keeps its place.
+    const next = cards.map(card => card.outerHTML).join('');
+    if (next === drawn) return;
+    drawn = next;
+    const top = body.scrollTop;
+    const focused = document.activeElement instanceof HTMLElement && body.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     body.replaceChildren(...cards);
     body.scrollTop = top;
+    if (focused) [...body.querySelectorAll<HTMLElement>('[data-act]')].find(node => focusKey(node) === focused)?.focus({ preventScroll: true });
   }
 
   function invalidate(): void {
