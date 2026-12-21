@@ -24,6 +24,8 @@ export type WeatherSnapshot = {
   stale: boolean;
   unavailable: boolean;
   reason: string | null;
+  /** Why the product is unavailable, when the proxy says. */
+  detail?: string;
   tileSize: number;
   maxLevel: number;
   tilingScheme: string;
@@ -104,7 +106,8 @@ export async function requestWithDeadline<T>(
 /** Acquisition is lazy: nothing is fetched until a layer is switched on. */
 export function createWeatherSource({
   fetchImpl = (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
-  timeoutMs = 15_000,
+  // The proxy may wait on NOAA's capabilities, which are slow for the satellite service.
+  timeoutMs = 30_000,
 }: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}): WeatherFeed {
   return {
     async getSnapshot({ product, signal }) {
@@ -113,10 +116,13 @@ export function createWeatherSource({
         return await requestWithDeadline(
           async active => {
             const response = await fetchImpl(`/api/weather?op=manifest&product=${product}`, { signal: active, cache: 'no-store', redirect: 'error' });
-            if (!response.ok) throw new Error(`Weather HTTP ${response.status}`);
+            if (!response.ok) throw new Error(`Weather HTTP ${response.status}${response.status === 404 ? ' (the weather function is not served here; use the Vercel deployment or vercel dev)' : ''}`);
             const body = await response.text();
             if (body.length > 16_384) throw new Error(msg('Malformed weather manifest'));
-            return validateWeatherSnapshot(JSON.parse(body), product);
+            const snapshot = validateWeatherSnapshot(JSON.parse(body), product);
+            // Say why, when the proxy knows: "unavailable" alone leaves nothing to act on.
+            if (snapshot.unavailable) throw new Error(snapshot.detail ? `Weather source unavailable (${snapshot.detail})` : msg('Weather source unavailable; previous observation retained'));
+            return snapshot;
           },
           { signal, timeoutMs },
         );

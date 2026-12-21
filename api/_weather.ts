@@ -10,6 +10,13 @@ const BASE = 'https://nowcoast.noaa.gov/geoserver/observations/';
 const HOUR = 3_600_000;
 const MAX_ZOOM = 8;
 const TILE = 256;
+/* The satellite service lists far more layers, and longer time lists, than radar or lightning do, so its
+   capabilities are the largest: the limits are for a runaway answer, not for a normal one. */
+const MAX_CAPABILITIES_BYTES = 4 * 1024 * 1024;
+const MAX_LAYER_TAGS = 16_384;
+const MAX_TIME_ENTRIES = 4096;
+const CAPABILITIES_TIMEOUT_MS = 25_000;
+const TILE_TIMEOUT_MS = 12_000;
 
 type Product = 'radar' | 'lightning' | 'clouds' | 'clouds-regional';
 type Bounds = { west: number; south: number; east: number; north: number };
@@ -64,8 +71,10 @@ const PRODUCTS: Record<Product, Spec> = {
   },
 };
 
-function failure(code: string, status = 503): Error & { code: string; status: number } {
-  return Object.assign(new Error(code), { code, status });
+type Failure = Error & { code: string; status: number; detail?: string };
+
+function failure(code: string, status = 503, detail?: string): Failure {
+  return Object.assign(new Error(code), { code, status, detail });
 }
 
 /** Canonicalize only explicit UTC observations; never expand time intervals. */
@@ -84,31 +93,34 @@ export function parseWeatherCapabilities(
   nowMs = Date.now(),
 ): { bounds: Bounds; times: string[]; allowedTimes: string[] } {
   const spec = PRODUCTS[product];
-  if (!spec || typeof xml !== 'string' || xml.length > 512 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(xml)) throw failure('invalid_weather_metadata');
+  if (!spec || typeof xml !== 'string') throw failure('invalid_weather_metadata', 503, 'no capabilities');
+  if (xml.length > MAX_CAPABILITIES_BYTES) throw failure('invalid_weather_metadata', 503, 'capabilities too large');
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw failure('invalid_weather_metadata', 503, 'capabilities carry entities');
   const stack: { start: number; nested: boolean }[] = [];
   let leaf: string | null = null;
   let tags = 0;
   for (const match of xml.matchAll(/<\/?(?:[\w.-]+:)?Layer\b[^>]*>/g)) {
-    if (++tags > 2048) throw failure('invalid_weather_metadata');
+    if (++tags > MAX_LAYER_TAGS) throw failure('invalid_weather_metadata', 503, 'too many layers');
     const at = match.index ?? 0;
     if (!match[0].startsWith('</')) {
       const parent = stack.at(-1);
       if (parent) parent.nested = true;
-      if (stack.length >= 16 || match[0].endsWith('/>')) throw failure('invalid_weather_metadata');
+      if (stack.length >= 16 || match[0].endsWith('/>')) throw failure('invalid_weather_metadata', 503, 'layers nested too deep');
       stack.push({ start: at + match[0].length, nested: false });
     } else {
       const opened = stack.pop();
-      if (!opened) throw failure('invalid_weather_metadata');
+      if (!opened) throw failure('invalid_weather_metadata', 503, 'unbalanced layers');
       if (opened.nested) continue;
       const candidate = xml.slice(opened.start, at);
       const name = candidate.match(/<(?:[\w.-]+:)?Name\s*>([^<]+)<\/(?:[\w.-]+:)?Name>/)?.[1]?.trim();
       if (name === spec.layer) {
-        if (leaf !== null) throw failure('invalid_weather_metadata');
+        if (leaf !== null) throw failure('invalid_weather_metadata', 503, 'layer listed twice');
         leaf = candidate;
       }
     }
   }
-  if (stack.length || !leaf) throw failure('invalid_weather_metadata');
+  if (stack.length) throw failure('invalid_weather_metadata', 503, 'unbalanced layers');
+  if (!leaf) throw failure('invalid_weather_metadata', 503, `layer ${spec.layer} not listed`);
   const box = leaf.match(/<(?:[\w.-]+:)?EX_GeographicBoundingBox\s*>([\s\S]*?)<\/(?:[\w.-]+:)?EX_GeographicBoundingBox>/)?.[1];
   const read = (tag: string): number => {
     const value = box?.match(new RegExp(`<(?:[\\w.-]+:)?${tag}\\s*>([^<]+)</(?:[\\w.-]+:)?${tag}>`))?.[1]?.trim();
@@ -129,22 +141,23 @@ export function parseWeatherCapabilities(
     bounds.west >= bounds.east ||
     bounds.south >= bounds.north
   )
-    throw failure('invalid_weather_metadata');
+    throw failure('invalid_weather_metadata', 503, `bounds ${JSON.stringify(bounds)}`);
   const dimensions = [...leaf.matchAll(/<(?:[\w.-]+:)?Dimension\b([^>]*)>([^<]*)<\/(?:[\w.-]+:)?Dimension>/g)].filter(entry => /\bname\s*=\s*["']time["']/.test(entry[1] ?? ''));
   const dimension = dimensions[0];
-  if (dimensions.length !== 1 || !dimension || !/\bunits\s*=\s*["']ISO8601["']/.test(dimension[1] ?? '')) throw failure('invalid_weather_metadata');
+  if (dimensions.length !== 1 || !dimension || !/\bunits\s*=\s*["']ISO8601["']/.test(dimension[1] ?? '')) throw failure('invalid_weather_metadata', 503, 'no single ISO8601 time dimension');
   const raw = (dimension[2] ?? '').trim().split(',');
-  if (!raw.length || raw.length > 512) throw failure('invalid_weather_metadata');
+  if (!raw.length || raw.length > MAX_TIME_ENTRIES) throw failure('invalid_weather_metadata', 503, `${raw.length} time entries`);
   const parsed = raw.map(value => observationTime(value.trim()));
   const times = parsed.filter((value): value is string => value !== null);
-  if (times.length !== parsed.length || times.some(value => Date.parse(value) > nowMs + 5 * 60_000)) throw failure('invalid_weather_metadata');
+  if (times.length !== parsed.length) throw failure('invalid_weather_metadata', 503, 'times are not a list of exact UTC instants');
+  if (times.some(value => Date.parse(value) > nowMs + 5 * 60_000)) throw failure('invalid_weather_metadata', 503, 'a time is in the future');
   const defaultTime = observationTime((dimension[1] ?? '').match(/\bdefault\s*=\s*["']([^"']+)["']/)?.[1]);
-  if (!defaultTime || !times.includes(defaultTime)) throw failure('invalid_weather_metadata');
+  if (!defaultTime || !times.includes(defaultTime)) throw failure('invalid_weather_metadata', 503, 'the default time is not one of the times');
   const recent = [...new Set(times)]
     .filter(value => nowMs - Date.parse(value) <= 24 * HOUR)
     .sort()
     .slice(-26);
-  if (!recent.length) throw failure('weather_observations_expired');
+  if (!recent.length) throw failure('weather_observations_expired', 503, 'every frame is over a day old');
   return { bounds, times: recent.slice(-13), allowedTimes: recent };
 }
 
@@ -211,7 +224,15 @@ function shared<T>(key: string, work: () => Promise<T>): Promise<T> {
   return promise;
 }
 
-const fetchOptions = (accept: string) => ({ signal: AbortSignal.timeout(12_000), redirect: 'error' as const, headers: { Accept: accept } });
+const fetchOptions = (accept: string, timeoutMs: number) => ({ signal: AbortSignal.timeout(timeoutMs), redirect: 'error' as const, headers: { Accept: accept } });
+
+/** Why a failure happened, in a few words the panel can show. */
+function reasonOf(error: unknown): string {
+  const known = error as { code?: string; detail?: string; name?: string; message?: string };
+  if (known?.detail) return `${known.code ?? 'error'}: ${known.detail}`;
+  if (known?.name === 'TimeoutError' || known?.name === 'AbortError') return 'NOAA did not answer in time';
+  return known?.code ?? known?.message ?? 'unknown';
+}
 
 async function getMetadata(product: Product): Promise<Meta & { stale: boolean }> {
   const spec = PRODUCTS[product];
@@ -219,12 +240,12 @@ async function getMetadata(product: Product): Promise<Meta & { stale: boolean }>
   const now = Date.now();
   if (old && now - old.fetchedAt < (spec.metadataTtlMs ?? 120_000)) return { ...old, stale: false };
   try {
-    if (now - (attempts.get(product) ?? -Infinity) < 30_000 && !inflight.has(`metadata:${spec.service}`)) throw failure('weather_upstream_unavailable');
+    if (now - (attempts.get(product) ?? -Infinity) < 30_000 && !inflight.has(`metadata:${spec.service}`)) throw failure('weather_upstream_unavailable', 503, 'asked NOAA a moment ago and it failed; waiting before asking again');
     attempts.set(product, now);
     const url = `${BASE}${spec.service}/ows?service=WMS&version=1.3.0&request=GetCapabilities`;
     const xml = await shared(`metadata:${spec.service}`, async () => {
-      const res = await fetch(url, fetchOptions('application/xml,text/xml'));
-      if (!res.ok) throw failure('weather_upstream_unavailable');
+      const res = await fetch(url, fetchOptions('application/xml,text/xml', CAPABILITIES_TIMEOUT_MS));
+      if (!res.ok) throw failure('weather_upstream_unavailable', 503, `NOAA answered ${res.status}`);
       return res.text();
     });
     const value: Meta = { ...parseWeatherCapabilities(xml, product, Date.now()), fetchedAt: Date.now() };
@@ -232,12 +253,13 @@ async function getMetadata(product: Product): Promise<Meta & { stale: boolean }>
     return { ...value, stale: false };
   } catch (error) {
     if ((error as { status?: number }).status === 429) throw error;
+    console.warn('[weather] metadata', product, reasonOf(error));
     if (old && Date.now() - old.fetchedAt <= HOUR) return { ...old, stale: true };
-    throw failure('weather_metadata_unavailable');
+    throw failure('weather_metadata_unavailable', 503, reasonOf(error));
   }
 }
 
-function describe(product: Product, value: (Meta & { stale: boolean }) | null) {
+function describe(product: Product, value: (Meta & { stale: boolean }) | null, detail?: string) {
   const spec = PRODUCTS[product];
   const time = value?.times.at(-1) ?? null;
   return {
@@ -257,6 +279,8 @@ function describe(product: Product, value: (Meta & { stale: boolean }) | null) {
     stale: value?.stale ?? true,
     unavailable: !value,
     reason: !value ? 'Weather imagery unavailable' : value.stale ? 'Cached weather metadata; upstream unavailable' : null,
+    // Why it is unavailable, when it is: the panel shows it.
+    ...(!value && detail ? { detail } : {}),
     tileSize: TILE,
     maxLevel: MAX_ZOOM,
     tilingScheme: 'webmercator',
@@ -303,7 +327,8 @@ async function route(request: Request): Promise<Response> {
       return json(200, describe(kind, await getMetadata(kind)), 'public, s-maxage=60, stale-while-revalidate=120');
     } catch (error) {
       if ((error as { status?: number }).status === 429) throw error;
-      return json(200, describe(kind, null));
+      // Not cached: a failure that clears should not be kept.
+      return json(200, describe(kind, null, reasonOf(error)));
     }
   }
   if (op !== 'tile') return json(404, { error: 'not_found' });
@@ -349,8 +374,13 @@ async function route(request: Request): Promise<Response> {
   }).toString();
   try {
     const bytes = await shared(`tile:${key}`, async () => {
-      const res = await fetch(upstream.href, fetchOptions('image/png'));
-      if (!res.ok || !/^image\/png(?:;|$)/i.test(res.headers.get('content-type') ?? '')) throw failure('weather_upstream_unavailable');
+      const res = await fetch(upstream.href, fetchOptions('image/png', TILE_TIMEOUT_MS));
+      const type = res.headers.get('content-type') ?? '';
+      if (!res.ok || !/^image\/png(?:;|$)/i.test(type)) {
+        // GeoServer answers a bad layer, style or time with an XML exception: the first words say which.
+        const said = res.ok ? (await res.text()).replace(/\s+/g, ' ').slice(0, 200) : `NOAA answered ${res.status}`;
+        throw failure('weather_upstream_unavailable', 503, said);
+      }
       const body = new Uint8Array(await res.arrayBuffer());
       if (body.length > 1024 * 1024) throw failure('invalid_weather_image');
       return validatePng(body, TILE, TILE);
@@ -358,6 +388,7 @@ async function route(request: Request): Promise<Response> {
     remember(key, bytes);
     return png(bytes);
   } catch (error) {
+    console.warn('[weather] tile', kind, z, x, y, reasonOf(error));
     tileFailures.delete(key);
     tileFailures.set(key, Date.now());
     while (tileFailures.size > 128) {
