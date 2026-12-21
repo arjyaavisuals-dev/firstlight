@@ -136,14 +136,16 @@ describe('the weather layer', () => {
     expect(layer.getParams()).toEqual({ product: 'clouds-regional', opacity: 'strong', infrared: 100 });
   });
 
-  it('moves the cloud filter and shows the frame again at the new strength', async () => {
+  it('moves the cloud filter without clearing the shown frame first', async () => {
     const { layer, rendering, times } = setup('weather-clouds');
     layer.enable();
     await layer.update();
     layer.setParams({ infrared: 40 });
     expect(layer.getParams()).toMatchObject({ infrared: 40 });
-    expect(rendering.clear).toHaveBeenCalled();
+    // The frame on screen stays until the one at the new strength is in: clearing it left the map bare.
+    expect(rendering.clear).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(rendering.setFrame).toHaveBeenLastCalledWith(expect.anything(), times[2], { signal: expect.anything(), infrared: 40 }));
+    expect(layer.getStats().count).toBe(1);
   });
 
   it('opacity chips change the alpha', async () => {

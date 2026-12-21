@@ -508,8 +508,8 @@ export function createWeatherLayer({
       if (infraredChanged && enabled && manifest) {
         if (!isLatest()) void clock.refresh();
         else {
-          // The strength is part of every tile's address: the shown frame is made again at the new one.
-          rendering?.clear();
+          // The strength is part of every tile's address, so the frame is made again at the new one. The shown
+          // frame stays on screen until it is in, then goes: clearing it first left the map bare while it loaded.
           noFrame = false;
           void show(shownTime() || manifest.latest || '');
         }
