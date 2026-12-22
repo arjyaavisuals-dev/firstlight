@@ -1,8 +1,9 @@
 // A filled world map from the 0.25 degree GFS, a day ahead: WeatherLayers GL's RasterLayer with
-// its own timeline and scale. Radar (radar.ts), Humidity (humidity.ts), Solar (solar.ts) and CAPE (cape.ts) are all drawn by this.
+// its own timeline and our scale (raster-legend.ts). Radar (radar.ts), Humidity (humidity.ts), Solar (solar.ts) and CAPE (cape.ts) are all drawn by this.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { make, setDeckLayers } from './deck-overlay';
 import { blendAt, readRadar, unzip, type ByteField } from './radar-field';
+import { createRasterLegend } from './raster-legend';
 import './raster-map.css';
 import type { SignalState } from './temperature-legend';
 
@@ -49,12 +50,12 @@ export function addRasterMap(map: MapLibreMap, { key, label, title, unit, palett
   dock.className = 'raster-dock';
   dock.hidden = true;
   const timeBox = document.createElement('div');
-  const legendBox = document.createElement('div');
-  dock.append(timeBox, legendBox);
+  const legend = createRasterLegend({ key, title, unit, palette });
+  dock.append(timeBox, legend.el);
   document.body.append(dock);
-  let legendDrawn = false;
 
   function report(state: SignalState): void {
+    legend.setState(state);
     window.dispatchEvent(new CustomEvent('layer-status', { detail: { key, state } }));
   }
 
@@ -106,7 +107,7 @@ export function addRasterMap(map: MapLibreMap, { key, label, title, unit, palett
     return task;
   }
 
-  /** Draws the library's scale and timeline, and shows the first hour. */
+  /** Draws the library's timeline, and shows the first hour. */
   async function begin(): Promise<void> {
     const mine = ++turn;
     baseHour = Math.floor(Date.now() / HOUR_MS);
@@ -121,10 +122,6 @@ export function addRasterMap(map: MapLibreMap, { key, label, title, unit, palett
       if (!frames[0]) throw new Error('no first frame');
       const WeatherLayers = await import('weatherlayers-gl');
       if (mine !== turn) return;
-      if (!legendDrawn) {
-        new WeatherLayers.LegendControl({ title, unitFormat: { unit }, palette }).addTo(legendBox);
-        legendDrawn = true;
-      }
       const datetimes = times.map(t => new Date(t).toISOString());
       const control = new WeatherLayers.TimelineControl({
         datetimes,

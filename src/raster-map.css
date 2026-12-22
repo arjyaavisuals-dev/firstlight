@@ -1,7 +1,15 @@
-/* Where a raster map's timeline and scale sit. Their looks are WeatherLayers GL's own. */
+/* Where a raster map's timeline and scale sit. The timeline's looks are WeatherLayers GL's own;
+   the scale's are in raster-legend.css. */
 .raster-dock {
   position: fixed;
   right: calc(6px + env(safe-area-inset-right, 0px));
   bottom: calc(6px + env(safe-area-inset-bottom, 0px));
   z-index: 3;
+}
+
+.raster-dock:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
 }
