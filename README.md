@@ -49,8 +49,8 @@ on the map while the model is drawn, and the full credits for every model are in
 `public/models/aircraft/README.md`.
 
 Every Airbus airliner (A300 to A380, listed in the manifest) uses the model
-["Airbus A380 - 800"](https://skfb.ly/pIPz6) by Nobilis 2, licensed under
-[Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/). Its credit is shown
+["Airbus A380-800"](https://skfb.ly/pAU8L) by OUTPISTON, licensed under
+[Creative Commons Attribution-NonCommercial-ShareAlike](http://creativecommons.org/licenses/by-nc-sa/4.0/). Its credit is shown
 on the map while the model is drawn.
 
 ## Temperature
