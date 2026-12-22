@@ -13,6 +13,7 @@ import { addFarTiles } from './far-tiles';
 import { addMission } from './mission';
 import { addPlanes } from './planes';
 import { addPressure } from './pressure';
+import { addRadar } from './radar';
 import { plane3DIsFlat } from './plane-3d';
 import { addRain } from './rain';
 import { addBases, addFuds } from './sites';
@@ -63,6 +64,8 @@ addClouds(map);
 addTemperature(map);
 // Isobars with highs and lows, from the same GFS function.
 addPressure(map);
+// Simulated radar from the GFS model.
+addRadar(map);
 // The Weather section: radar, lightning and satellite infrared, their time controls and the panel on the right.
 addWeather(map);
 addBases(map);

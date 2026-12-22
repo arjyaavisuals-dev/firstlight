@@ -14,6 +14,9 @@
 //   GET /api/temperature?format=data&field=pressure
 //                                     sea-level pressure (hPa) in the same shape, for the
 //                                     isobars. It lives here to stay within the function limit.
+//   GET /api/temperature?format=data&field=radar
+//                                     0.25 degree simulated radar reflectivity, one byte a
+//                                     point (dBZ x 4)
 //   GET /api/temperature            which GFS run the field comes from
 
 export interface GribField {
@@ -348,6 +351,77 @@ export function gridToImage(values: ArrayLike<number>): Float32Array {
   return out;
 }
 
+/* ── Radar ────────────────────────────────────────────────────────────────────────────────────── */
+
+/** The radar grid is finer than the others: its detail is the point of it. */
+const RADAR_STEP = 0.25;
+export const RADAR_BOUNDS: [number, number, number, number] = [
+  -180 - RADAR_STEP / 2,
+  -LAT_MAX - RADAR_STEP / 2,
+  180 - RADAR_STEP / 2,
+  LAT_MAX + RADAR_STEP / 2,
+];
+
+/**
+ * A global 0.25 degree reflectivity field (dBZ, rows north to south from 90 degrees, columns
+ * eastward from 0) as bytes of dBZ x 4: north row first, west to east from -180 degrees. No echo
+ * (GFS says -20 dBZ) and anything below 0 become 0.
+ */
+export function radarBytes(field: { ni: number; nj: number; la1: number; lo1: number; values: ArrayLike<number> }): { data: Uint8Array; width: number; height: number } {
+  const { ni, nj, la1, lo1, values } = field;
+  if (ni !== 360 / RADAR_STEP || nj !== 180 / RADAR_STEP + 1 || la1 !== 90 || lo1 !== 0 || values.length !== ni * nj) {
+    throw new Error('Unexpected GFS grid');
+  }
+  const height = (2 * LAT_MAX) / RADAR_STEP + 1;
+  const top = (90 - LAT_MAX) / RADAR_STEP;
+  const data = new Uint8Array(ni * height);
+  for (let r = 0; r < height; r++) {
+    for (let c = 0; c < ni; c++) {
+      data[r * ni + c] = Math.min(255, Math.max(0, Math.round(values[(top + r) * ni + ((c + ni / 2) % ni)] * 4)));
+    }
+  }
+  return { data, width: ni, height };
+}
+
+type Radar = ReturnType<typeof radarBytes> & { at: number; valid: number };
+let radar: Radar | null = null;
+let radarInflight: Promise<Radar> | null = null;
+
+/** Reflectivity 1000 m above ground, for the forecast hour nearest now. */
+async function buildRadar(): Promise<Radar> {
+  const now = Date.now();
+  for (const cycle of gfsRuns(now)) {
+    const fh = Math.round((now - cycle) / HOUR);
+    const t = new Date(cycle);
+    const ymd = t.toISOString().slice(0, 10).replace(/-/g, '');
+    const hh = String(t.getUTCHours()).padStart(2, '0');
+    const url = 'https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl'
+      + `?dir=%2Fgfs.${ymd}%2F${hh}%2Fatmos&file=gfs.t${hh}z.pgrb2.0p25.f${String(fh).padStart(3, '0')}`
+      + '&var_REFD=on&lev_1000_m_above_ground=on';
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT), cache: 'no-store' });
+    if (res.status === 403 || res.status === 404) continue;
+    if (!res.ok) throw new Error(`NOMADS ${res.status}`);
+    // The filter leaves one field in the file.
+    const [field] = decodeGrib2(new Uint8Array(await res.arrayBuffer()));
+    if (!field) throw new Error('No reflectivity in the GFS file');
+    return { ...radarBytes(field), at: now, valid: cycle + fh * HOUR };
+  }
+  throw new Error('No GFS run available');
+}
+
+async function getRadar(): Promise<Radar> {
+  if (radar && Date.now() - radar.at < TTL_MS) return radar;
+  radarInflight ??= buildRadar()
+    .then(next => (radar = next))
+    .finally(() => { radarInflight = null; });
+  try {
+    return await radarInflight;
+  } catch (e) {
+    if (radar) return radar;
+    throw e;
+  }
+}
+
 /* ── PNG ────────────────────────────────────────────────────────────────────────────────────── */
 
 const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -490,6 +564,24 @@ export async function GET(request: Request) {
   // A whole grid, for the browser to draw isotherms or isobars from.
   if (q.get('format') === 'data') {
     const kind = q.get('field') ?? 'temperature';
+    if (kind === 'radar') {
+      try {
+        const { data, width, height, valid } = await getRadar();
+        return new Response(data, {
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'Cache-Control': 'public, max-age=600, s-maxage=1800, stale-while-revalidate=3600',
+            'X-Grid-Width': String(width),
+            'X-Grid-Height': String(height),
+            'X-Grid-Bounds': RADAR_BOUNDS.join(','),
+            'X-Field-Valid': iso(valid),
+          },
+        });
+      } catch (e) {
+        console.warn('[radar]', e);
+        return Response.json({ error: 'Radar data unavailable' }, { status: 503 });
+      }
+    }
     if (kind !== 'temperature' && kind !== 'pressure') return Response.json({ error: 'Unknown field' }, { status: 400 });
     try {
       const { values, at } = await getGrid(kind);

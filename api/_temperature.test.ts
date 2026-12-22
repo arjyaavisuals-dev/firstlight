@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DATA_BOUNDS, FIELDS, GRID_STEP, gridDims, gridFromGfs, gridToImage } from './temperature';
+import { DATA_BOUNDS, FIELDS, GRID_STEP, gridDims, gridFromGfs, gridToImage, radarBytes } from './temperature';
 
 describe('gridToImage', () => {
   const { rows, cols } = gridDims();
@@ -47,5 +47,16 @@ describe('field units', () => {
 
   it('reads pressure in hPa', () => {
     expect(gridFromGfs(gfs(101325), FIELDS.pressure.convert)[0]).toBeCloseTo(1013.25, 2);
+  });
+});
+
+describe('radarBytes', () => {
+  it('stores dBZ x 4, north first from -180, with no echo as 0', () => {
+    const values = new Float32Array(1440 * 721).fill(-20);
+    values[40 * 1440 + 720] = 30; // 80 N, 180 E
+    const { data, width, height } = radarBytes({ ni: 1440, nj: 721, la1: 90, lo1: 0, values });
+    expect([width, height]).toEqual([1440, 641]);
+    expect(data[0]).toBe(120);
+    expect(data[1]).toBe(0);
   });
 });

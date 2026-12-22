@@ -1,5 +1,5 @@
 // The one deck.gl overlay on the map. MapLibreOverlay allows a single interleaved overlay per
-// map, so every WeatherLayers GL drawing (isotherms, isobars) hands its layers to this file.
+// map, so every WeatherLayers GL drawing (radar, isotherms, isobars) hands its layers to this file.
 // deck.gl is large, so it is only downloaded the first time something is drawn.
 import type { IControl, Map as MapLibreMap } from 'maplibre-gl';
 
@@ -12,6 +12,8 @@ export const make = (layer: LayerClass, props: Record<string, unknown>): unknown
 
 const owned = new Map<string, unknown[]>();
 let overlay: Overlay | null = null;
+/** Bottom to top: the filled radar goes under the lines. */
+const ORDER = ['radar', 'temperature', 'pressure'];
 
 /**
  * Replaces one owner's layers and leaves the others. An empty list removes them. `current` is
@@ -29,5 +31,5 @@ export async function setDeckLayers(map: MapLibreMap, owner: string, layers: unk
     map.addControl(overlay);
   }
   owned.set(owner, layers);
-  overlay.setProps({ layers: [...owned.values()].flat() });
+  overlay.setProps({ layers: ORDER.flatMap(name => owned.get(name) ?? []) });
 }

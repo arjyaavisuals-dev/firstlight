@@ -78,6 +78,14 @@ the highs and lows, drawn by WeatherLayers GL. Turn it on with the **Pressure**
 row in the Data layers panel; it starts off. The data comes from
 `api/temperature.ts` (`?format=data&field=pressure`), so no extra function is used.
 
+## Radar (GFS)
+
+Simulated radar reflectivity 1000 m above ground from the 0.25 degree GFS, drawn
+by WeatherLayers GL over a darkened map with its own dBZ scale. It is a forecast
+for the current hour, not observed radar (that is the Rain layer). Turn it on
+with the **Radar (GFS)** row. Data: `api/temperature.ts`
+(`?format=data&field=radar`).
+
 ## Rain
 
 Weather radar for the last two hours, a frame every ten minutes, from
