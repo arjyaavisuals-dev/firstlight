@@ -10,10 +10,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@deck.gl/maplibre": "9.4.2",
+    "deck.gl": "9.4.2",
     "hls.js": "1.6.16",
     "maplibre-gl": "5.1.0",
     "satellite.js": "7.0.0",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "weatherlayers-gl": "2026.12.0"
   },
   "devDependencies": {
     "@types/three": "0.187.0",

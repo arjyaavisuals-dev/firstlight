@@ -1,0 +1,64 @@
+/* The on/off rows at the foot of the temperature scale. Each one switches a line or a label
+   that is drawn over the field. They sit in the same #thermo panel, so they wear its colours
+   (--line, --dim, --ink, --hot). */
+
+#thermo .thermo-switch {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  color: var(--dim);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+#thermo .thermo-switch:hover {
+  color: var(--ink);
+}
+
+#thermo .thermo-switch:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The track, and the knob that slides along it. */
+#thermo .thermo-switch i {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+#thermo .thermo-switch i::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dim);
+  transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+#thermo .thermo-switch[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+#thermo .thermo-switch[aria-pressed='true'] i {
+  border-color: var(--hot);
+  background: rgba(79, 216, 245, 0.14);
+}
+
+#thermo .thermo-switch[aria-pressed='true'] i::after {
+  background: var(--hot);
+  box-shadow: 0 0 6px var(--hot);
+  transform: translateX(12px);
+}

@@ -1,5 +1,6 @@
 // The temperature scale, docked on the right while the Temperature layer is on.
 // It draws and owns its own markup; temperature.ts tells it what is happening.
+import './temperature-switch.css';
 import { BANDS, formatValue, gradient, percentAt, ticks, type Unit } from './temperature-scale';
 
 export type SignalState = 'load' | 'ok' | 'fail';
@@ -24,8 +25,11 @@ function utc(iso: string): Date | null {
 export function createLegend(options: {
   opacity: number;
   unit: Unit;
+  /** Whether the isotherms are switched on. */
+  contours: boolean;
   onOpacity(value: number): void;
   onUnit(unit: Unit): void;
+  onContours(enabled: boolean): void;
 }): Legend {
   const el = document.createElement('aside');
   el.id = 'thermo';
@@ -54,6 +58,9 @@ export function createLegend(options: {
         <input type="range" min="20" max="100" step="5" />
         <output></output>
       </label>
+      <button type="button" class="thermo-switch" data-switch="contours" aria-pressed="true" title="Lines of equal temperature, every 5 °C">
+        <span>Isotherms</span><i aria-hidden="true"></i>
+      </button>
       <dl class="thermo-meta">
         <dt>Signal</dt>
         <dd class="thermo-state" data-state="load"><i></i><span>${SIGNAL.load}</span></dd>
@@ -74,6 +81,7 @@ export function createLegend(options: {
   const datum = find<HTMLElement>('.thermo-datum');
   const range = find<HTMLInputElement>('input[type="range"]');
   const output = find<HTMLOutputElement>('output');
+  const contoursSwitch = find<HTMLButtonElement>('[data-switch="contours"]');
   const signal = find<HTMLElement>('.thermo-state');
   const signalText = find<HTMLElement>('.thermo-state span');
   const runField = find<HTMLElement>('[data-f="run"]');
@@ -121,6 +129,7 @@ export function createLegend(options: {
   drawRuler(options.unit);
   range.value = String(Math.round(options.opacity * 100));
   paintRange();
+  contoursSwitch.setAttribute('aria-pressed', String(options.contours));
 
   for (const button of unitButtons) {
     button.addEventListener('click', () => {
@@ -132,6 +141,11 @@ export function createLegend(options: {
   range.addEventListener('input', () => {
     paintRange();
     options.onOpacity(Number(range.value) / 100);
+  });
+  contoursSwitch.addEventListener('click', () => {
+    const enabled = contoursSwitch.getAttribute('aria-pressed') !== 'true';
+    contoursSwitch.setAttribute('aria-pressed', String(enabled));
+    options.onContours(enabled);
   });
 
   return {

@@ -9,6 +9,8 @@
 // scale beside the map. Change the two together.
 //
 //   GET /api/temperature?z=&x=&y=   one 256 px PNG tile
+//   GET /api/temperature?format=data  the whole grid as raw 32-bit floats (degrees C),
+//                                     for the isotherms drawn in the browser
 //   GET /api/temperature            which GFS run the field comes from
 
 export interface GribField {
@@ -178,7 +180,7 @@ export function decodeGrib2(input: Uint8Array): GribField[] {
   return fields;
 }
 
-/* ── The field ──────────────────────────────────────────────────────────────────────────────── */
+/* ── The field ────────────────────────────────────────────────────────────────────────────────────── */
 
 /**
  * The data is a coarse, regular lat/lng grid of 2 m air temperatures. A tile is
@@ -307,6 +309,34 @@ export function renderTileRGBA(values: ArrayLike<number>, z: number, x: number, 
   return out;
 }
 
+/* ── The field as data ──────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Where the data image sits on the globe, as west, south, east, north. Each grid point is
+ * the middle of a pixel, so the edges lie half a step beyond the outermost points.
+ */
+export const DATA_BOUNDS: [number, number, number, number] = [
+  -180 - GRID_STEP / 2,
+  -LAT_MAX - GRID_STEP / 2,
+  180 - GRID_STEP / 2,
+  LAT_MAX + GRID_STEP / 2,
+];
+
+/**
+ * The grid as an image for the browser's weather layers: the same degrees C, but the northern
+ * row first, as image rows run, where the grid above runs south to north. Columns go west to
+ * east from -180 degrees, as before.
+ */
+export function gridToImage(values: ArrayLike<number>): Float32Array {
+  const { rows, cols } = gridDims();
+  const out = new Float32Array(rows * cols);
+  for (let r = 0; r < rows; r++) {
+    const from = (rows - 1 - r) * cols;
+    for (let c = 0; c < cols; c++) out[r * cols + c] = values[from + c];
+  }
+  return out;
+}
+
 /* ── PNG ────────────────────────────────────────────────────────────────────────────────────── */
 
 const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -372,7 +402,7 @@ export async function encodePng(rgba: Uint8Array, size: number): Promise<Uint8Ar
   return out;
 }
 
-/* ── The data ───────────────────────────────────────────────────────────────────────────────── */
+/* ── The data ───────────────────────────────────────────────────────────────────────────────────── */
 
 const HOUR = 3600_000;
 /** One download serves every tile for this long. */
@@ -443,6 +473,27 @@ const iso = (t: number) => new Date(t).toISOString();
 
 export async function GET(request: Request) {
   const q = new URL(request.url, 'http://localhost').searchParams;
+
+  // The whole grid, for the browser to draw isotherms from.
+  if (q.get('format') === 'data') {
+    try {
+      const { values, at } = await getGrid();
+      const { rows, cols } = gridDims();
+      return new Response(gridToImage(values), {
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'Cache-Control': 'public, max-age=600, s-maxage=1800, stale-while-revalidate=3600',
+          'X-Grid-Width': String(cols),
+          'X-Grid-Height': String(rows),
+          'X-Grid-Bounds': DATA_BOUNDS.join(','),
+          'X-Temperature-Updated': iso(at),
+        },
+      });
+    } catch (e) {
+      console.warn('[temperature]', e);
+      return Response.json({ error: 'Temperature data unavailable' }, { status: 503 });
+    }
+  }
 
   // No tile asked for: say which model run the field comes from.
   if (!q.has('z') && !q.has('x') && !q.has('y')) {

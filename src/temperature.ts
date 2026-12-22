@@ -1,10 +1,12 @@
 // The Temperature layer, its on/off button and its scale. The field is painted
 // by api/temperature.ts, ported from Aegis Martin (MIT License): one raster
 // source and layer, put under the place names and put back when the look changes.
+// Isotherms are drawn over it by WeatherLayers GL (see temperature-contours.ts).
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import './temperature.css';
 import { CLOUDS_LAYER } from './live-clouds';
 import { RAIN_PREFIX } from './rain';
+import { createContours } from './temperature-contours';
 import { createLegend, type SignalState } from './temperature-legend';
 import type { Unit } from './temperature-scale';
 
@@ -16,17 +18,17 @@ const HOUR_MS = 3_600_000;
 /** How often to check whether the hour has turned and the field should be fetched again. */
 const CHECK_MS = 5 * 60_000;
 const ATTRIBUTION =
-  'Temperature: <a href="https://nomads.ncep.noaa.gov/" target="_blank" rel="noopener">NOAA GFS</a>';
+  'Temperature: <a href="https://nomads.ncep.noaa.gov/" target="_blank" rel="noopener">NOAA GFS</a>, isotherms by <a href="https://github.com/weatherlayers/weatherlayers-gl" target="_blank" rel="noopener">WeatherLayers GL</a>';
 
-type Prefs = { opacity: number; unit: Unit };
+type Prefs = { opacity: number; unit: Unit; contours: boolean };
 
 function readPrefs(): Prefs {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null');
     const opacity = typeof saved?.opacity === 'number' ? Math.min(1, Math.max(0.2, saved.opacity)) : DEFAULT_OPACITY;
-    return { opacity, unit: saved?.unit === 'F' ? 'F' : 'C' };
+    return { opacity, unit: saved?.unit === 'F' ? 'F' : 'C', contours: saved?.contours !== false };
   } catch {
-    return { opacity: DEFAULT_OPACITY, unit: 'C' };
+    return { opacity: DEFAULT_OPACITY, unit: 'C', contours: true };
   }
 }
 
@@ -53,9 +55,13 @@ export function addTemperature(map: MapLibreMap): void {
   /** Bumped on every start, stop and look-up, so an answer to an older request is ignored. */
   let turn = 0;
 
+  // The isotherms go in the same place as the field, so they sit just above it.
+  const contours = createContours(map, () => beneath(map));
+
   const legend = createLegend({
     opacity: prefs.opacity,
     unit: prefs.unit,
+    contours: prefs.contours,
     onOpacity(value) {
       prefs.opacity = value;
       savePrefs(prefs);
@@ -64,6 +70,13 @@ export function addTemperature(map: MapLibreMap): void {
     onUnit(unit) {
       prefs.unit = unit;
       savePrefs(prefs);
+    },
+    onContours(enabled) {
+      prefs.contours = enabled;
+      savePrefs(prefs);
+      if (!on) return;
+      if (enabled) contours.show(stamp);
+      else contours.hide();
     },
   });
 
@@ -130,6 +143,7 @@ export function addTemperature(map: MapLibreMap): void {
     stamp = hour;
     clear();
     ensure();
+    if (prefs.contours) contours.show(stamp);
     void loadRun();
   }
 
@@ -138,6 +152,7 @@ export function addTemperature(map: MapLibreMap): void {
     report('load');
     legend.show();
     ensure();
+    if (prefs.contours) contours.show(stamp);
     void loadRun();
     timer = window.setInterval(refresh, CHECK_MS);
   }
@@ -145,6 +160,7 @@ export function addTemperature(map: MapLibreMap): void {
   function stop(): void {
     turn++;
     window.clearInterval(timer);
+    contours.hide();
     clear();
     legend.hide();
   }
@@ -154,7 +170,9 @@ export function addTemperature(map: MapLibreMap): void {
     if (on) start();
   });
   map.on('style.load', () => {
-    if (ready && on) ensure();
+    if (!ready || !on) return;
+    ensure();
+    if (prefs.contours) contours.restore();
   });
   map.on('sourcedata', e => {
     if (on && e.sourceId === SOURCE && e.isSourceLoaded) report('ok');
