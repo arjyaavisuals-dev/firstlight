@@ -23,6 +23,9 @@
 //   GET /api/temperature?format=data&field=solar
 //                                     sunlight reaching the ground over the hour, the same way
 //                                     (W/m2 / 4)
+//   GET /api/temperature?format=data&field=cape
+//                                     convective available potential energy at the surface,
+//                                     the same way (J/kg / 30)
 //   GET /api/temperature            which GFS run the field comes from
 
 export interface GribField {
@@ -357,7 +360,7 @@ export function gridToImage(values: ArrayLike<number>): Float32Array {
   return out;
 }
 
-/* ── Radar, humidity and solar ────────────────────────────────────────────────────────────────────────────────────── */
+/* ── Radar, humidity, solar and CAPE ────────────────────────────────────────────────────────────────────────────────────── */
 
 /** These grids are finer than the others: their detail is the point of them. */
 const RADAR_STEP = 0.25;
@@ -373,6 +376,7 @@ export const FINE_FIELDS = {
   radar: { query: '&var_REFD=on&lev_1000_m_above_ground=on', scale: 4 },
   humidity: { query: '&var_RH=on&lev_2_m_above_ground=on', scale: 2 },
   solar: { query: '&var_DSWRF=on&lev_surface=on', scale: 0.25 },
+  cape: { query: '&var_CAPE=on&lev_surface=on', scale: 1 / 30 },
 };
 type FineKind = keyof typeof FINE_FIELDS;
 
@@ -624,7 +628,7 @@ export async function GET(request: Request) {
   // A whole grid, for the browser to draw isotherms or isobars from.
   if (q.get('format') === 'data') {
     const kind = q.get('field') ?? 'temperature';
-    if (kind === 'radar' || kind === 'humidity' || kind === 'solar') {
+    if (kind === 'radar' || kind === 'humidity' || kind === 'solar' || kind === 'cape') {
       const nowHour = Math.floor(Date.now() / HOUR);
       const hour = Number(q.get('at') ?? nowHour);
       if (!Number.isInteger(hour) || hour < nowHour - 2 || hour > nowHour + 27) return Response.json({ error: 'Bad hour' }, { status: 400 });

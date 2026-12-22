@@ -1,5 +1,5 @@
 // A filled world map from the 0.25 degree GFS, a day ahead: WeatherLayers GL's RasterLayer with
-// its own timeline and scale. Radar (radar.ts), Humidity (humidity.ts) and Solar (solar.ts) are all drawn by this.
+// its own timeline and scale. Radar (radar.ts), Humidity (humidity.ts), Solar (solar.ts) and CAPE (cape.ts) are all drawn by this.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { make, setDeckLayers } from './deck-overlay';
 import { blendAt, readRadar, unzip, type ByteField } from './radar-field';
@@ -15,7 +15,7 @@ const FRAME_HOURS = 3;
 
 export type RasterMap = {
   /** Names the data field, the HUD row and the button. */
-  key: 'radar' | 'humidity' | 'solar';
+  key: 'radar' | 'humidity' | 'solar' | 'cape';
   label: string;
   /** The scale's heading and unit. */
   title: string;

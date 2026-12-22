@@ -99,6 +99,12 @@ Sunlight reaching the ground, from GFS downward short-wave radiation, one hour t
 a frame, with the same timeline and its own scale. Turn it on with the **Solar**
 row. It takes turns with Humidity and Radar (GFS).
 
+## CAPE
+
+Convective available potential energy at the surface from GFS: the fuel a
+thunderstorm would have. Same timeline, its own scale. Turn it on with the
+**CAPE** row. It takes turns with Solar, Humidity and Radar (GFS).
+
 ## Rain
 
 Weather radar for the last two hours, a frame every ten minutes, from

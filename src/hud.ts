@@ -10,10 +10,10 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import './hud.css';
 import { createIntel } from './intel';
 
-type Key = 'planes' | 'wind' | 'temperature' | 'pressure' | 'radar' | 'humidity' | 'solar' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras' | 'iss' | 'cyclones' | 'radio' | 'passes';
+type Key = 'planes' | 'wind' | 'temperature' | 'pressure' | 'radar' | 'humidity' | 'solar' | 'cape' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras' | 'iss' | 'cyclones' | 'radio' | 'passes';
 type State = 'wait' | 'load' | 'ok' | 'fail';
 
-const KEYS = ['planes', 'wind', 'temperature', 'pressure', 'radar', 'humidity', 'solar', 'rain', 'clouds', 'bases', 'fuds', 'cameras', 'iss', 'cyclones', 'radio', 'passes'] as const;
+const KEYS = ['planes', 'wind', 'temperature', 'pressure', 'radar', 'humidity', 'solar', 'cape', 'rain', 'clouds', 'bases', 'fuds', 'cameras', 'iss', 'cyclones', 'radio', 'passes'] as const;
 const NAMES: Record<Key, string> = {
   planes: 'Aircraft',
   wind: 'Wind',
@@ -22,6 +22,7 @@ const NAMES: Record<Key, string> = {
   radar: 'Radar (GFS)',
   humidity: 'Humidity',
   solar: 'Solar',
+  cape: 'CAPE',
   rain: 'Rain',
   clouds: 'Clouds',
   bases: 'Military bases',
@@ -40,6 +41,7 @@ const SOURCES: Record<Key, string> = {
   radar: 'NOAA GFS reflectivity',
   humidity: 'NOAA GFS 2 m',
   solar: 'NOAA GFS surface sunlight',
+  cape: 'NOAA GFS storm energy',
   rain: 'RainViewer radar',
   clouds: 'NOAA satellites',
   bases: 'MIRTA via USDOT BTS',
@@ -75,6 +77,9 @@ const ICONS: Record<Key, string> = {
   // A sun.
   solar:
     '<path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  // A lightning bolt.
+  cape:
+    '<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
   clouds: '<path d="M7 18a4.500 4.500 0 0 1-.5-9 6 6 0 0 1 11.3 1.5A3.800 3.800 0 0 1 17 18z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
   rain: '<path d="M7 15a4 4 0 0 1-.5-8 6 6 0 0 1 11.3 1.5A3.300 3.300 0 0 1 17 15zM8 18l-1 3M12.500 18l-1 3M17 18l-1 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
   // A shield with a star.
@@ -235,7 +240,7 @@ export function addHud(map: MapLibreMap): void {
                   ? 'Field current'
                   : key === 'pressure'
                     ? 'Isobars current'
-                    : key === 'radar' || key === 'humidity' || key === 'solar'
+                    : key === 'radar' || key === 'humidity' || key === 'solar' || key === 'cape'
                       ? 'Forecast current'
                       : key === 'rain'
                     ? 'Radar current'
@@ -309,7 +314,7 @@ export function addHud(map: MapLibreMap): void {
   // Temperature, Rain, Clouds and the defense layers draw through the map, so they report their own state.
   window.addEventListener('layer-status', event => {
     const { key, state: next, count } = (event as CustomEvent<{ key: Key; state: State; count?: number }>).detail;
-    if (key !== 'temperature' && key !== 'pressure' && key !== 'radar' && key !== 'humidity' && key !== 'solar' && key !== 'rain' && key !== 'clouds' && key !== 'bases' && key !== 'fuds' && key !== 'cameras' && key !== 'iss' && key !== 'cyclones' && key !== 'radio' && key !== 'passes') return;
+    if (key !== 'temperature' && key !== 'pressure' && key !== 'radar' && key !== 'humidity' && key !== 'solar' && key !== 'cape' && key !== 'rain' && key !== 'clouds' && key !== 'bases' && key !== 'fuds' && key !== 'cameras' && key !== 'iss' && key !== 'cyclones' && key !== 'radio' && key !== 'passes') return;
     state[key] = next;
     if (typeof count === 'number') counts[key] = count;
     if (next === 'load') delete at[key];

@@ -7,6 +7,7 @@ import { addHud } from './hud';
 import { addHumidity } from './humidity';
 import { addHudCorner } from './hud-corner';
 import { addCameras } from './cameras';
+import { addCape } from './cape';
 import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
 import { addClouds } from './clouds';
@@ -70,6 +71,7 @@ addPressure(map);
 addRadar(map);
 addHumidity(map);
 addSolar(map);
+addCape(map);
 // The Weather section: radar, lightning and satellite infrared, their time controls and the panel on the right.
 addWeather(map);
 addBases(map);
