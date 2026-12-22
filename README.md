@@ -81,7 +81,7 @@ row in the Data layers panel; it starts off. The data comes from
 ## Radar (GFS)
 
 Simulated radar reflectivity 1000 m above ground from the 0.25 degree GFS, drawn
-by WeatherLayers GL over a darkened map with its own dBZ scale. It is a forecast
+by WeatherLayers GL over the map with its own dBZ scale. It is a forecast
 for the current hour, not observed radar (that is the Rain layer). Turn it on
 with the **Radar (GFS)** row. Data: `api/temperature.ts`
 (`?format=data&field=radar`).

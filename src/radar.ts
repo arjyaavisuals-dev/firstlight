@@ -1,5 +1,5 @@
 // The Radar (GFS) layer and its on/off button: simulated radar reflectivity 1000 m above ground,
-// drawn by WeatherLayers GL's RasterLayer on a darkened map, with the library's own scale. It is
+// drawn by WeatherLayers GL's RasterLayer over the map, with the library's own scale. It is
 // a model forecast; the Rain layer is the observed radar.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { make, setDeckLayers } from './deck-overlay';
@@ -8,7 +8,6 @@ import './radar.css';
 import type { SignalState } from './temperature-legend';
 
 const FIELD_URL = '/api/temperature?format=data&field=radar';
-const DIM = 'radar-dim';
 const HOUR_MS = 3_600_000;
 const CHECK_MS = 5 * 60_000;
 const LOAD_TIMEOUT_MS = 75_000;
@@ -58,13 +57,6 @@ export function addRadar(map: MapLibreMap): void {
     window.dispatchEvent(new CustomEvent('layer-status', { detail: { key: 'radar', state } }));
   }
 
-  /** The dark sheet over the basemap, under the lines and the place names. */
-  function dim(): void {
-    if (map.getLayer(DIM)) return;
-    const before = map.getStyle().layers.find(layer => layer.id.startsWith('deck-') || layer.type === 'symbol')?.id;
-    map.addLayer({ id: DIM, type: 'background', paint: { 'background-color': '#262626', 'background-opacity': 0.9 } }, before);
-  }
-
   async function draw(): Promise<void> {
     if (!on || !field) return;
     const mine = turn;
@@ -75,7 +67,6 @@ export function addRadar(map: MapLibreMap): void {
       scaleDrawn = true;
     }
     scale.hidden = false;
-    dim();
     const before = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
     await setDeckLayers(map, 'radar', [
       make(WeatherLayers.RasterLayer, {
@@ -126,7 +117,6 @@ export function addRadar(map: MapLibreMap): void {
     window.clearInterval(timer);
     scale.hidden = true;
     void setDeckLayers(map, 'radar', []);
-    if (map.getLayer(DIM)) map.removeLayer(DIM);
   }
 
   map.once('style.load', () => {
