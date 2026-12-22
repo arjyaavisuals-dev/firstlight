@@ -93,6 +93,12 @@ Relative humidity 2 m above ground from the 0.25 degree GFS, with the same
 timeline and a scale of its own. Turn it on with the **Humidity** row. It and
 Radar (GFS) take turns: switching one on switches the other off.
 
+## Solar
+
+Sunlight reaching the ground, from GFS downward short-wave radiation, one hour to
+a frame, with the same timeline and its own scale. Turn it on with the **Solar**
+row. It takes turns with Humidity and Radar (GFS).
+
 ## Rain
 
 Weather radar for the last two hours, a frame every ten minutes, from

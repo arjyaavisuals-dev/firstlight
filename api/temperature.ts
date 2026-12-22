@@ -20,6 +20,9 @@
 //                                     since 1970, from now to a day ahead
 //   GET /api/temperature?format=data&field=humidity
 //                                     relative humidity at 2 m, served the same way (% x 2)
+//   GET /api/temperature?format=data&field=solar
+//                                     sunlight reaching the ground over the hour, the same way
+//                                     (W/m2 / 4)
 //   GET /api/temperature            which GFS run the field comes from
 
 export interface GribField {
@@ -354,7 +357,7 @@ export function gridToImage(values: ArrayLike<number>): Float32Array {
   return out;
 }
 
-/* ── Radar and humidity ────────────────────────────────────────────────────────────────────────────────────── */
+/* ── Radar, humidity and solar ────────────────────────────────────────────────────────────────────────────────────── */
 
 /** These grids are finer than the others: their detail is the point of them. */
 const RADAR_STEP = 0.25;
@@ -369,6 +372,7 @@ export const RADAR_BOUNDS: [number, number, number, number] = [
 export const FINE_FIELDS = {
   radar: { query: '&var_REFD=on&lev_1000_m_above_ground=on', scale: 4 },
   humidity: { query: '&var_RH=on&lev_2_m_above_ground=on', scale: 2 },
+  solar: { query: '&var_DSWRF=on&lev_surface=on', scale: 0.25 },
 };
 type FineKind = keyof typeof FINE_FIELDS;
 
@@ -404,23 +408,47 @@ async function gzip(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+/**
+ * GFS gives sunlight as the average since the last 6-hour mark, so hour 9 covers 6 to 9. This takes
+ * the last hour out of that average, given the one an hour shorter, so each frame shows one hour.
+ */
+export function hourlyMean(fh: number, average: ArrayLike<number>, previous: ArrayLike<number> | null): ArrayLike<number> {
+  const hours = ((fh - 1) % 6) + 1;
+  if (hours === 1 || !previous) return average;
+  const out = new Float32Array(average.length);
+  for (let i = 0; i < out.length; i++) out[i] = Math.max(0, average[i]! * hours - previous[i]! * (hours - 1));
+  return out;
+}
+
+/** One 0.25 degree field from one run, or null if NOMADS has not posted it yet. */
+async function fineField(kind: FineKind, cycle: number, fh: number): Promise<GribField | null> {
+  const t = new Date(cycle);
+  const ymd = t.toISOString().slice(0, 10).replace(/-/g, '');
+  const hh = String(t.getUTCHours()).padStart(2, '0');
+  const url = 'https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl'
+    + `?dir=%2Fgfs.${ymd}%2F${hh}%2Fatmos&file=gfs.t${hh}z.pgrb2.0p25.f${String(fh).padStart(3, '0')}`
+    + FINE_FIELDS[kind].query;
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT), cache: 'no-store' });
+  if (res.status === 403 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`NOMADS ${res.status}`);
+  // The filter leaves one field in the file.
+  const [field] = decodeGrib2(new Uint8Array(await res.arrayBuffer()));
+  if (!field) throw new Error(`No ${kind} in the GFS file`);
+  return field;
+}
+
 /** One field for one hour (in hours since 1970), from the newest run that has it. */
 async function buildRadar(kind: FineKind, hour: number): Promise<Radar> {
   const now = Date.now();
   for (const cycle of gfsRuns(now)) {
     const fh = hour - cycle / HOUR;
-    const t = new Date(cycle);
-    const ymd = t.toISOString().slice(0, 10).replace(/-/g, '');
-    const hh = String(t.getUTCHours()).padStart(2, '0');
-    const url = 'https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl'
-      + `?dir=%2Fgfs.${ymd}%2F${hh}%2Fatmos&file=gfs.t${hh}z.pgrb2.0p25.f${String(fh).padStart(3, '0')}`
-      + FINE_FIELDS[kind].query;
-    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT), cache: 'no-store' });
-    if (res.status === 403 || res.status === 404) continue;
-    if (!res.ok) throw new Error(`NOMADS ${res.status}`);
-    // The filter leaves one field in the file.
-    const [field] = decodeGrib2(new Uint8Array(await res.arrayBuffer()));
-    if (!field) throw new Error(`No ${kind} in the GFS file`);
+    const field = await fineField(kind, cycle, fh);
+    if (!field) continue;
+    if (kind === 'solar' && (fh - 1) % 6 !== 0) {
+      const previous = await fineField(kind, cycle, fh - 1);
+      if (!previous) continue;
+      field.values = Float32Array.from(hourlyMean(fh, field.values, previous.values));
+    }
     const { data, width, height } = radarBytes(field, FINE_FIELDS[kind].scale);
     return { packed: await gzip(data), width, height, at: now, valid: hour * HOUR };
   }
@@ -596,7 +624,7 @@ export async function GET(request: Request) {
   // A whole grid, for the browser to draw isotherms or isobars from.
   if (q.get('format') === 'data') {
     const kind = q.get('field') ?? 'temperature';
-    if (kind === 'radar' || kind === 'humidity') {
+    if (kind === 'radar' || kind === 'humidity' || kind === 'solar') {
       const nowHour = Math.floor(Date.now() / HOUR);
       const hour = Number(q.get('at') ?? nowHour);
       if (!Number.isInteger(hour) || hour < nowHour - 2 || hour > nowHour + 27) return Response.json({ error: 'Bad hour' }, { status: 400 });

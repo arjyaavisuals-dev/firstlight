@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DATA_BOUNDS, FIELDS, GRID_STEP, gridDims, gridFromGfs, gridToImage, radarBytes } from './temperature';
+import { DATA_BOUNDS, FIELDS, GRID_STEP, gridDims, gridFromGfs, gridToImage, hourlyMean, radarBytes } from './temperature';
 
 describe('gridToImage', () => {
   const { rows, cols } = gridDims();
@@ -58,5 +58,13 @@ describe('radarBytes', () => {
     expect([width, height]).toEqual([1440, 641]);
     expect(data[0]).toBe(120);
     expect(data[1]).toBe(0);
+  });
+});
+
+describe('hourlyMean', () => {
+  it('takes the last hour out of a running average', () => {
+    // 100, 200 and 600 in hours 1 to 3: the averages are 150 after two and 300 after three.
+    expect(Array.from(hourlyMean(9, [300], [150]))).toEqual([600]);
+    expect(Array.from(hourlyMean(7, [100], null))).toEqual([100]);
   });
 });

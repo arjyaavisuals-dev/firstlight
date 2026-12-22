@@ -13,7 +13,7 @@ export const make = (layer: LayerClass, props: Record<string, unknown>): unknown
 const owned = new Map<string, unknown[]>();
 let overlay: Overlay | null = null;
 /** Bottom to top: the filled maps go under the lines. */
-const ORDER = ['humidity', 'radar', 'temperature', 'pressure'];
+const ORDER = ['solar', 'humidity', 'radar', 'temperature', 'pressure'];
 
 /**
  * Replaces one owner's layers and leaves the others. An empty list removes them. `current` is

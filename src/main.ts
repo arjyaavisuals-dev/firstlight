@@ -17,6 +17,7 @@ import { addPressure } from './pressure';
 import { addRadar } from './radar';
 import { plane3DIsFlat } from './plane-3d';
 import { addRain } from './rain';
+import { addSolar } from './solar';
 import { addBases, addFuds } from './sites';
 import { addIss } from './iss';
 import { addTemperature } from './temperature';
@@ -68,6 +69,7 @@ addPressure(map);
 // Simulated radar from the GFS model.
 addRadar(map);
 addHumidity(map);
+addSolar(map);
 // The Weather section: radar, lightning and satellite infrared, their time controls and the panel on the right.
 addWeather(map);
 addBases(map);
