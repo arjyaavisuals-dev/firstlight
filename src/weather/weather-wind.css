@@ -1,0 +1,4 @@
+/* The Weather panel belongs to the Wind layer: it shows only while Wind is on. */
+body:has(#wind[aria-pressed='false']) #weather-panel {
+  display: none;
+}

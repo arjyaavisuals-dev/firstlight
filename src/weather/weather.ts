@@ -2,6 +2,7 @@
 // time controls that play them back, the weather at the middle of the map, and the panel on the right that
 // holds them. Ported from Bilawal-gods-eye (src/layers/weather/, src/ui/viewWeather.js, weather.css).
 import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
+import './weather-wind.css';
 import { createLocalWorldClock, createWeatherClock } from './weather-clock';
 import { WEATHER_PROTOCOL, weatherProtocolHandler } from './weather-infrared';
 import { createWeatherLayer, type WeatherLayer } from './weather-layer';

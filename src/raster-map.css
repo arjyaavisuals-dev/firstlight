@@ -11,5 +11,27 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 8px;
+}
+
+/* Wide screens: up the right side, timeline first and the scale under it. */
+@media (min-width: 768px) and (min-height: 560px) {
+  .raster-dock {
+    top: calc(190px + env(safe-area-inset-top, 0px));
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    bottom: auto;
+  }
+
+  /* Stay clear of the temperature scale and, while Wind is on, the Weather panel. */
+  body:has(#thermo:not([hidden])) .raster-dock {
+    right: calc(244px + env(safe-area-inset-right, 0px));
+  }
+
+  body:has(#wind[aria-pressed='true']) .raster-dock {
+    right: calc(378px + env(safe-area-inset-right, 0px));
+  }
+
+  body:has(#wind[aria-pressed='true']) #weather-panel[data-collapsed='true'] ~ .raster-dock {
+    right: calc(224px + env(safe-area-inset-right, 0px));
+  }
 }
