@@ -18,6 +18,8 @@
 //                                     0.25 degree simulated radar reflectivity, one byte a
 //                                     point (dBZ x 4), gzipped; &at= picks the hour, in hours
 //                                     since 1970, from now to a day ahead
+//   GET /api/temperature?format=data&field=humidity
+//                                     relative humidity at 2 m, served the same way (% x 2)
 //   GET /api/temperature            which GFS run the field comes from
 
 export interface GribField {
@@ -352,9 +354,9 @@ export function gridToImage(values: ArrayLike<number>): Float32Array {
   return out;
 }
 
-/* ── Radar ────────────────────────────────────────────────────────────────────────────────────── */
+/* ── Radar and humidity ────────────────────────────────────────────────────────────────────────────────────── */
 
-/** The radar grid is finer than the others: its detail is the point of it. */
+/** These grids are finer than the others: their detail is the point of them. */
 const RADAR_STEP = 0.25;
 export const RADAR_BOUNDS: [number, number, number, number] = [
   -180 - RADAR_STEP / 2,
@@ -363,12 +365,19 @@ export const RADAR_BOUNDS: [number, number, number, number] = [
   LAT_MAX + RADAR_STEP / 2,
 ];
 
+/** The 0.25 degree fields: how to ask NOMADS for each, and what its value is multiplied by to fit a byte. */
+export const FINE_FIELDS = {
+  radar: { query: '&var_REFD=on&lev_1000_m_above_ground=on', scale: 4 },
+  humidity: { query: '&var_RH=on&lev_2_m_above_ground=on', scale: 2 },
+};
+type FineKind = keyof typeof FINE_FIELDS;
+
 /**
  * A global 0.25 degree reflectivity field (dBZ, rows north to south from 90 degrees, columns
  * eastward from 0) as bytes of dBZ x 4: north row first, west to east from -180 degrees. No echo
  * (GFS says -20 dBZ) and anything below 0 become 0.
  */
-export function radarBytes(field: { ni: number; nj: number; la1: number; lo1: number; values: ArrayLike<number> }): { data: Uint8Array; width: number; height: number } {
+export function radarBytes(field: { ni: number; nj: number; la1: number; lo1: number; values: ArrayLike<number> }, scale = FINE_FIELDS.radar.scale): { data: Uint8Array; width: number; height: number } {
   const { ni, nj, la1, lo1, values } = field;
   if (ni !== 360 / RADAR_STEP || nj !== 180 / RADAR_STEP + 1 || la1 !== 90 || lo1 !== 0 || values.length !== ni * nj) {
     throw new Error('Unexpected GFS grid');
@@ -378,25 +387,25 @@ export function radarBytes(field: { ni: number; nj: number; la1: number; lo1: nu
   const data = new Uint8Array(ni * height);
   for (let r = 0; r < height; r++) {
     for (let c = 0; c < ni; c++) {
-      data[r * ni + c] = Math.min(255, Math.max(0, Math.round(values[(top + r) * ni + ((c + ni / 2) % ni)] * 4)));
+      data[r * ni + c] = Math.min(255, Math.max(0, Math.round(values[(top + r) * ni + ((c + ni / 2) % ni)] * scale)));
     }
   }
   return { data, width: ni, height };
 }
 
 type Radar = { packed: Uint8Array; width: number; height: number; at: number; valid: number };
-/** By forecast hour, gzipped: a day of frames is a few megabytes at most. */
-const radarFrames = new Map<number, Radar>();
-const radarInflight = new Map<number, Promise<Radar>>();
-const RADAR_FRAMES_KEPT = 12;
+/** By field and forecast hour, gzipped: a day of frames is a few megabytes at most. */
+const radarFrames = new Map<string, Radar>();
+const radarInflight = new Map<string, Promise<Radar>>();
+const RADAR_FRAMES_KEPT = 18;
 
 async function gzip(data: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** Reflectivity 1000 m above ground for one hour (in hours since 1970), from the newest run that has it. */
-async function buildRadar(hour: number): Promise<Radar> {
+/** One field for one hour (in hours since 1970), from the newest run that has it. */
+async function buildRadar(kind: FineKind, hour: number): Promise<Radar> {
   const now = Date.now();
   for (const cycle of gfsRuns(now)) {
     const fh = hour - cycle / HOUR;
@@ -405,36 +414,37 @@ async function buildRadar(hour: number): Promise<Radar> {
     const hh = String(t.getUTCHours()).padStart(2, '0');
     const url = 'https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl'
       + `?dir=%2Fgfs.${ymd}%2F${hh}%2Fatmos&file=gfs.t${hh}z.pgrb2.0p25.f${String(fh).padStart(3, '0')}`
-      + '&var_REFD=on&lev_1000_m_above_ground=on';
+      + FINE_FIELDS[kind].query;
     const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT), cache: 'no-store' });
     if (res.status === 403 || res.status === 404) continue;
     if (!res.ok) throw new Error(`NOMADS ${res.status}`);
     // The filter leaves one field in the file.
     const [field] = decodeGrib2(new Uint8Array(await res.arrayBuffer()));
-    if (!field) throw new Error('No reflectivity in the GFS file');
-    const { data, width, height } = radarBytes(field);
+    if (!field) throw new Error(`No ${kind} in the GFS file`);
+    const { data, width, height } = radarBytes(field, FINE_FIELDS[kind].scale);
     return { packed: await gzip(data), width, height, at: now, valid: hour * HOUR };
   }
   throw new Error('No GFS run available');
 }
 
-async function getRadar(hour: number): Promise<Radar> {
-  const held = radarFrames.get(hour);
+async function getRadar(kind: FineKind, hour: number): Promise<Radar> {
+  const key = `${kind}:${hour}`;
+  const held = radarFrames.get(key);
   if (held && Date.now() - held.at < TTL_MS) return held;
-  let pending = radarInflight.get(hour);
+  let pending = radarInflight.get(key);
   if (!pending) {
-    pending = buildRadar(hour)
+    pending = buildRadar(kind, hour)
       .then(frame => {
-        radarFrames.delete(hour);
-        radarFrames.set(hour, frame);
+        radarFrames.delete(key);
+        radarFrames.set(key, frame);
         for (const old of radarFrames.keys()) {
           if (radarFrames.size <= RADAR_FRAMES_KEPT) break;
           radarFrames.delete(old);
         }
         return frame;
       })
-      .finally(() => { radarInflight.delete(hour); });
-    radarInflight.set(hour, pending);
+      .finally(() => { radarInflight.delete(key); });
+    radarInflight.set(key, pending);
   }
   try {
     return await pending;
@@ -586,12 +596,12 @@ export async function GET(request: Request) {
   // A whole grid, for the browser to draw isotherms or isobars from.
   if (q.get('format') === 'data') {
     const kind = q.get('field') ?? 'temperature';
-    if (kind === 'radar') {
+    if (kind === 'radar' || kind === 'humidity') {
       const nowHour = Math.floor(Date.now() / HOUR);
       const hour = Number(q.get('at') ?? nowHour);
       if (!Number.isInteger(hour) || hour < nowHour - 2 || hour > nowHour + 27) return Response.json({ error: 'Bad hour' }, { status: 400 });
       try {
-        const { packed, width, height, valid } = await getRadar(hour);
+        const { packed, width, height, valid } = await getRadar(kind, hour);
         return new Response(packed, {
           headers: {
             'Content-Type': 'application/octet-stream',
@@ -603,8 +613,8 @@ export async function GET(request: Request) {
           },
         });
       } catch (e) {
-        console.warn('[radar]', e);
-        return Response.json({ error: 'Radar data unavailable' }, { status: 503 });
+        console.warn(`[${kind}]`, e);
+        return Response.json({ error: 'Field data unavailable' }, { status: 503 });
       }
     }
     if (kind !== 'temperature' && kind !== 'pressure') return Response.json({ error: 'Unknown field' }, { status: 400 });

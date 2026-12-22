@@ -4,6 +4,7 @@ import './style.css';
 import { createFilterEngine } from './filters/engine';
 import { mountControlBar } from './control-bar';
 import { addHud } from './hud';
+import { addHumidity } from './humidity';
 import { addHudCorner } from './hud-corner';
 import { addCameras } from './cameras';
 import { addCyclones } from './cyclones';
@@ -66,6 +67,7 @@ addTemperature(map);
 addPressure(map);
 // Simulated radar from the GFS model.
 addRadar(map);
+addHumidity(map);
 // The Weather section: radar, lightning and satellite infrared, their time controls and the panel on the right.
 addWeather(map);
 addBases(map);
