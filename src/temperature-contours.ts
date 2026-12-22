@@ -7,7 +7,8 @@
 // /api/temperature?format=data as raw 32-bit floats (degrees C), so the lines are exact and
 // not stepped by an 8-bit picture. deck.gl and WeatherLayers are large, so they are only
 // downloaded the first time the lines are wanted.
-import type { IControl, Map as MapLibreMap } from 'maplibre-gl';
+import type { Map as MapLibreMap } from 'maplibre-gl';
+import { make, setDeckLayers } from './deck-overlay';
 
 export type Bounds = [west: number, south: number, east: number, north: number];
 
@@ -48,12 +49,6 @@ export interface Contours {
   restore(): void;
 }
 
-/** The deck.gl control, as far as this file uses it. */
-type Overlay = IControl & { setProps(props: { layers: unknown[] }): void };
-/** Any deck.gl layer class: its props are checked by WeatherLayers GL, not here. */
-type LayerClass = new (props: never) => unknown;
-const make = (layer: LayerClass, props: Record<string, unknown>): unknown => new layer(props as never);
-
 /**
  * `beforeId` says which style layer the lines go under (the place names, say); it is asked
  * each time they are drawn, as the style can change.
@@ -64,44 +59,37 @@ export function createContours(map: MapLibreMap, beforeId: () => string | undefi
   let fieldStamp = NaN;
   /** Bumped by every load and by hiding, so an answer to an older request is ignored. */
   let turn = 0;
-  let overlay: Overlay | null = null;
 
   async function draw(): Promise<void> {
     if (!wanted || !field) return;
     const mine = turn;
-    const [{ MapLibreOverlay }, WeatherLayers] = await Promise.all([import('@deck.gl/maplibre'), import('weatherlayers-gl')]);
+    const WeatherLayers = await import('weatherlayers-gl');
     if (!wanted || mine !== turn || !field) return;
-    if (!overlay) {
-      overlay = new MapLibreOverlay({ interleaved: true, layers: [] }) as unknown as Overlay;
-      map.addControl(overlay);
-    }
     const data = { image: field.image, bounds: field.bounds };
     const before = beforeId();
     const place = before ? { beforeId: before } : {};
     // Layers cannot be reused: they are made again each time.
-    overlay.setProps({
-      layers: [
-        make(WeatherLayers.ContourLayer, {
-          id: 'temperature-isotherms',
-          ...data,
-          ...place,
-          interval: MINOR_C,
-          majorInterval: MAJOR_C,
-          width: 1.2,
-          color: [255, 255, 255],
-          opacity: 0.8,
-        }),
-        make(WeatherLayers.ContourLayer, {
-          id: 'temperature-freezing',
-          ...data,
-          ...place,
-          interval: FREEZING_INTERVAL,
-          width: 2.5,
-          color: [8, 32, 64],
-          opacity: 0.9,
-        }),
-      ],
-    });
+    await setDeckLayers(map, 'temperature', [
+      make(WeatherLayers.ContourLayer, {
+        id: 'temperature-isotherms',
+        ...data,
+        ...place,
+        interval: MINOR_C,
+        majorInterval: MAJOR_C,
+        width: 1.2,
+        color: [255, 255, 255],
+        opacity: 0.8,
+      }),
+      make(WeatherLayers.ContourLayer, {
+        id: 'temperature-freezing',
+        ...data,
+        ...place,
+        interval: FREEZING_INTERVAL,
+        width: 2.5,
+        color: [8, 32, 64],
+        opacity: 0.9,
+      }),
+    ], () => wanted && mine === turn);
   }
 
   async function load(stamp: number): Promise<void> {
@@ -130,7 +118,7 @@ export function createContours(map: MapLibreMap, beforeId: () => string | undefi
     hide() {
       wanted = false;
       turn++;
-      overlay?.setProps({ layers: [] });
+      void setDeckLayers(map, 'temperature', []);
     },
     restore() {
       void draw();

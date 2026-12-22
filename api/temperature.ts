@@ -11,6 +11,9 @@
 //   GET /api/temperature?z=&x=&y=   one 256 px PNG tile
 //   GET /api/temperature?format=data  the whole grid as raw 32-bit floats (degrees C),
 //                                     for the isotherms drawn in the browser
+//   GET /api/temperature?format=data&field=pressure
+//                                     sea-level pressure (hPa) in the same shape, for the
+//                                     isobars. It lives here to stay within the function limit.
 //   GET /api/temperature            which GFS run the field comes from
 
 export interface GribField {
@@ -230,12 +233,20 @@ export function gridDims(step = GRID_STEP): { rows: number; cols: number } {
   return { rows: Math.floor((2 * LAT_MAX) / step) + 1, cols: Math.round(360 / step) };
 }
 
+/** The fields this function serves: how to ask NOMADS for each, how to find it, and its unit here. */
+export const FIELDS = {
+  temperature: { query: '&var_TMP=on&lev_2_m_above_ground=on', category: 0, parameter: 0, convert: (k: number) => k - 273.15 },
+  pressure: { query: '&var_PRMSL=on&lev_mean_sea_level=on', category: 3, parameter: 1, convert: (pa: number) => pa / 100 },
+};
+export type FieldKind = keyof typeof FIELDS;
+
 /**
  * A global GFS 2 m temperature field (kelvin, rows north to south from 90 degrees,
  * columns eastward from 0 degrees) as the grid sample() reads: degrees C, south
- * to north from -LAT_MAX, west to east from -180 degrees.
+ * to north from -LAT_MAX, west to east from -180 degrees. `convert` changes the unit, so
+ * another field on the same grid (pressure) can be read the same way.
  */
-export function gridFromGfs(field: { ni: number; nj: number; la1: number; lo1: number; values: ArrayLike<number> }): Float32Array {
+export function gridFromGfs(field: { ni: number; nj: number; la1: number; lo1: number; values: ArrayLike<number> }, convert = FIELDS.temperature.convert): Float32Array {
   const { rows, cols } = gridDims();
   const { ni, nj, la1, lo1, values } = field;
   if (ni !== cols || nj !== 180 / GRID_STEP + 1 || la1 !== 90 || lo1 !== 0 || values.length !== ni * nj) {
@@ -244,7 +255,7 @@ export function gridFromGfs(field: { ni: number; nj: number; la1: number; lo1: n
   const out = new Float32Array(rows * cols);
   for (let r = 0; r < rows; r++) {
     const north = Math.round((90 - (-LAT_MAX + r * GRID_STEP)) / GRID_STEP);
-    for (let c = 0; c < cols; c++) out[r * cols + c] = values[north * ni + ((c + cols / 2) % cols)] - 273.15;
+    for (let c = 0; c < cols; c++) out[r * cols + c] = convert(values[north * ni + ((c + cols / 2) % cols)]);
   }
   return out;
 }
@@ -410,15 +421,15 @@ const TTL_MS = 60 * 60 * 1000;
 const FETCH_TIMEOUT = 30_000;
 const MAX_Z = 8;
 
-/** NOMADS' filter for one GFS file, cut down to the 2 m temperature. */
-function gfsUrl(cycle: number, fh: number): string {
+/** NOMADS' filter for one GFS file, cut down to the one field asked for. */
+function gfsUrl(kind: FieldKind, cycle: number, fh: number): string {
   const t = new Date(cycle);
   const ymd = t.toISOString().slice(0, 10).replace(/-/g, '');
   const hh = String(t.getUTCHours()).padStart(2, '0');
   const fff = String(fh).padStart(3, '0');
   return 'https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_1p00.pl'
     + `?dir=%2Fgfs.${ymd}%2F${hh}%2Fatmos&file=gfs.t${hh}z.pgrb2.1p00.f${fff}`
-    + '&var_TMP=on&lev_2_m_above_ground=on';
+    + FIELDS[kind].query;
 }
 
 /**
@@ -431,36 +442,38 @@ function gfsRuns(now: number, count = 3): number[] {
 }
 
 type Grid = { values: Float32Array; at: number; run: number; valid: number };
-let cached: Grid | null = null;
-let inflight: Promise<Grid> | null = null;
+const cached: Partial<Record<FieldKind, Grid>> = {};
+const inflight: Partial<Record<FieldKind, Promise<Grid>>> = {};
 
 /** The forecast for now from the newest GFS run that NOMADS has. */
-async function build(): Promise<Grid> {
+async function build(kind: FieldKind): Promise<Grid> {
   const now = Date.now();
+  const { category, parameter, convert } = FIELDS[kind];
   for (const cycle of gfsRuns(now)) {
     // The 1 degree files come every three forecast hours.
     const fh = Math.round((now - cycle) / (3 * HOUR)) * 3;
-    const res = await fetch(gfsUrl(cycle, fh), { signal: AbortSignal.timeout(FETCH_TIMEOUT), cache: 'no-store' });
+    const res = await fetch(gfsUrl(kind, cycle, fh), { signal: AbortSignal.timeout(FETCH_TIMEOUT), cache: 'no-store' });
     // 403 and 404: not posted yet, so try the run before.
     if (res.status === 403 || res.status === 404) continue;
     if (!res.ok) throw new Error(`NOMADS ${res.status}`);
-    const field = decodeGrib2(new Uint8Array(await res.arrayBuffer())).find(f => f.category === 0 && f.parameter === 0);
-    if (!field) throw new Error('No temperature in the GFS file');
-    return { values: gridFromGfs(field), at: now, run: cycle, valid: cycle + fh * HOUR };
+    const field = decodeGrib2(new Uint8Array(await res.arrayBuffer())).find(f => f.category === category && f.parameter === parameter);
+    if (!field) throw new Error(`No ${kind} in the GFS file`);
+    return { values: gridFromGfs(field, convert), at: now, run: cycle, valid: cycle + fh * HOUR };
   }
   throw new Error('No GFS run available');
 }
 
-/** A fresh grid if we have one; else fetch it (once, however many tiles ask); else the stale one. */
-async function getGrid(): Promise<Grid> {
-  if (cached && Date.now() - cached.at < TTL_MS) return cached;
-  inflight ??= build()
-    .then(grid => (cached = grid))
-    .finally(() => { inflight = null; });
+/** A fresh grid if we have one; else fetch it (once, however many ask); else the stale one. */
+async function getGrid(kind: FieldKind = 'temperature'): Promise<Grid> {
+  const held = cached[kind];
+  if (held && Date.now() - held.at < TTL_MS) return held;
+  const pending = (inflight[kind] ??= build(kind)
+    .then(grid => (cached[kind] = grid))
+    .finally(() => { delete inflight[kind]; }));
   try {
-    return await inflight;
+    return await pending;
   } catch (e) {
-    if (cached) return cached;
+    if (held) return held;
     throw e;
   }
 }
@@ -474,10 +487,12 @@ const iso = (t: number) => new Date(t).toISOString();
 export async function GET(request: Request) {
   const q = new URL(request.url, 'http://localhost').searchParams;
 
-  // The whole grid, for the browser to draw isotherms from.
+  // A whole grid, for the browser to draw isotherms or isobars from.
   if (q.get('format') === 'data') {
+    const kind = q.get('field') ?? 'temperature';
+    if (kind !== 'temperature' && kind !== 'pressure') return Response.json({ error: 'Unknown field' }, { status: 400 });
     try {
-      const { values, at } = await getGrid();
+      const { values, at } = await getGrid(kind);
       const { rows, cols } = gridDims();
       return new Response(gridToImage(values), {
         headers: {
@@ -486,12 +501,12 @@ export async function GET(request: Request) {
           'X-Grid-Width': String(cols),
           'X-Grid-Height': String(rows),
           'X-Grid-Bounds': DATA_BOUNDS.join(','),
-          'X-Temperature-Updated': iso(at),
+          'X-Field-Updated': iso(at),
         },
       });
     } catch (e) {
       console.warn('[temperature]', e);
-      return Response.json({ error: 'Temperature data unavailable' }, { status: 503 });
+      return Response.json({ error: 'Field data unavailable' }, { status: 503 });
     }
   }
 

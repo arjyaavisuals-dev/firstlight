@@ -71,6 +71,13 @@ under plain `npm run dev`. The colour ramp is in two places, that function
 and `src/temperature-scale.ts`, which draws the bar: change both together so
 the bar and the map keep agreeing.
 
+## Pressure
+
+Sea-level pressure from NOAA GFS as isobars every 4 hPa, with H and L marking
+the highs and lows, drawn by WeatherLayers GL. Turn it on with the **Pressure**
+row in the Data layers panel; it starts off. The data comes from
+`api/temperature.ts` (`?format=data&field=pressure`), so no extra function is used.
+
 ## Rain
 
 Weather radar for the last two hours, a frame every ten minutes, from

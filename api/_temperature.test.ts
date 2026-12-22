@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DATA_BOUNDS, GRID_STEP, gridDims, gridToImage } from './temperature';
+import { DATA_BOUNDS, FIELDS, GRID_STEP, gridDims, gridFromGfs, gridToImage } from './temperature';
 
 describe('gridToImage', () => {
   const { rows, cols } = gridDims();
@@ -35,5 +35,17 @@ describe('DATA_BOUNDS', () => {
     expect(west + GRID_STEP / 2).toBe(-180);
     expect(north - GRID_STEP / 2).toBe(80);
     expect(south + GRID_STEP / 2).toBe(-80);
+  });
+});
+
+describe('field units', () => {
+  const gfs = (value: number) => ({ ni: 360, nj: 181, la1: 90, lo1: 0, values: new Float32Array(360 * 181).fill(value) });
+
+  it('reads temperature in degrees C by default', () => {
+    expect(gridFromGfs(gfs(273.15))[0]).toBeCloseTo(0, 3);
+  });
+
+  it('reads pressure in hPa', () => {
+    expect(gridFromGfs(gfs(101325), FIELDS.pressure.convert)[0]).toBeCloseTo(1013.25, 2);
   });
 });
