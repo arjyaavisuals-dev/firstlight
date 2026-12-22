@@ -1,4 +1,4 @@
-/* Where the radar's scale sits. Its look is WeatherLayers GL's own. */
+/* Where the radar's timeline and scale sit. Their looks are WeatherLayers GL's own. */
 #radar-scale {
   position: fixed;
   right: calc(6px + env(safe-area-inset-right, 0px));

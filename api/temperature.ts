@@ -16,7 +16,8 @@
 //                                     isobars. It lives here to stay within the function limit.
 //   GET /api/temperature?format=data&field=radar
 //                                     0.25 degree simulated radar reflectivity, one byte a
-//                                     point (dBZ x 4)
+//                                     point (dBZ x 4), gzipped; &at= picks the hour, in hours
+//                                     since 1970, from now to a day ahead
 //   GET /api/temperature            which GFS run the field comes from
 
 export interface GribField {
@@ -383,15 +384,22 @@ export function radarBytes(field: { ni: number; nj: number; la1: number; lo1: nu
   return { data, width: ni, height };
 }
 
-type Radar = ReturnType<typeof radarBytes> & { at: number; valid: number };
-let radar: Radar | null = null;
-let radarInflight: Promise<Radar> | null = null;
+type Radar = { packed: Uint8Array; width: number; height: number; at: number; valid: number };
+/** By forecast hour, gzipped: a day of frames is a few megabytes at most. */
+const radarFrames = new Map<number, Radar>();
+const radarInflight = new Map<number, Promise<Radar>>();
+const RADAR_FRAMES_KEPT = 12;
 
-/** Reflectivity 1000 m above ground, for the forecast hour nearest now. */
-async function buildRadar(): Promise<Radar> {
+async function gzip(data: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** Reflectivity 1000 m above ground for one hour (in hours since 1970), from the newest run that has it. */
+async function buildRadar(hour: number): Promise<Radar> {
   const now = Date.now();
   for (const cycle of gfsRuns(now)) {
-    const fh = Math.round((now - cycle) / HOUR);
+    const fh = hour - cycle / HOUR;
     const t = new Date(cycle);
     const ymd = t.toISOString().slice(0, 10).replace(/-/g, '');
     const hh = String(t.getUTCHours()).padStart(2, '0');
@@ -404,20 +412,34 @@ async function buildRadar(): Promise<Radar> {
     // The filter leaves one field in the file.
     const [field] = decodeGrib2(new Uint8Array(await res.arrayBuffer()));
     if (!field) throw new Error('No reflectivity in the GFS file');
-    return { ...radarBytes(field), at: now, valid: cycle + fh * HOUR };
+    const { data, width, height } = radarBytes(field);
+    return { packed: await gzip(data), width, height, at: now, valid: hour * HOUR };
   }
   throw new Error('No GFS run available');
 }
 
-async function getRadar(): Promise<Radar> {
-  if (radar && Date.now() - radar.at < TTL_MS) return radar;
-  radarInflight ??= buildRadar()
-    .then(next => (radar = next))
-    .finally(() => { radarInflight = null; });
+async function getRadar(hour: number): Promise<Radar> {
+  const held = radarFrames.get(hour);
+  if (held && Date.now() - held.at < TTL_MS) return held;
+  let pending = radarInflight.get(hour);
+  if (!pending) {
+    pending = buildRadar(hour)
+      .then(frame => {
+        radarFrames.delete(hour);
+        radarFrames.set(hour, frame);
+        for (const old of radarFrames.keys()) {
+          if (radarFrames.size <= RADAR_FRAMES_KEPT) break;
+          radarFrames.delete(old);
+        }
+        return frame;
+      })
+      .finally(() => { radarInflight.delete(hour); });
+    radarInflight.set(hour, pending);
+  }
   try {
-    return await radarInflight;
+    return await pending;
   } catch (e) {
-    if (radar) return radar;
+    if (held) return held;
     throw e;
   }
 }
@@ -565,9 +587,12 @@ export async function GET(request: Request) {
   if (q.get('format') === 'data') {
     const kind = q.get('field') ?? 'temperature';
     if (kind === 'radar') {
+      const nowHour = Math.floor(Date.now() / HOUR);
+      const hour = Number(q.get('at') ?? nowHour);
+      if (!Number.isInteger(hour) || hour < nowHour - 2 || hour > nowHour + 27) return Response.json({ error: 'Bad hour' }, { status: 400 });
       try {
-        const { data, width, height, valid } = await getRadar();
-        return new Response(data, {
+        const { packed, width, height, valid } = await getRadar(hour);
+        return new Response(packed, {
           headers: {
             'Content-Type': 'application/octet-stream',
             'Cache-Control': 'public, max-age=600, s-maxage=1800, stale-while-revalidate=3600',
