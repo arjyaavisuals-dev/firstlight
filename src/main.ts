@@ -8,6 +8,7 @@ import { addHumidity } from './humidity';
 import { addHudCorner } from './hud-corner';
 import { addCameras } from './cameras';
 import { addCameraTags } from './camera-tag';
+import { addMuni } from './muni';
 import { addCape } from './cape';
 import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
@@ -87,6 +88,8 @@ addPasses(map);
 addCameras(map);
 // City-zoom tags beside the cameras.
 addCameraTags(map);
+// Live Muni, San Francisco only, with its own panel on the right.
+addMuni(map);
 addMission(planes3d);
 // The distant ground in the 3D view: softer, and loaded further out.
 addFarTiles(map, plane3DIsFlat);

@@ -1,0 +1,30 @@
+#muni {
+  position: fixed;
+  z-index: 5;
+  top: 200px;
+  right: 16px;
+  width: min(250px, calc(100vw - 32px));
+  max-height: calc(100vh - 360px);
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 12px;
+  background: rgba(12, 22, 28, 0.9);
+  border: 1px solid #3c7c8e;
+  color: #e4eef1;
+  font: 12px 'JetBrains Mono', ui-monospace, monospace;
+}
+#muni[hidden], body:has(#cam:not([hidden])) #muni { display: none; }
+#muni header { display: flex; justify-content: space-between; align-items: center; }
+#muni h2, #muni p { margin: 0; }
+#muni h2 { font-size: 14px; }
+#muni p, #muni a, #muni span, #muni i { color: #93a7ae; }
+#muni button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+#muni input { background: transparent; border: 1px solid #3c7c8e; color: inherit; font: inherit; padding: 6px; }
+#muni ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+#muni li button { width: 100%; display: grid; grid-template-columns: 34px 1fr auto; gap: 6px; padding: 5px 0; text-align: left; }
+#muni li button:hover { background: rgba(69, 207, 224, 0.12); }
+#muni li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#muni li i { font-style: normal; }
