@@ -7,6 +7,7 @@ import { addHud } from './hud';
 import { addHumidity } from './humidity';
 import { addHudCorner } from './hud-corner';
 import { addCameras } from './cameras';
+import { addCameraTags } from './camera-tag';
 import { addCape } from './cape';
 import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
@@ -84,6 +85,8 @@ addCyclones(map);
 addRadio(map);
 addPasses(map);
 addCameras(map);
+// City-zoom tags beside the cameras.
+addCameraTags(map);
 addMission(planes3d);
 // The distant ground in the 3D view: softer, and loaded further out.
 addFarTiles(map, plane3DIsFlat);
