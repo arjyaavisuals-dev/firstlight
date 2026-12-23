@@ -18,6 +18,7 @@ import { addPressure } from './pressure';
 import { addRadar } from './radar';
 import { plane3DIsFlat } from './plane-3d';
 import { addRain } from './rain';
+import { addShips } from './ships';
 import { addSolar } from './solar';
 import { addBases, addFuds } from './sites';
 import { addIss } from './iss';
@@ -60,6 +61,8 @@ mountControlBar(map, filters);
 addHudCorner();
 // Before the layers, so the HUD sees their first requests.
 addHud(map);
+// Live ships. Before the planes, so planes are drawn above them.
+addShips(map);
 const planes3d = addPlanes(map);
 addWind(map);
 addRain(map);
