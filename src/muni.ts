@@ -109,7 +109,7 @@ export function addMuni(map: MapLibreMap): void {
     fetchedAt = Date.now();
     if (!vehicles.length) status.textContent = 'Loading vehicles';
     try {
-      const res = await fetch('/api/muni', { signal: AbortSignal.timeout(20_000) });
+      const res = await fetch('/api/explore?layer=muni', { signal: AbortSignal.timeout(20_000) });
       if (!res.ok) throw new Error(String(res.status));
       const { body, at } = (await res.json()) as { body: Vehicle[]; at: number };
       vehicles = body;

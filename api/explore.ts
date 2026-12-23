@@ -1,7 +1,8 @@
-// One function for the Cyclones, World radio, Sat passes and Weather feeds, so the project stays
+// One function for the Cyclones, World radio, Sat passes, Weather and Muni feeds, so the project stays
 // within Vercel's Hobby limit of 12 functions. vercel.json rewrites /api/cyclones,
-// /api/radio, /api/passes and /api/weather here with ?layer=; the handlers live in the _ files.
+// /api/radio, /api/passes, /api/weather and /api/muni here with ?layer=; the handlers live in the _ files.
 import { GET as cyclones } from './_cyclones.js';
+import { GET as muni } from './_muni.js';
 import { GET as radio } from './_radio.js';
 import { GET as weather } from './_weather.js';
 
@@ -11,6 +12,7 @@ async function route(request: Request) {
   const layer = url.searchParams.get('layer') ?? url.pathname.split('/').pop();
   if (layer === 'cyclones') return cyclones();
   if (layer === 'radio') return radio();
+  if (layer === 'muni') return muni();
   if (layer === 'weather') return weather(request);
   if (layer === 'passes') {
     // Loaded only here, so a problem with satellite.js cannot take the other two layers down.
