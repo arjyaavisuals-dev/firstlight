@@ -3,6 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { WindField } from './wind/wind-field';
 import { WindOverlay } from './wind/wind-gl-layer';
 import { blendWind, bracketTime, WIND_ATTRIBUTION } from './wind/wind-layer';
+import { createSpeedWash } from './wind/wind-speed-wash';
 
 const REFRESH_MS = 10 * 60_000;
 const RETRY_MS = 30_000;
@@ -29,6 +30,7 @@ export function addWind(map: MapLibreMap): void {
   let on = true;
   let ready = false;
   let overlay: WindOverlay | null = null;
+  let wash: ReturnType<typeof createSpeedWash> | null = null;
   let timer = 0;
   /** Bumped on every start and stop, so an answer to an older request is ignored. */
   let turn = 0;
@@ -58,6 +60,7 @@ export function addWind(map: MapLibreMap): void {
       const field = await windNow();
       if (mine !== turn) return;
       overlay?.setField(field);
+      wash?.set(field);
       delay = REFRESH_MS;
     } catch (e) {
       if (mine !== turn) return;
@@ -68,6 +71,7 @@ export function addWind(map: MapLibreMap): void {
 
   function start(): void {
     overlay = new WindOverlay(map);
+    wash = createSpeedWash(map);
     credit();
     void load();
   }
@@ -77,6 +81,8 @@ export function addWind(map: MapLibreMap): void {
     window.clearTimeout(timer);
     overlay?.remove();
     overlay = null;
+    wash?.remove();
+    wash = null;
     credit();
   }
 
