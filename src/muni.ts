@@ -3,12 +3,22 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './muni.css';
 import { glide } from './muni-motion';
+import { muniUrl, parseMuni, type Vehicle } from '../api/_muni-parse';
 
 const ID = 'muni';
 const REFRESH_MS = 65_000;
 const SCALE = 3;
 const FRAME_MS = 250;
-type Vehicle = { id: string; route: string; to: string; lat: number; lng: number };
+const KEY_STORE = 'muni-511-key';
+
+// The visitor's own 511.org key stays in this browser and is sent only to 511.org.
+function savedKey(): string {
+  try {
+    return localStorage.getItem(KEY_STORE) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 function tag(route: string): ImageData {
   const ctx = document.createElement('canvas').getContext('2d')!;
@@ -38,16 +48,31 @@ export function addMuni(map: MapLibreMap): void {
     <header><h2>Muni live</h2><button type="button" aria-label="Close Muni panel">×</button></header>
     <p role="status"></p>
     <input type="search" placeholder="Find a route" aria-label="Find a route">
+    <details>
+      <summary></summary>
+      <form>
+        <input type="password" autocomplete="off" spellcheck="false" placeholder="511.org API key" aria-label="511.org API key">
+        <button type="submit">Save</button>
+        <button type="button" data-remove>Remove</button>
+      </form>
+      <small>Saved in this browser and sent only to 511.org.</small>
+    </details>
     <ul></ul>
     <a href="https://511.org" target="_blank" rel="noopener">Data provided by 511.org</a>`;
   document.body.append(panel);
   const status = panel.querySelector('p')!;
-  const input = panel.querySelector('input')!;
+  const input = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const keyInput = panel.querySelector<HTMLInputElement>('input[type="password"]')!;
+  const keyForm = panel.querySelector('form')!;
+  const keyLabel = panel.querySelector('summary')!;
   const list = panel.querySelector('ul')!;
 
   let vehicles: Vehicle[] = [];
   let dismissed = false;
   let fetchedAt = 0;
+  // Kept in memory too, so it still works for this visit if the browser blocks storage.
+  let apiKey = savedKey();
+  let generation = 0;
   // The glide in progress: from `previous` (as drawn) to `vehicles`, starting at `movedAt`.
   let previous: Vehicle[] = [];
   let movedAt = 0;
@@ -113,13 +138,43 @@ export function addMuni(map: MapLibreMap): void {
     );
   }
 
+  // With a saved key the browser asks 511.org itself, so the key never reaches this site's server.
+  async function request(): Promise<{ body: Vehicle[]; at: number }> {
+    const signal = AbortSignal.timeout(20_000);
+    const res = apiKey
+      ? await fetch(muniUrl(apiKey), { signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+      : await fetch('/api/explore?layer=muni', { signal });
+    if (!res.ok) throw new Error(String(res.status));
+    return apiKey ? { body: parseMuni(await res.text()), at: Date.now() } : res.json();
+  }
+
+  function useKey(key: string): void {
+    apiKey = key;
+    try {
+      if (key) localStorage.setItem(KEY_STORE, key);
+      else localStorage.removeItem(KEY_STORE);
+    } catch {
+      // Storage is blocked: the key lasts until the page is closed.
+    }
+    keyInput.value = '';
+    keyLabel.textContent = key ? 'API key: yours' : 'API key';
+    generation++;
+    vehicles = [];
+    previous = [];
+    reportedAt = 0;
+    render();
+    draw();
+    void load();
+  }
+
   async function load(): Promise<void> {
     fetchedAt = Date.now();
+    const mine = generation;
     if (!vehicles.length) status.textContent = 'Loading vehicles';
     try {
-      const res = await fetch('/api/explore?layer=muni', { signal: AbortSignal.timeout(20_000) });
-      if (!res.ok) throw new Error(String(res.status));
-      const { body, at } = (await res.json()) as { body: Vehicle[]; at: number };
+      const { body, at } = await request();
+      // The key changed while this was on its way.
+      if (mine !== generation) return;
       // The server can answer twice from its cache: only a newer report starts a new glide.
       if (at !== reportedAt) {
         // After a long gap (panel closed, tab hidden) the old positions are too stale to glide from.
@@ -129,8 +184,17 @@ export function addMuni(map: MapLibreMap): void {
         movedAt = Date.now();
       }
       status.textContent = `${body.length} vehicles at ${new Date(at).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles' })} SF time`;
-    } catch {
-      status.textContent = 'Muni data is unavailable. Trying again in a minute.';
+    } catch (e) {
+      if (mine !== generation) return;
+      // The reason only: never the address, which holds the key.
+      const code = e instanceof Error ? e.message : '';
+      status.textContent = !apiKey
+        ? 'Muni data is unavailable. Add your own 511.org key below.'
+        : code === '401' || code === '403'
+          ? '511.org rejected this key.'
+          : code === '429'
+            ? "This key's hourly limit is used up. Trying again in a minute."
+            : 'Could not read a reply from 511.org. Check your key and connection.';
     }
     render();
     draw();
@@ -159,8 +223,16 @@ export function addMuni(map: MapLibreMap): void {
     dismissed = true;
     sync();
   });
+  keyLabel.textContent = apiKey ? 'API key: yours' : 'API key';
+  keyForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const key = keyInput.value.trim();
+    if (key) useKey(key);
+  });
+  panel.querySelector('[data-remove]')!.addEventListener('click', () => useKey(''));
+
   // The page's keyboard shortcuts must not fire while typing here.
-  input.addEventListener('keydown', e => e.stopPropagation());
+  for (const field of [input, keyInput]) field.addEventListener('keydown', e => e.stopPropagation());
   input.addEventListener('input', () => {
     render();
     draw();

@@ -28,3 +28,7 @@
 #muni li button:hover { background: rgba(69, 207, 224, 0.12); }
 #muni li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #muni li i { font-style: normal; }
+#muni summary { cursor: pointer; }
+#muni form { display: flex; gap: 6px; margin: 6px 0; }
+#muni form input { flex: 1; min-width: 0; }
+#muni small { color: #93a7ae; }
