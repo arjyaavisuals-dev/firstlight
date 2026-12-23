@@ -2,10 +2,12 @@
 // panel appear when the view is zoomed into SF, or when "muni" or "San Francisco" is searched.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './muni.css';
+import { glide } from './muni-motion';
 
 const ID = 'muni';
 const REFRESH_MS = 65_000;
 const SCALE = 3;
+const FRAME_MS = 250;
 type Vehicle = { id: string; route: string; to: string; lat: number; lng: number };
 
 function tag(route: string): ImageData {
@@ -46,6 +48,12 @@ export function addMuni(map: MapLibreMap): void {
   let vehicles: Vehicle[] = [];
   let dismissed = false;
   let fetchedAt = 0;
+  // The glide in progress: from `previous` (as drawn) to `vehicles`, starting at `movedAt`.
+  let previous: Vehicle[] = [];
+  let movedAt = 0;
+  let reportedAt = 0;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const progress = () => (still.matches ? 1 : (Date.now() - movedAt) / REFRESH_MS);
 
   const inSF = () => {
     const { lng, lat } = map.getCenter();
@@ -61,7 +69,7 @@ export function addMuni(map: MapLibreMap): void {
     try {
       const data = {
         type: 'FeatureCollection' as const,
-        features: (panel.hidden ? [] : shown()).map(v => ({
+        features: (panel.hidden ? [] : glide(previous, shown(), progress())).map(v => ({
           type: 'Feature' as const,
           geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
           properties: { tag: `muni|${v.route}` },
@@ -112,7 +120,14 @@ export function addMuni(map: MapLibreMap): void {
       const res = await fetch('/api/explore?layer=muni', { signal: AbortSignal.timeout(20_000) });
       if (!res.ok) throw new Error(String(res.status));
       const { body, at } = (await res.json()) as { body: Vehicle[]; at: number };
-      vehicles = body;
+      // The server can answer twice from its cache: only a newer report starts a new glide.
+      if (at !== reportedAt) {
+        // After a long gap (panel closed, tab hidden) the old positions are too stale to glide from.
+        previous = at - reportedAt < 3 * REFRESH_MS ? glide(previous, vehicles, progress()) : [];
+        vehicles = body;
+        reportedAt = at;
+        movedAt = Date.now();
+      }
       status.textContent = `${body.length} vehicles at ${new Date(at).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles' })} SF time`;
     } catch {
       status.textContent = 'Muni data is unavailable. Trying again in a minute.';
@@ -131,6 +146,9 @@ export function addMuni(map: MapLibreMap): void {
   }
   map.on('moveend', sync);
   window.setInterval(sync, 1000);
+  window.setInterval(() => {
+    if (!panel.hidden && !document.hidden && !still.matches && previous.length && Date.now() - movedAt < REFRESH_MS + FRAME_MS) draw();
+  }, FRAME_MS);
 
   map.on('styleimagemissing', e => {
     const [prefix, route] = e.id.split('|');
