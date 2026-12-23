@@ -10,9 +10,14 @@ import { position, update, type Track } from './ships-motion';
 const API = 'https://ais.openwaters.io/v1/vessels';
 const TILES = `${API}/tiles/{z}/{x}/{y}`;
 const ID = 'ships';
-const RELOAD_MS = 15_000;
+const RELOAD_MS = 30_000;
+/** Reading the tiles is costly: never more often than this. */
+const COLLECT_MS = 2_000;
 /** A ship not seen in any loaded tile for this long is dropped. */
 const KEEP_MS = 300_000;
+/** Only one ship is drawn in each square of this size (CSS px). */
+const CELL_PX = 7;
+const RAD = Math.PI / 180;
 
 type Ship = { track: Track; name: string; type: number; heading: number; drawn: number; seen: number };
 
@@ -28,12 +33,12 @@ export function addShips(map: MapLibreMap): void {
   let on = false;
   let chosen: number | null = null;
   let reloadTimer = 0;
-  let collectedAt = 0;
+  let collectTimer = 0;
   let drawnAt = 0;
   const ships = new Map<number, Ship>();
 
   const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
   map.getCanvasContainer().append(canvas);
   const ctx = canvas.getContext('2d')!;
 
@@ -72,9 +77,9 @@ export function addShips(map: MapLibreMap): void {
   }
 
   function collect(): void {
+    collectTimer = 0;
     if (!on || !map.getSource(ID)) return;
     const now = Date.now();
-    collectedAt = now;
     const done = new Set<number>();
     for (const f of map.querySourceFeatures(ID, { sourceLayer: 'vessels' })) {
       const p = f.properties;
@@ -90,16 +95,29 @@ export function addShips(map: MapLibreMap): void {
     for (const [mmsi, s] of ships) if (now - s.seen > KEEP_MS) ships.delete(mmsi);
   }
 
+  /** Read the tiles soon. Many calls in a row make one read. */
+  function collectSoon(): void {
+    if (on && !collectTimer) collectTimer = window.setTimeout(collect, COLLECT_MS);
+  }
+
   /** Screen point of a position, or null on the far side of the globe. */
   function screen(lng: number, lat: number): { x: number; y: number } | null {
+    const c = map.getCenter();
+    const near =
+      Math.sin(lat * RAD) * Math.sin(c.lat * RAD) +
+      Math.cos(lat * RAD) * Math.cos(c.lat * RAD) * Math.cos((lng - c.lng) * RAD);
+    if (near < 0) return null;
     const p = map.project([lng, lat]);
+    // Well inside the facing side: no need for the costly check below.
+    if (near > 0.75) return p;
     const front = map.unproject(p);
     let d = front.lng - lng;
     d -= 360 * Math.round(d / 360);
-    return Math.abs(front.lat - lat) > 0.5 || Math.abs(d) * Math.cos((lat * Math.PI) / 180) > 0.5 ? null : p;
+    return Math.abs(front.lat - lat) > 0.5 || Math.abs(d) * Math.cos(lat * RAD) > 0.5 ? null : p;
   }
 
   function draw(): void {
+    if (!on) return;
     drawnAt = performance.now();
     const ratio = window.devicePixelRatio || 1;
     const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -109,17 +127,21 @@ export function addShips(map: MapLibreMap): void {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!on || plane3DIsFlat()) return;
+    if (plane3DIsFlat()) return;
     const now = Date.now();
     const size = Math.min(8, 3 + map.getZoom() / 2);
+    const taken = new Set<string>();
     for (const [mmsi, s] of ships) {
       const [lng, lat] = position(s.track, now);
       const p = screen(lng, lat);
       if (!p || p.x < -20 || p.y < -20 || p.x > width + 20 || p.y > height + 20) continue;
+      const cell = `${Math.round(p.x / CELL_PX)},${Math.round(p.y / CELL_PX)}`;
+      if (mmsi !== chosen && taken.has(cell)) continue;
+      taken.add(cell);
       // Turn gradually, the short way round.
       s.drawn += ((((s.heading - s.drawn) % 360) + 540) % 360 - 180) * 0.1;
       ctx.setTransform(ratio, 0, 0, ratio, p.x * ratio, p.y * ratio);
-      ctx.rotate((s.drawn * Math.PI) / 180);
+      ctx.rotate(s.drawn * RAD);
       ctx.fillStyle = kind(s.type)[1];
       ctx.beginPath();
       ctx.moveTo(0, -size);
@@ -193,18 +215,17 @@ export function addShips(map: MapLibreMap): void {
 
   map.on('style.load', ensureSource);
   map.on('sourcedata', e => {
-    if (on && e.sourceId === ID && Date.now() - collectedAt > 500) {
-      collect();
+    if (on && e.sourceId === ID) {
+      collectSoon();
       status('Open Waters AIS');
     }
   });
   map.on('error', e => {
     if (on && (e as { sourceId?: string }).sourceId === ID) status('Feed problem, retrying · Open Waters AIS');
   });
-  map.on('moveend', collect);
   map.on('render', draw);
   function animate(t: number): void {
-    if (on && !document.hidden && t - drawnAt >= 50) draw();
+    if (on && !document.hidden && t - drawnAt >= 100) draw();
     requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
@@ -212,11 +233,13 @@ export function addShips(map: MapLibreMap): void {
   button.addEventListener('click', () => {
     on = !on;
     credit.hidden = !on;
+    canvas.style.display = on ? 'block' : 'none';
     window.clearInterval(reloadTimer);
+    window.clearTimeout(collectTimer);
+    collectTimer = 0;
     if (on) {
       ensureSource();
       reloadTimer = window.setInterval(() => {
-        collect();
         // Setting the same address again makes MapLibre fetch the tiles afresh.
         if (!document.hidden) map.getSource<VectorTileSource>(ID)?.setTiles([TILES]);
       }, RELOAD_MS);
