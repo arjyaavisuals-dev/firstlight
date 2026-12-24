@@ -754,8 +754,10 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     attitude = LEVEL;
     prevFlight = null;
     addLayer();
-    // If the look had to change to satellite, the new style brings the terrain in when it loads.
-    if (map.isStyleLoaded()) addTerrain();
+    // Don't wait on isStyleLoaded(): it is false while tiles are still arriving, which left the view
+    // with no terrain and so no haze. If the style itself is being swapped (the look changing to
+    // satellite), this fails harmlessly and 'style.load' below adds the terrain.
+    addTerrain();
     setView('chase', false);
     hud.show();
     entry = { at: performance.now(), from: readCamera() };
