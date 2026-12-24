@@ -60,18 +60,18 @@ const MAX_STEP_S = 0.1;
 const KT_TO_MS = 1852 / 3600;
 
 /** The haze colour by day: what the far ground and the unloaded far tiles fade into. */
-const DAY_FOG = '#bfd6ee';
+const DAY_FOG = '#9dbce0';
 
 /** The sky seen above the horizon in the 3D view: deep blue overhead, pale blue toward the horizon. */
 const PLANE_SKY: SkySpecification = {
   'sky-color': '#2f7fe8',
-  'horizon-color': '#c4def6',
+  'horizon-color': '#a6c8ee',
   'fog-color': DAY_FOG,
-  'sky-horizon-blend': 0.55,
-  'horizon-fog-blend': 0.7,
-  // Aerial perspective: 0 is the ground under the plane and 1 the horizon. The haze starts before
-  // halfway, to soften the seams between imagery tiles while nearer mountains keep their shape.
-  'fog-ground-blend': 0.45,
+  'sky-horizon-blend': 0.3,
+  'horizon-fog-blend': 0.5,
+  // Aerial perspective: 0 is the ground under the plane and 1 the horizon. The haze is kept to the
+  // far distance, so the ground below and nearby stays clear.
+  'fog-ground-blend': 0.8,
   'atmosphere-blend': 1,
 };
 
