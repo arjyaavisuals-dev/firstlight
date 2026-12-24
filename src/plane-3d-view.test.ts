@@ -95,8 +95,9 @@ describe('frameWatch', () => {
   };
 
   it('gives up only on a frame rate that stays low', () => {
-    expect(run(16, 30)).toBe(false);
-    expect(run(50, 30)).toBe(true);
-    expect(run(50, 8)).toBe(false);
+    expect(run(16, 40)).toBe(false);
+    expect(run(50, 40)).toBe(false); // 20 a second: slower, but the mountains stay
+    expect(run(100, 40)).toBe(true);
+    expect(run(100, 20)).toBe(false); // a slow spell while tiles load
   });
 });

@@ -63,9 +63,13 @@ export function cameraAltOf(plan: CameraPlan, viewportH: number): number {
 /** The tangent of half MapLibre's vertical field of view (36.87°). */
 const TAN_HALF_FOV = 1 / 3;
 
-/** Below this many frames a second, for two windows running, terrain is too heavy for the device. */
-const MIN_FPS = 28;
-const SETTLE_MS = 5000; // the first tiles and the fly-in are always uneven
+/**
+ * Below this many frames a second, for this many windows running, terrain is too heavy for the
+ * device. Loading mountains slows any device for a while, so only a long, bad spell counts.
+ */
+const MIN_FPS = 15;
+const SLOW_WINDOWS = 5;
+const SETTLE_MS = 10_000; // the first tiles and the fly-in are always uneven
 const WINDOW_MS = 3000;
 
 /**
@@ -90,7 +94,7 @@ export function frameWatch(): { (now: number, gap: number): boolean; reset(): vo
     slow = (count * 1000) / (now - start) < MIN_FPS ? slow + 1 : 0;
     start = now;
     count = 0;
-    return slow >= 2;
+    return slow >= SLOW_WINDOWS;
   };
   return Object.assign(watch, { reset });
 }
