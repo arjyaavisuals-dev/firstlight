@@ -47,6 +47,9 @@ const map = new maplibregl.Map({
   attributionControl: false,
   dragRotate: false,
   pitchWithRotate: false,
+  // Keep more tiles already seen, so looking back in the 3D view doesn't load and sharpen them
+  // again. Costs memory, so devices that report little of it keep MapLibre's own limit.
+  maxTileCacheSize: ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 4 ? 600 : undefined,
 });
 map.touchZoomRotate.disableRotation();
 // The visual filters (FLIR, NVG, CRT, Noir, Anime) draw over the map's own canvas, after every map frame.
