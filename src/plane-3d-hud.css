@@ -20,10 +20,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: -8vh;
-  height: 34vh;
-  background: linear-gradient(transparent, currentColor 24%, transparent);
-  opacity: 0.75;
+  top: -6vh;
+  height: 22vh;
+  background: linear-gradient(transparent, currentColor 27%, transparent);
+  opacity: 0.5;
   will-change: transform;
 }
 

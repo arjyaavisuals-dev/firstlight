@@ -69,10 +69,9 @@ const PLANE_SKY: SkySpecification = {
   'fog-color': DAY_FOG,
   'sky-horizon-blend': 0.55,
   'horizon-fog-blend': 0.7,
-  // Aerial perspective: 0 is the ground under the plane and 1 the horizon. The haze starts a third of
-  // the way out and thickens steadily, so the distance softens into the sky as in a flight simulator
-  // instead of staying sharp and then cutting to haze just below the horizon.
-  'fog-ground-blend': 0.33,
+  // Aerial perspective: 0 is the ground under the plane and 1 the horizon. The haze starts well out,
+  // so distant mountains keep their shape, and still softens into the sky before the horizon.
+  'fog-ground-blend': 0.6,
   'atmosphere-blend': 1,
 };
 
@@ -178,6 +177,8 @@ const nightShare = (el: number) => Math.min(0.95, Math.max(0, (-1 - el) / 11));
 const DEM_SOURCE = 'plane-3d-dem';
 // Elevation detail stops here: seen from the air the hills look much the same, for far fewer tiles.
 const DEM_MAX_ZOOM = 12;
+// Heights are drawn a little taller than life so that far ranges still read as mountains. Costs nothing.
+const TERRAIN_EXAGGERATION = 1.35;
 const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 /** The drawn ground height closes on the measured one with this time constant, s. */
 const GROUND_TAU_S = 0.35;
@@ -410,7 +411,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
           attribution: 'Terrain &copy; Mapzen, AWS Terrain Tiles',
         });
       }
-      map.setTerrain({ source: DEM_SOURCE, exaggeration: 1 });
+      map.setTerrain({ source: DEM_SOURCE, exaggeration: TERRAIN_EXAGGERATION });
       terrainOn = true;
     } catch (err) {
       terrainOn = false;
