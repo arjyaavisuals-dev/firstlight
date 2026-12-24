@@ -21,7 +21,7 @@ import type { Map as MapLibreMap, SkySpecification } from 'maplibre-gl';
 import {
   blendPlans, chasePlan, clampLookPitch, easeLook, lookKeyStep, LOOK_REST, MAX_PITCH_DEG, MODEL_SCALE,
   stepLook, wrapLookYaw,
-  type CameraPlan, type Look, type Plane3DState, type Pose,
+  type CameraPlan, type Look, type Plane3DState, type Pose, travel,
 } from './plane-3d-camera';
 import { createFollower } from './plane-3d-flight';
 import { createPlane3DHud } from './plane-3d-hud';
@@ -76,7 +76,7 @@ const PLANE_SKY: SkySpecification = {
 };
 
 /** The satellite look is dimmed for the globe; under a plane it is drawn at full brightness. */
-const IMAGERY_PLANE = { 'raster-opacity': 1, 'raster-saturation': 0, 'raster-contrast': 0.04, 'raster-brightness-max': 1 } as const;
+const IMAGERY_PLANE = { 'raster-opacity': 1, 'raster-fade-duration': 0, 'raster-saturation': 0, 'raster-contrast': 0.04, 'raster-brightness-max': 1 } as const;
 /** The imagery at full strength by day and dimmed after dark. */
 const imageryFor = (look: SunLook) => ({
   ...IMAGERY_PLANE,
@@ -85,7 +85,7 @@ const imageryFor = (look: SunLook) => ({
   'raster-saturation': IMAGERY_PLANE['raster-saturation'] - (1 - look.imagery) * 0.75,
   'raster-contrast': IMAGERY_PLANE['raster-contrast'] + (1 - look.imagery) * 0.15,
 });
-const IMAGERY_REST = { 'raster-opacity': 0.85, 'raster-saturation': 0, 'raster-contrast': 0, 'raster-brightness-max': 1 } as const;
+const IMAGERY_REST = { 'raster-opacity': 0.85, 'raster-fade-duration': 300, 'raster-saturation': 0, 'raster-contrast': 0, 'raster-brightness-max': 1 } as const;
 
 /** The satellite look's background layer: the colour that shows where the imagery has not arrived yet. */
 const BACKGROUND = 'base';
@@ -182,10 +182,9 @@ const TERRAIN_EXAGGERATION = 1.2;
 const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 /** The drawn ground height closes on the measured one with this time constant, s. */
 const GROUND_TAU_S = 0.35;
-/** The camera's lift is followed with this time constant, s. */
-const LIFT_TAU_S = 0.3;
-/** A lift larger than this is a bad reading, not terrain. */
-const MAX_LIFT_M = 9000;
+/** The camera rises over high ground with this time constant, s, and stays this far above it, m. */
+const LIFT_TAU_S = 0.8;
+const CLEARANCE_M = 120;
 
 /** A sky that draws nothing: used to take the blue sky away when the style had none of its own. */
 const NO_SKY: SkySpecification = {
@@ -280,10 +279,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   /** The ground's height under the plane, m, eased; groundReady says it has been measured. */
   let groundM = 0;
   let groundReady = false;
-  /** By how much MapLibre has lifted its camera above where it was asked to put it, m (it keeps the camera off the ground). */
-  let camBias = 0;
-  /** The altitude the last frame asked the camera to sit at. */
-  let commandedAlt: number | null = null;
+  let camLift = 0;
   // How the plane sits
   let attitude: AttitudeState = LEVEL;
   let prevFlight: { headingDeg: number; altM: number } | null = null;
@@ -440,21 +436,15 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   };
 
   /**
-   * With terrain MapLibre keeps its camera clear of the ground and may put it higher than asked.
-   * Where the camera really is, against where the last frame asked for it, says by how much; the
-   * next frame asks for that much less, so the camera ends up where the plane's chase needs it.
+   * How far the camera must be raised to stay above the ground where it is. MapLibre is told not to
+   * move it with the terrain (that jolted the view as mountains loaded), so this does it, smoothly.
    */
-  const measureLift = (dt: number) => {
-    if (!terrainOn || commandedAlt === null) return;
-    try {
-      const pos = map.getFreeCameraOptions().position;
-      if (!pos) return;
-      const lift = pos.z / pos.meterInMercatorCoordinateUnits() - commandedAlt;
-      if (!Number.isFinite(lift) || Math.abs(lift) > MAX_LIFT_M) return;
-      camBias += (lift - camBias) * ease(dt, LIFT_TAU_S);
-    } catch {
-      /* the camera cannot be read just now */
-    }
+  const keepClear = (plan: CameraPlan, viewportH: number, dt: number) => {
+    const altM = cameraAltOf(plan, viewportH);
+    const at = travel(plan.center.lat, plan.center.lng, plan.bearing + 180, altM * Math.tan((plan.pitch * Math.PI) / 180));
+    const ground = groundAt(at.lng, at.lat);
+    const need = ground === null ? 0 : Math.max(0, ground + CLEARANCE_M - (altM - camLift));
+    camLift += (need - camLift) * ease(dt, LIFT_TAU_S);
   };
 
   const addLayer = () => {
@@ -490,7 +480,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         removeTerrain();
         groundM = 0;
         groundReady = false;
-        camBias = 0;
+        camLift = 0;
         console.warn('[plane-3d] terrain off: the frame rate was too low');
       }
       lastFrame = now;
@@ -515,7 +505,6 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         const onGround = state.onGround;
 
         // The ground under the plane, and where MapLibre really put the camera last frame.
-        measureLift(dt);
         const ground = groundAt(shown.lng, shown.lat);
         if (ground !== null) {
           groundM = groundReady ? groundM + (ground - groundM) * ease(dt, GROUND_TAU_S) : ground;
@@ -547,16 +536,16 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         if (view === 'cockpit') {
           const eyeAbove = COCKPIT_EYE_FRAC * lengthM;
           const eye = onGround ? groundM + eyeAbove : Math.max(shown.altM, groundM + eyeAbove);
-          plan = cockpitPlan(drawn, eye - camBias, lengthM, height, shownLook);
+          plan = cockpitPlan(drawn, eye + camLift, lengthM, height, shownLook);
         } else {
           // The camera keeps a number of model lengths back, so scaling the length moves it in or out.
-          plan = chasePlan({ ...drawn, altM: drawn.altM - camBias }, lengthM * MODEL_SCALE * distance, height, shownLook);
+          plan = chasePlan({ ...drawn, altM: drawn.altM + camLift }, lengthM * MODEL_SCALE * distance, height, shownLook);
         }
 
         const t = entry && !still ? Math.min(1, (now - entry.at) / FLY_IN_MS) : 1;
         const cam = entry && t < 1 ? blendPlans(entry.from, plan, smoothstep(t)) : plan;
         map.jumpTo({ center: [cam.center.lng, cam.center.lat], zoom: cam.zoom, bearing: cam.bearing, pitch: cam.pitch });
-        commandedAlt = cameraAltOf(cam, height);
+        keepClear(cam, height, dt);
 
         // Until the manifest is read nothing is drawn, so the plane never changes shape.
         layer.setModel(model, manifest !== null);
@@ -707,6 +696,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     };
     map.setProjection({ type: 'mercator' });
     map.setSky(PLANE_SKY);
+    map.setCenterClampedToGround(false);
     window.dispatchEvent(new CustomEvent('plane-3d-look', { detail: { open: true } }));
     setImagery(map, IMAGERY_PLANE);
     paintBackground(DAY_FOG);
@@ -727,8 +717,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     lastFrame = 0;
     groundM = 0;
     groundReady = false;
-    camBias = 0;
-    commandedAlt = null;
+    camLift = 0;
     attitude = LEVEL;
     prevFlight = null;
     addLayer();
@@ -772,8 +761,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     layer.setModel(null, false);
     layer.setVisible(true);
     view = 'chase';
-    camBias = 0;
-    commandedAlt = null;
+    camLift = 0;
     try {
       if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID);
     } catch {
@@ -791,6 +779,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     window.dispatchEvent(new CustomEvent('plane-3d-look', { detail: { open: false } }));
     if (was) {
       map.setProjection({ type: was.projection });
+      map.setCenterClampedToGround(true);
       // Put the style's own sky back, or none at all if it had none.
       try {
         map.setSky(was.sky ?? NO_SKY);

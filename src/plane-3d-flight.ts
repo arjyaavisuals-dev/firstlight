@@ -55,6 +55,10 @@ const SLOW_MS = 5;
 const CLIMB_STEER_RATE = 0.3;
 const CLIMB_MAX_MS = 30;
 const CLIMB_TAU_S = 0.8;
+/** A moving plane is steered back by no more than this share of its speed, and sideways by no more
+    than this one, so a report that lands behind it slows it a little and never stops or turns it round. */
+const BRAKE_SHARE = 0.2;
+const DRIFT_SHARE = 0.3;
 /** A plane this far from where the fix puts it is a different plane or a bad fix: jump to it. */
 const SNAP_M = 30_000;
 
@@ -170,8 +174,17 @@ export function createFollower(): Follower {
       const goalSpeed = Math.hypot(goal.vE, goal.vN);
       const limit = Math.max(STEER_MIN_MS + STEER_SHARE * goalSpeed, error / ABSORB_S);
       const push = Math.min(STEER_RATE * error, limit);
-      const wantE = goal.vE + (error > 0 ? (errE / error) * push : 0);
-      const wantN = goal.vN + (error > 0 ? (errN / error) * push : 0);
+      let pushE = error > 0 ? (errE / error) * push : 0;
+      let pushN = error > 0 ? (errN / error) * push : 0;
+      if (goalSpeed > SLOW_MS) {
+        const aheadE = goal.vE / goalSpeed, aheadN = goal.vN / goalSpeed;
+        const along = Math.max(pushE * aheadE + pushN * aheadN, -BRAKE_SHARE * goalSpeed);
+        const across = clamp(pushE * aheadN - pushN * aheadE, -DRIFT_SHARE * goalSpeed, DRIFT_SHARE * goalSpeed);
+        pushE = along * aheadE + across * aheadN;
+        pushN = along * aheadN - across * aheadE;
+      }
+      const wantE = goal.vE + pushE;
+      const wantN = goal.vN + pushN;
       const wantSpeed = Math.hypot(wantE, wantN);
       const wantCourse = wantSpeed > SLOW_MS ? Math.atan2(wantE, wantN) / DEG : fix.headingDeg;
 

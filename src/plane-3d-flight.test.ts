@@ -69,6 +69,13 @@ describe('createFollower', () => {
     expect(lateStep).toBeGreaterThan(100);
   });
 
+  it('neither stops nor turns back when a report lands behind it', () => {
+    // Ten kilometres west of a plane flying east.
+    const pts = fly([{ at: 10_000, fix: { lng: base.lng - 0.075 } }], 60);
+    const mps = 450 * (1852 / 3600);
+    for (let i = 60; i < pts.length; i += 60) expect(pts[i].e - pts[i - 60].e).toBeGreaterThan(mps * 0.7);
+  });
+
   it('ignores a fix with a bad position', () => {
     const f = createFollower();
     f.update(base);

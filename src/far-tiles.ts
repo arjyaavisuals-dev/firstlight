@@ -1,57 +1,39 @@
-// Distant ground in the 3D view: softer, and loaded further out for about the same number of tiles.
+// Distant ground in the 3D view, kept sharp for further out.
 //
-// When the map is tilted toward the horizon, MapLibre picks a zoom level for each tile by its
-// distance from the camera: sharp tiles near, coarser ones far. Allowing one more zoom level on
-// screen lets the far ground drop to a coarser level sooner. Those tiles are drawn magnified and
-// smoothed, so the distance goes soft as it does in a photograph, and because a coarser tile covers
-// more ground, the same tile budget reaches further toward the horizon. The ratio of the most tiles
-// to the fewest is left at MapLibre's own value, so the load does not grow.
-//
-// It only applies while the plane 3D view has the map flat (and tilted); everywhere else the
-// map keeps MapLibre's defaults.
+// Tilted toward the horizon, MapLibre picks a coarser zoom level for tiles the further they are.
+// While the 3D view has the map flat, tiles beyond the middle of the view are allowed to stay up to
+// DETAIL zoom levels finer than that, on every device. Near tiles are unchanged. It loads more
+// tiles; a device that cannot keep up loses the terrain (see frameWatch in plane-3d-view.ts).
 import type { Map as MapLibreMap } from 'maplibre-gl';
 
-type Lod = { zooms: number; ratio: number };
+const DETAIL = 1;
+const DEG = Math.PI / 180;
 
-/** MapLibre's own values. */
-const DEFAULT_LOD: Lod = { zooms: 4, ratio: 3 };
-/** One more zoom level on screen: the far ground is coarser and reaches a little further. */
-const FAR_LOD: Lod = { zooms: 5, ratio: 3 };
+/** MapLibre 5.1's own choice of zoom for a tile, with far tiles raised by up to DETAIL. */
+export function farTileZoom(centreZoom: number, distance2d: number, height: number, toCentre: number, fovDeg: number): number {
+  const distance = Math.hypot(distance2d, height);
+  const own =
+    centreZoom +
+    Math.log2(toCentre / distance / Math.max(0.5, Math.cos((fovDeg / 2) * DEG))) +
+    Math.log2(Math.cos(Math.atan(distance2d / height))) / 2;
+  return own + Math.min(Math.max(centreZoom - own, 0), DETAIL);
+}
 
-type LodMap = { setSourceTileLodParams?: (maxZoomLevelsOnScreen: number, tileCountMaxMinRatio: number) => void };
+type Source = { calculateTileZoom?: typeof farTileZoom };
 
 export function addFarTiles(map: MapLibreMap, isFlat: () => boolean): void {
-  let applied: Lod | null = null;
-  /** Sources the current style has been told about, so a source added later (terrain) is not missed. */
-  const seen = new Set<string>();
-
-  const apply = (force = false) => {
-    const want = isFlat() ? FAR_LOD : DEFAULT_LOD;
-    if (!force && applied === want) return;
-    try {
-      // Absent in a MapLibre that predates tile LOD control: then nothing changes.
-      (map as unknown as LodMap).setSourceTileLodParams?.(want.zooms, want.ratio);
-      applied = want;
-    } catch {
-      /* the style is being replaced */
+  const apply = () => {
+    // The imagery, and the elevation the imagery is draped over.
+    for (const id of ['imagery', 'plane-3d-dem']) {
+      const source = map.getSource(id) as unknown as Source | undefined;
+      if (!source) continue;
+      if (isFlat()) source.calculateTileZoom = farTileZoom;
+      else delete source.calculateTileZoom;
     }
   };
 
-  // A new style brings new sources, which start with the defaults.
-  map.on('style.load', () => {
-    seen.clear();
-    applied = null;
-    apply(true);
-  });
-  // The terrain's elevation source arrives after the style has loaded.
-  map.on('sourcedata', e => {
-    if (!isFlat() || !e.sourceId || seen.has(e.sourceId)) return;
-    seen.add(e.sourceId);
-    apply(true);
-  });
+  // Sources arrive with a new style, and the elevation after it.
+  map.on('sourcedata', apply);
   // The 3D view opening or closing.
-  window.addEventListener('plane-3d-look', () => {
-    if (!isFlat()) seen.clear();
-    apply(true);
-  });
+  window.addEventListener('plane-3d-look', apply);
 }

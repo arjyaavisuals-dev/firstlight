@@ -35,6 +35,9 @@ const SPIN_DEGREES_PER_SECOND = 2;
 
 let current: LookName = parseLook(window.location.hash) ?? DEFAULT_LOOK;
 
+// Satellite and elevation tiles are many and small: fetch more of them at once than the usual 16.
+maplibregl.setMaxParallelImageRequests(32);
+
 const map = new maplibregl.Map({
   container: 'map',
   style: LOOKS[current],
@@ -47,6 +50,9 @@ const map = new maplibregl.Map({
   attributionControl: false,
   dragRotate: false,
   pitchWithRotate: false,
+  // The 3D chase camera's zoom never stops changing: keep the coarse tiles it has asked for, so
+  // there is something to show while the sharp ones arrive.
+  cancelPendingTileRequestsWhileZooming: false,
   // Keep more tiles already seen, so looking back in the 3D view doesn't load and sharpen them
   // again. Costs memory, so devices that report little of it keep MapLibre's own limit.
   maxTileCacheSize: ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 4 ? 600 : undefined,

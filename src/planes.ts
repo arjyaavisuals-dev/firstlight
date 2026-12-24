@@ -282,13 +282,15 @@ export function addPlanes(map: MapLibreMap): Plane3D {
     }
     // Never later than now: a device clock behind the server would freeze the planes.
     const at = Math.min(now, Date.parse(data.timestamp ?? '') || now);
+    const known = new Map<string, number>();
+    for (const { key } of LAYERS) for (const f of feed[key] ?? []) if (typeof f.speed_knots === 'number') known.set(idOf(f), f.speed_knots);
     const next: Feed = {};
     const seen = new Set<string>();
     for (const { key } of LAYERS) {
       const fresh = Array.isArray(data[key]) ? data[key]! : [];
       next[key] = fresh.filter(hasPosition).map(f => {
         seen.add(idOf(f));
-        return { ...f, at };
+        return { ...f, at, speed_knots: f.speed_knots ?? known.get(idOf(f)) };
       });
     }
     for (const { key } of LAYERS) {
