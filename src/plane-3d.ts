@@ -69,14 +69,14 @@ const PLANE_SKY: SkySpecification = {
   'fog-color': DAY_FOG,
   'sky-horizon-blend': 0.55,
   'horizon-fog-blend': 0.7,
-  // Aerial perspective: 0 is the ground under the plane and 1 the horizon. The haze starts well out,
-  // so distant mountains keep their shape, and still softens into the sky before the horizon.
-  'fog-ground-blend': 0.6,
+  // Aerial perspective: 0 is the ground under the plane and 1 the horizon. The haze starts before
+  // halfway, to soften the seams between imagery tiles while nearer mountains keep their shape.
+  'fog-ground-blend': 0.45,
   'atmosphere-blend': 1,
 };
 
 /** The satellite look is dimmed for the globe; under a plane it is drawn at full brightness. */
-const IMAGERY_PLANE = { 'raster-opacity': 1, 'raster-saturation': 0.16, 'raster-contrast': 0.14, 'raster-brightness-max': 1 } as const;
+const IMAGERY_PLANE = { 'raster-opacity': 1, 'raster-saturation': 0, 'raster-contrast': 0.04, 'raster-brightness-max': 1 } as const;
 /** The imagery at full strength by day and dimmed after dark. */
 const imageryFor = (look: SunLook) => ({
   ...IMAGERY_PLANE,

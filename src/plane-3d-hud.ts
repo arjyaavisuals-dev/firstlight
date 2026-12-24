@@ -41,6 +41,9 @@ const PITCH_UNITS_PER_DEG = 2.4;
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const TEXT_EVERY_MS = 70;
 const TOAST_MS = 1800;
+/** The haze never rises above this share of the screen, so the far ground is softened even when
+    the horizon is out of view. */
+const HAZE_MIN_TOP = 0.08;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const int = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -180,7 +183,7 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
     update(d) {
       glare(d);
       haze.style.color = d.haze;
-      haze.style.transform = `translate3d(0, ${(horizonFromTop(d.camPitchDeg) * window.innerHeight).toFixed(1)}px, 0)`;
+      haze.style.transform = `translate3d(0, ${(Math.max(HAZE_MIN_TOP, horizonFromTop(d.camPitchDeg)) * window.innerHeight).toFixed(1)}px, 0)`;
       if (!panelOn) return;
       // The horizon moves with every frame; the numbers only need to change a few times a second.
       const pitchShift = Math.max(-40, Math.min(40, d.pitchDeg)) * PITCH_UNITS_PER_DEG;

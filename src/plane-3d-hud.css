@@ -21,8 +21,8 @@
   left: 0;
   right: 0;
   top: -6vh;
-  height: 22vh;
-  background: linear-gradient(transparent, currentColor 27%, transparent);
+  height: 36vh;
+  background: linear-gradient(transparent, currentColor 17%, transparent);
   opacity: 0.5;
   will-change: transform;
 }
