@@ -11,15 +11,15 @@ function metres(a: Point, b: Point): number {
   return Math.hypot(x, b.lat - a.lat) * 111_320;
 }
 
-// Which way each vehicle faces, in degrees from north: as reported, else the way it has moved
-// since `before`, else as it faced then.
+// Which way each vehicle faces, in degrees from north: the way it has moved since `before`,
+// else as reported, else as it faced then.
 export function heading<T extends Point>(before: Point[], next: T[]): T[] {
   const last = new Map(before.filter(v => v.id).map(v => [v.id, v]));
   return next.map(v => {
     const a = last.get(v.id);
-    if (v.bearing !== undefined || !a) return v;
+    if (!a) return v;
     const moved = metres(a, v);
-    if (moved < 10 || moved > MAX_GLIDE_M) return { ...v, bearing: a.bearing };
+    if (moved < 10 || moved > MAX_GLIDE_M) return { ...v, bearing: v.bearing ?? a.bearing };
     const east = (v.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180);
     return { ...v, bearing: (Math.atan2(east, v.lat - a.lat) * 180) / Math.PI };
   });

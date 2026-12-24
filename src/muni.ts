@@ -2,6 +2,7 @@
 // panel appear when the view is zoomed into SF, or when "muni" or "San Francisco" is searched.
 import { Popup, type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import './muni.css';
+import { along, metres, roadGraph, type LngLat } from './muni-roads';
 import { glide, heading, speeds } from './muni-motion';
 import { muniUrl, parseMuni, type Vehicle } from '../api/_muni-parse';
 
@@ -9,6 +10,9 @@ const ID = 'muni';
 const REFRESH_MS = 65_000;
 const SCALE = 3;
 const FRAME_MS = 250;
+// Streets are only loaded, and vehicles only kept to them, from this zoom.
+const ROADS = 'muni-roads';
+const ROAD_ZOOM = 13;
 const KEY_STORE = 'muni-511-key';
 
 // The visitor's own 511.org key stays in this browser and is sent only to 511.org.
@@ -151,6 +155,63 @@ export function addMuni(map: MapLibreMap): void {
   // The clicked vehicle's card, which follows it.
   let selected: { id: string; popup: Popup } | null = null;
 
+  // Buses run on streets; trains on tracks where the tiles have them.
+  let streets: ReturnType<typeof roadGraph> | null = null;
+  let tracks: ReturnType<typeof roadGraph> | null = null;
+  let stale = true;
+  let builtAt = 0;
+  // Each vehicle's way from where it was drawn to where it was reported.
+  const ways = new Map<string, { way: LngLat[]; bearing?: number } | null>();
+
+  function readRoads(): void {
+    if (!stale || map.getZoom() < ROAD_ZOOM || Date.now() - builtAt < 2000 || !map.getSource(ROADS)) return;
+    const road: LngLat[][] = [], rail: LngLat[][] = [];
+    for (const f of map.querySourceFeatures(ROADS, { sourceLayer: 'transportation' })) {
+      const kind = String(f.properties.class);
+      const g = f.geometry;
+      const lines = (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : []) as LngLat[][];
+      if (kind === 'rail' || kind === 'transit') rail.push(...lines);
+      else if (kind !== 'path' && kind !== 'ferry' && kind !== 'aerialway') road.push(...lines);
+    }
+    if (!road.length) return;
+    streets = roadGraph(road);
+    tracks = roadGraph(rail);
+    stale = false;
+    builtAt = Date.now();
+    ways.clear();
+  }
+
+  function route(v: Vehicle, from: Vehicle | undefined) {
+    if (!streets || !tracks) return null;
+    const to: LngLat = [v.lng, v.lat];
+    const graph = RAIL.has(v.route) && tracks.snap(to, v.bearing) ? tracks : streets;
+    const end = graph.snap(to, v.bearing);
+    if (!end) return null;
+    const start = from && graph.snap([from.lng, from.lat], v.bearing);
+    const straight = start ? metres(start.at, end.at) : 0;
+    // A much longer way round means a gap in the lines, not the way the vehicle went.
+    const way = start && straight > 5 && straight < 1500 ? graph.path(start, end, straight * 1.8 + 100) : null;
+    return { way: way ?? [end.at], bearing: graph.facing(end, v.bearing ?? from?.bearing ?? 0) };
+  }
+
+  // Where everything is drawn now: on the streets where they are loaded, else in a straight glide.
+  function placed(): Vehicle[] {
+    readRoads();
+    const t = progress();
+    const before = new Map(previous.map(v => [v.id, v]));
+    const reported = new Map(shown().map(v => [v.id, v]));
+    return glide(previous, shown(), t).map(v => {
+      const goal = reported.get(v.id);
+      if (!v.id || !goal || map.getZoom() < ROAD_ZOOM) return v;
+      let r = ways.get(v.id);
+      if (r === undefined) ways.set(v.id, (r = route(goal, before.get(v.id))));
+      if (!r) return v;
+      // A path of one point is a vehicle standing still, or one with no way found: it goes there.
+      const here = r.way.length > 1 ? along(r.way, t) : { at: r.way[0], bearing: undefined };
+      return { ...v, lng: here.at[0], lat: here.at[1], bearing: t < 1 && here.bearing !== undefined ? here.bearing : r.bearing };
+    });
+  }
+
   function follow(drawn: Vehicle[]): void {
     if (!selected) return;
     const v = drawn.find(x => x.id === selected!.id);
@@ -175,7 +236,7 @@ export function addMuni(map: MapLibreMap): void {
   };
 
   function draw(): void {
-    const drawn = panel.hidden ? [] : glide(previous, shown(), progress());
+    const drawn = panel.hidden ? [] : placed();
     follow(drawn);
     try {
       const data = {
@@ -189,6 +250,10 @@ export function addMuni(map: MapLibreMap): void {
       const source = map.getSource<GeoJSONSource>(ID);
       if (source) source.setData(data);
       else map.addSource(ID, { type: 'geojson', data });
+      // An invisible layer, so the map loads the street lines the vehicles are kept to.
+      if (!map.getSource(ROADS)) map.addSource(ROADS, { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '&copy; OpenStreetMap contributors, OpenFreeMap' });
+      if (!map.getLayer(ROADS))
+        map.addLayer({ id: ROADS, type: 'line', source: ROADS, 'source-layer': 'transportation', minzoom: ROAD_ZOOM, paint: { 'line-opacity': 0 } });
       // Smaller when the whole city is in view, so the icons don't bury each other.
       if (!map.getLayer('muni-icon'))
         map.addLayer({ id: 'muni-icon', type: 'symbol', source: ID, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, 0.2, 12, 0.35, 14, 0.75, 16, 1], 'icon-rotate': ['get', 'bearing'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
@@ -265,7 +330,8 @@ export function addMuni(map: MapLibreMap): void {
       // The server can answer twice from its cache: only a newer report starts a new glide.
       if (at !== reportedAt) {
         // After a long gap (panel closed, tab hidden) the old positions are too stale to glide from.
-        previous = at - reportedAt < 3 * REFRESH_MS ? glide(previous, vehicles, progress()) : [];
+        previous = at - reportedAt < 3 * REFRESH_MS ? placed() : [];
+        ways.clear();
         vehicles = speeds(vehicles, heading(vehicles, body));
         reportedAt = at;
         movedAt = Date.now();
@@ -313,7 +379,7 @@ export function addMuni(map: MapLibreMap): void {
   for (const layer of ['muni-icon', 'muni-tag']) {
     map.on('click', layer, e => {
       const id = String(e.features?.[0]?.properties.id ?? '');
-      const v = glide(previous, shown(), progress()).find(x => x.id === id);
+      const v = placed().find(x => x.id === id);
       if (!v) return;
       selected?.popup.remove();
       const popup = new Popup({ className: 'muni-card', offset: 16, maxWidth: '260px' }).setLngLat([v.lng, v.lat]).setDOMContent(card(v));
@@ -325,6 +391,12 @@ export function addMuni(map: MapLibreMap): void {
     map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
     map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
   }
+
+  // New tiles or a new view mean the streets must be read again.
+  map.on('moveend', () => (stale = true));
+  map.on('sourcedata', e => {
+    if (e.sourceId === ROADS && e.tile) stale = true;
+  });
 
   panel.querySelector('header button')!.addEventListener('click', () => {
     dismissed = true;
