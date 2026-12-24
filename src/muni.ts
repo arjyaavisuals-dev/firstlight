@@ -1,8 +1,8 @@
 // Live Muni, San Francisco only. No entry in the data layers panel: the vehicles and the right
 // panel appear when the view is zoomed into SF, or when "muni" or "San Francisco" is searched.
-import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { Popup, type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import './muni.css';
-import { glide, heading } from './muni-motion';
+import { glide, heading, speeds } from './muni-motion';
 import { muniUrl, parseMuni, type Vehicle } from '../api/_muni-parse';
 
 const ID = 'muni';
@@ -67,6 +67,34 @@ function icon(kind: string): ImageData {
   return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
 }
 
+// 511's occupancy words, such as "seatsAvailable", as ordinary text.
+const words = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+
+// Built with textContent: everything here comes from the feed.
+function card(v: Vehicle): HTMLElement {
+  const root = document.createElement('div');
+  const title = document.createElement('h3');
+  title.textContent = `${v.route}${v.to ? ` to ${v.to}` : ''}`;
+  const list = document.createElement('dl');
+  const rows: [string, string | undefined][] = [
+    [RAIL.has(v.route) ? 'Train' : 'Bus', v.id || 'number not reported'],
+    ['Speed', v.speed === undefined ? 'waiting for a second position' : `about ${Math.round(v.speed * 2.237)} mph (${Math.round(v.speed * 3.6)} km/h)`],
+    ['Next stop', v.next],
+    ['Occupancy', v.occupancy && words(v.occupancy)],
+    ['Reported', v.seen ? `${new Date(v.seen).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles' })} SF time` : undefined],
+  ];
+  for (const [name, value] of rows) {
+    if (!value) continue;
+    const term = document.createElement('dt');
+    term.textContent = name;
+    const detail = document.createElement('dd');
+    detail.textContent = value;
+    list.append(term, detail);
+  }
+  root.append(title, list);
+  return root;
+}
+
 function tag(route: string): ImageData {
   const ctx = document.createElement('canvas').getContext('2d')!;
   const font = '600 10px ui-monospace, Menlo, Consolas, monospace';
@@ -120,6 +148,15 @@ export function addMuni(map: MapLibreMap): void {
   // Kept in memory too, so it still works for this visit if the browser blocks storage.
   let apiKey = savedKey();
   let generation = 0;
+  // The clicked vehicle's card, which follows it.
+  let selected: { id: string; popup: Popup } | null = null;
+
+  function follow(drawn: Vehicle[]): void {
+    if (!selected) return;
+    const v = drawn.find(x => x.id === selected!.id);
+    if (v) selected.popup.setLngLat([v.lng, v.lat]);
+    else selected.popup.remove();
+  }
   // The glide in progress: from `previous` (as drawn) to `vehicles`, starting at `movedAt`.
   let previous: Vehicle[] = [];
   let movedAt = 0;
@@ -138,13 +175,15 @@ export function addMuni(map: MapLibreMap): void {
   };
 
   function draw(): void {
+    const drawn = panel.hidden ? [] : glide(previous, shown(), progress());
+    follow(drawn);
     try {
       const data = {
         type: 'FeatureCollection' as const,
-        features: (panel.hidden ? [] : glide(previous, shown(), progress())).map(v => ({
+        features: drawn.map(v => ({
           type: 'Feature' as const,
           geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
-          properties: { tag: `muni|${v.route}`, icon: `muni-icon|${RAIL.has(v.route) ? 'train' : 'bus'}`, bearing: v.bearing ?? 0 },
+          properties: { tag: `muni|${v.route}`, icon: `muni-icon|${RAIL.has(v.route) ? 'train' : 'bus'}`, bearing: v.bearing ?? 0, id: v.id },
         })),
       };
       const source = map.getSource<GeoJSONSource>(ID);
@@ -227,9 +266,11 @@ export function addMuni(map: MapLibreMap): void {
       if (at !== reportedAt) {
         // After a long gap (panel closed, tab hidden) the old positions are too stale to glide from.
         previous = at - reportedAt < 3 * REFRESH_MS ? glide(previous, vehicles, progress()) : [];
-        vehicles = heading(vehicles, body);
+        vehicles = speeds(vehicles, heading(vehicles, body));
         reportedAt = at;
         movedAt = Date.now();
+        const open = vehicles.find(v => v.id === selected?.id);
+        if (open) selected!.popup.setDOMContent(card(open));
       }
       status.textContent = `${body.length} vehicles at ${new Date(at).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles' })} SF time`;
     } catch (e) {
@@ -268,6 +309,22 @@ export function addMuni(map: MapLibreMap): void {
     if (prefix === 'muni') map.addImage(e.id, tag(name), { pixelRatio: SCALE });
     if (prefix === 'muni-icon') map.addImage(e.id, icon(name), { pixelRatio: SCALE });
   });
+
+  for (const layer of ['muni-icon', 'muni-tag']) {
+    map.on('click', layer, e => {
+      const id = String(e.features?.[0]?.properties.id ?? '');
+      const v = glide(previous, shown(), progress()).find(x => x.id === id);
+      if (!v) return;
+      selected?.popup.remove();
+      const popup = new Popup({ className: 'muni-card', offset: 16, maxWidth: '260px' }).setLngLat([v.lng, v.lat]).setDOMContent(card(v));
+      popup.on('close', () => {
+        if (selected?.popup === popup) selected = null;
+      });
+      selected = { id, popup: popup.addTo(map) };
+    });
+    map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
+    map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
+  }
 
   panel.querySelector('header button')!.addEventListener('click', () => {
     dismissed = true;

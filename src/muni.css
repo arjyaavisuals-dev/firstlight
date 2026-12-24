@@ -32,3 +32,10 @@
 #muni form { display: flex; gap: 6px; margin: 6px 0; }
 #muni form input { flex: 1; min-width: 0; }
 #muni small { color: #93a7ae; }
+.muni-card .maplibregl-popup-content { background: #0c161c; border: 1px solid #3c7c8e; color: #e4eef1; font: 12px 'JetBrains Mono', ui-monospace, monospace; padding: 12px; }
+.muni-card .maplibregl-popup-tip { border-top-color: #3c7c8e; border-bottom-color: #3c7c8e; }
+.muni-card .maplibregl-popup-close-button { color: #93a7ae; }
+.muni-card h3 { margin: 0 14px 8px 0; font-size: 13px; }
+.muni-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; }
+.muni-card dt { color: #93a7ae; }
+.muni-card dd { margin: 0; }
