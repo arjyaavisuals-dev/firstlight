@@ -2,7 +2,7 @@
 // panel appear when the view is zoomed into SF, or when "muni" or "San Francisco" is searched.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './muni.css';
-import { glide } from './muni-motion';
+import { glide, heading } from './muni-motion';
 import { muniUrl, parseMuni, type Vehicle } from '../api/_muni-parse';
 
 const ID = 'muni';
@@ -20,6 +20,53 @@ function savedKey(): string {
   }
 }
 
+// Muni Metro, the F streetcar and the cable cars. Everything else is drawn as a bus,
+// including the buses that stand in for a line (NBUS, NOWL).
+const RAIL = new Set(['F', 'J', 'K', 'L', 'M', 'N', 'S', 'T', 'CA', 'PH', 'PM']);
+
+// A vehicle seen from above, nose up, so the map can turn it to its heading: a bus has a
+// pale roof with two units on it, a train is longer, in two cars under a pole.
+function icon(kind: string): ImageData {
+  const rail = kind === 'train';
+  const width = 16, height = rail ? 36 : 30;
+  const ctx = document.createElement('canvas').getContext('2d')!;
+  ctx.canvas.width = width * SCALE;
+  ctx.canvas.height = height * SCALE;
+  ctx.scale(SCALE, SCALE);
+  const box = (colour: string, x: number, y: number, w: number, h: number, r: number | number[] = 0.5) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fillStyle = colour;
+    ctx.fill();
+  };
+  const dark = '#0c161c';
+  const body = rail ? '#f2b84b' : '#45cfe0';
+  const roof = rail ? '#ffe0a3' : '#b8f0f7';
+  const length = height - 4;
+  box('rgba(0, 0, 0, 0.35)', 4, 4, 11, length, 3); // shadow
+  box(dark, 2, 1, 12, length + 2, 3.5); // outline
+  box(body, 3, 2, 10, length, rail ? [5, 5, 3, 3] : 2.5);
+  box(roof, 4.5, 6, 7, length - 7, 1.5);
+  box(dark, 4, 3.25, 8, 2.25, [2, 2, 0.5, 0.5]); // windscreen
+  box(dark, 5, length, 6, 1); // rear window
+  if (rail) {
+    box(dark, 3, height / 2 - 0.5, 10, 1.5, 0); // the joint between the cars
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(5.5, 13);
+    ctx.lineTo(8, 9);
+    ctx.lineTo(10.5, 13);
+    ctx.closePath();
+    ctx.stroke();
+    box(body, 6, 23, 4, 6);
+  } else {
+    box(body, 6, 9, 4, 5);
+    box(body, 6, 17, 4, 4);
+  }
+  return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+}
+
 function tag(route: string): ImageData {
   const ctx = document.createElement('canvas').getContext('2d')!;
   const font = '600 10px ui-monospace, Menlo, Consolas, monospace';
@@ -30,7 +77,7 @@ function tag(route: string): ImageData {
   ctx.scale(SCALE, SCALE);
   ctx.fillStyle = 'rgba(12, 22, 28, 0.85)';
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = '#45cfe0';
+  ctx.fillStyle = RAIL.has(route) ? '#f2b84b' : '#45cfe0';
   ctx.fillRect(0, 2, 2, height - 4);
   ctx.font = font;
   ctx.textBaseline = 'middle';
@@ -97,16 +144,17 @@ export function addMuni(map: MapLibreMap): void {
         features: (panel.hidden ? [] : glide(previous, shown(), progress())).map(v => ({
           type: 'Feature' as const,
           geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
-          properties: { tag: `muni|${v.route}` },
+          properties: { tag: `muni|${v.route}`, icon: `muni-icon|${RAIL.has(v.route) ? 'train' : 'bus'}`, bearing: v.bearing ?? 0 },
         })),
       };
       const source = map.getSource<GeoJSONSource>(ID);
       if (source) source.setData(data);
       else map.addSource(ID, { type: 'geojson', data });
-      if (!map.getLayer('muni-dot'))
-        map.addLayer({ id: 'muni-dot', type: 'circle', source: ID, paint: { 'circle-radius': 3.5, 'circle-color': '#45cfe0', 'circle-stroke-width': 1, 'circle-stroke-color': '#0c161c' } });
+      // Smaller when the whole city is in view, so the icons don't bury each other.
+      if (!map.getLayer('muni-icon'))
+        map.addLayer({ id: 'muni-icon', type: 'symbol', source: ID, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 14, 1], 'icon-rotate': ['get', 'bearing'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
       if (!map.getLayer('muni-tag'))
-        map.addLayer({ id: 'muni-tag', type: 'symbol', source: ID, minzoom: 12, layout: { 'icon-image': ['get', 'tag'], 'icon-anchor': 'bottom', 'icon-offset': [0, -6] } });
+        map.addLayer({ id: 'muni-tag', type: 'symbol', source: ID, minzoom: 12, layout: { 'icon-image': ['get', 'tag'], 'icon-anchor': 'bottom', 'icon-offset': [0, -17] } });
     } catch {
       // The style is still loading: the next tick tries again.
     }
@@ -179,7 +227,7 @@ export function addMuni(map: MapLibreMap): void {
       if (at !== reportedAt) {
         // After a long gap (panel closed, tab hidden) the old positions are too stale to glide from.
         previous = at - reportedAt < 3 * REFRESH_MS ? glide(previous, vehicles, progress()) : [];
-        vehicles = body;
+        vehicles = heading(vehicles, body);
         reportedAt = at;
         movedAt = Date.now();
       }
@@ -215,8 +263,10 @@ export function addMuni(map: MapLibreMap): void {
   }, FRAME_MS);
 
   map.on('styleimagemissing', e => {
-    const [prefix, route] = e.id.split('|');
-    if (prefix === 'muni' && !map.hasImage(e.id)) map.addImage(e.id, tag(route), { pixelRatio: SCALE });
+    const [prefix, name] = e.id.split('|');
+    if (map.hasImage(e.id)) return;
+    if (prefix === 'muni') map.addImage(e.id, tag(name), { pixelRatio: SCALE });
+    if (prefix === 'muni-icon') map.addImage(e.id, icon(name), { pixelRatio: SCALE });
   });
 
   panel.querySelector('header button')!.addEventListener('click', () => {
