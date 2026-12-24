@@ -191,9 +191,9 @@ export function addMuni(map: MapLibreMap): void {
       else map.addSource(ID, { type: 'geojson', data });
       // Smaller when the whole city is in view, so the icons don't bury each other.
       if (!map.getLayer('muni-icon'))
-        map.addLayer({ id: 'muni-icon', type: 'symbol', source: ID, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 14, 1], 'icon-rotate': ['get', 'bearing'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+        map.addLayer({ id: 'muni-icon', type: 'symbol', source: ID, layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, 0.2, 12, 0.35, 14, 0.75, 16, 1], 'icon-rotate': ['get', 'bearing'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
       if (!map.getLayer('muni-tag'))
-        map.addLayer({ id: 'muni-tag', type: 'symbol', source: ID, minzoom: 12, layout: { 'icon-image': ['get', 'tag'], 'icon-anchor': 'bottom', 'icon-offset': [0, -17] } });
+        map.addLayer({ id: 'muni-tag', type: 'symbol', source: ID, minzoom: 13, layout: { 'icon-image': ['get', 'tag'], 'icon-anchor': 'bottom', 'icon-offset': [0, -17] } });
     } catch {
       // The style is still loading: the next tick tries again.
     }
