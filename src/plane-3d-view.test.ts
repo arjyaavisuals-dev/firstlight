@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { planCamera } from './plane-3d-camera';
 import {
   cameraAltOf, cockpitPlan, LEVEL, MAX_BANK_DEG, nextView, stepAttitude, sunScreenPos, type AttitudeState,
+  frameWatch,
 } from './plane-3d-view';
 
 describe('nextView', () => {
@@ -83,5 +84,19 @@ describe('cockpitPlan', () => {
   it('looks further down when the look does', () => {
     const plan = cockpitPlan({ lng: 10, lat: 20, altM: 1000, headingDeg: 0 }, 1000, 40, 800, { yawDeg: 0, pitchDeg: -40 });
     expect(plan.pitch).toBeCloseTo(45, 6);
+  });
+});
+
+describe('frameWatch', () => {
+  const run = (gap: number, seconds: number) => {
+    const watch = frameWatch();
+    for (let now = 1000; now < seconds * 1000; now += gap) if (watch(now, gap)) return true;
+    return false;
+  };
+
+  it('gives up only on a frame rate that stays low', () => {
+    expect(run(16, 30)).toBe(false);
+    expect(run(50, 30)).toBe(true);
+    expect(run(50, 8)).toBe(false);
   });
 });

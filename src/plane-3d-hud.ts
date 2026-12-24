@@ -4,7 +4,7 @@
 //
 // plane-3d.ts hands it the numbers every frame; it only draws them.
 import './plane-3d-hud.css';
-import { sunScreenPos, VIEWS, type ViewId } from './plane-3d-view';
+import { horizonFromTop, sunScreenPos, VIEWS, type ViewId } from './plane-3d-view';
 
 export type HudData = {
   headingDeg: number;
@@ -22,6 +22,8 @@ export type HudData = {
   sunElevationDeg: number | null;
   camBearingDeg: number;
   camPitchDeg: number;
+  /** The colour of the air at the horizon. */
+  haze: string;
 };
 
 export interface Plane3DHud {
@@ -66,6 +68,7 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
   root.hidden = true;
   root.dataset.instruments = 'on';
   root.innerHTML = `
+    <div class="p3d-haze" data-k="haze"></div>
     <div class="p3d-vignette"></div>
     <div class="p3d-sun" data-k="sun"></div>
     <nav class="p3d-views" aria-label="Camera view">
@@ -107,6 +110,7 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
     if (n && n.textContent !== v) n.textContent = v;
   };
   const sun = q.sun as HTMLElement;
+  const haze = q.haze as HTMLElement;
   const toast = q.toast as HTMLElement;
   const viewButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-view]')];
   const panelButton = root.querySelector<HTMLButtonElement>('[data-act="instruments"]')!;
@@ -175,6 +179,8 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
     },
     update(d) {
       glare(d);
+      haze.style.color = d.haze;
+      haze.style.transform = `translate3d(0, ${(horizonFromTop(d.camPitchDeg) * window.innerHeight).toFixed(1)}px, 0)`;
       if (!panelOn) return;
       // The horizon moves with every frame; the numbers only need to change a few times a second.
       const pitchShift = Math.max(-40, Math.min(40, d.pitchDeg)) * PITCH_UNITS_PER_DEG;

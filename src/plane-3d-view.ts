@@ -63,6 +63,43 @@ export function cameraAltOf(plan: CameraPlan, viewportH: number): number {
 /** The tangent of half MapLibre's vertical field of view (36.87°). */
 const TAN_HALF_FOV = 1 / 3;
 
+/** Below this many frames a second, for two windows running, terrain is too heavy for the device. */
+const MIN_FPS = 28;
+const SETTLE_MS = 5000; // the first tiles and the fly-in are always uneven
+const WINDOW_MS = 3000;
+
+/**
+ * Feed it every frame's time and gap (ms); it answers true once the frame rate has stayed low.
+ * A gap of a second or more is a hidden tab, not a slow device, and starts again.
+ */
+export function frameWatch(): { (now: number, gap: number): boolean; reset(): void } {
+  let settled = 0, start = 0, count = 0, slow = 0;
+  const reset = () => {
+    settled = start = count = slow = 0;
+  };
+  const watch = (now: number, gap: number) => {
+    if (gap >= 1000) reset();
+    if (!settled) settled = now + SETTLE_MS;
+    if (now < settled) return false;
+    if (!start) {
+      start = now;
+      return false;
+    }
+    count++;
+    if (now - start < WINDOW_MS) return false;
+    slow = (count * 1000) / (now - start) < MIN_FPS ? slow + 1 : 0;
+    start = now;
+    count = 0;
+    return slow >= 2;
+  };
+  return Object.assign(watch, { reset });
+}
+
+/** How far down the screen the horizon is, as a share of its height (below 0: above the screen). */
+export function horizonFromTop(pitch: number): number {
+  return (1 - Math.tan((90 - pitch) * DEG) / TAN_HALF_FOV) / 2;
+}
+
 /**
  * Where the sun is in the picture, as -1..1 from the middle (x to the right, y up), and how far
  * in front of the camera it is (z, 1 dead ahead). null when it is behind the camera.

@@ -9,8 +9,8 @@
 //  - the map switches from globe to mercator, because the model is placed with the mercator
 //    matrix and only there does it sit exactly where the camera expects (it is put back on exit);
 //  - the map may tilt up to 85°;
-//  - the ground is real: elevation tiles lift the mountains (with a little hillshade on the
-//    imagery), the plane stands on the ground at an airport on a hill, and its shadow is on it;
+//  - the ground is real: elevation tiles lift the mountains; the
+//    plane stands on the ground at an airport on a hill, and its shadow is on it;
 //  - the sky above the horizon is blue (the map's own sky is put back on exit);
 //  - the plane banks into turns and pitches to climb and descend;
 //  - the view is free: dragging turns the camera round the plane, scrolling or pinching moves it
@@ -28,7 +28,7 @@ import { createPlane3DHud } from './plane-3d-hud';
 import { createPlaneLayer } from './plane-3d-layer';
 import {
   cameraAltOf, cockpitPlan, COCKPIT_EYE_FRAC, DRONE_DISTANCE, DRONE_YAW_DEG_S, LEVEL, nextView, stepAttitude,
-  type AttitudeState, type ViewId,
+  type AttitudeState, type ViewId, frameWatch,
 } from './plane-3d-view';
 import { lookForElevation, sunPosition, type SunLook } from './sun';
 import { creditHtml, entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest, type ModelEntry } from './plane-3d-models';
@@ -174,9 +174,10 @@ const nightShare = (el: number) => Math.min(0.95, Math.max(0, (-1 - el) / 11));
 
 // ── Terrain ────────────────────────────────────────────────────────────────────────────────────────────────
 // Elevation tiles (Mapzen's, on AWS: keyless and open) lift the ground into mountains and
-// valleys, with the imagery draped over them and a little hillshade to bring out the relief.
+// valleys, with the imagery draped over them.
 const DEM_SOURCE = 'plane-3d-dem';
-const HILLSHADE = 'plane-3d-hillshade';
+// Elevation detail stops here: seen from the air the hills look much the same, for far fewer tiles.
+const DEM_MAX_ZOOM = 12;
 const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 /** The drawn ground height closes on the measured one with this time constant, s. */
 const GROUND_TAU_S = 0.35;
@@ -203,7 +204,6 @@ export const plane3DIsFlat = (): boolean => flat;
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 const clampDistance = (d: number) => Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, d));
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const wrap180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 const ease = (dt: number, tau: number) => 1 - Math.exp(-Math.max(0, dt) / tau);
 
@@ -273,6 +273,9 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   let baseDistance = 1;
   // Terrain
   let terrainOn = false;
+  // Set when this device could not keep up with terrain: it then stays flat until the page is reloaded.
+  let tooSlow = false;
+  const frames = frameWatch();
   /** The ground's height under the plane, m, eased; groundReady says it has been measured. */
   let groundM = 0;
   let groundReady = false;
@@ -393,43 +396,22 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     }
   };
 
-  /** Lift the ground: elevation tiles as terrain, and a hillshade over the imagery for the relief. */
+  /** Lift the ground: elevation tiles as terrain. The imagery brings its own light and shade. */
   const addTerrain = () => {
+    if (tooSlow) return;
     try {
       if (!map.getSource(DEM_SOURCE)) {
         map.addSource(DEM_SOURCE, {
           type: 'raster-dem',
           tiles: [DEM_TILES],
           tileSize: 256,
-          maxzoom: 15,
+          maxzoom: DEM_MAX_ZOOM,
           encoding: 'terrarium',
           attribution: 'Terrain &copy; Mapzen, AWS Terrain Tiles',
         });
       }
-      if (!map.getLayer(HILLSHADE)) {
-        const above = map.getLayer(NIGHT_SOURCE) ? NIGHT_SOURCE : map.getLayer(LAYER_ID) ? LAYER_ID : undefined;
-        map.addLayer(
-          {
-            id: HILLSHADE,
-            type: 'hillshade',
-            source: DEM_SOURCE,
-            paint: {
-              'hillshade-exaggeration': 0.3,
-              // The imagery already carries its own light and shade: this only adds a little relief, and
-              // gently, since coarse far elevation tiles turn strong hillshade into blotches.
-              'hillshade-shadow-color': 'rgba(24, 34, 54, 0.75)',
-              'hillshade-highlight-color': 'rgba(255, 250, 240, 0.4)',
-              'hillshade-accent-color': 'rgba(0, 0, 0, 0)',
-              'hillshade-illumination-anchor': 'map',
-              'hillshade-illumination-direction': 315,
-            },
-          },
-          above,
-        );
-      }
       map.setTerrain({ source: DEM_SOURCE, exaggeration: 1 });
       terrainOn = true;
-      if (sunNow) paintHillshade(sunNow.azimuthDeg, sunNow.elevationDeg);
     } catch (err) {
       terrainOn = false;
       console.warn('[plane-3d] no terrain:', err instanceof Error ? err.message : err);
@@ -440,19 +422,6 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     terrainOn = false;
     try {
       map.setTerrain(null);
-      if (map.getLayer(HILLSHADE)) map.removeLayer(HILLSHADE);
-      if (map.getSource(DEM_SOURCE)) map.removeSource(DEM_SOURCE);
-    } catch {
-      /* the style is being replaced */
-    }
-  };
-
-  /** Light the relief from where the sun is: strong by day, faint at night. */
-  const paintHillshade = (azimuthDeg: number, elevationDeg: number) => {
-    try {
-      if (!map.getLayer(HILLSHADE)) return;
-      map.setPaintProperty(HILLSHADE, 'hillshade-illumination-direction', azimuthDeg);
-      map.setPaintProperty(HILLSHADE, 'hillshade-exaggeration', 0.06 + 0.26 * clamp01((elevationDeg + 2) / 25));
     } catch {
       /* the style is being replaced */
     }
@@ -506,7 +475,6 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     nightOpacity = nightShare(pos.elevationDeg);
     addNight();
     paintNight();
-    paintHillshade(pos.azimuthDeg, pos.elevationDeg);
     layer.setSun({ azimuthDeg: pos.azimuthDeg, elevationDeg: pos.elevationDeg, color: sunLook.light, power: sunLook.sunPower, ambient: sunLook.ambient });
   };
 
@@ -516,6 +484,14 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     // However a frame goes, the next one is always asked for: one bad frame must not freeze the plane.
     try {
       const dt = lastFrame ? Math.min(MAX_STEP_S, Math.max(0, (now - lastFrame) / 1000)) : 0;
+      if (terrainOn && lastFrame && frames(now, now - lastFrame)) {
+        tooSlow = true;
+        removeTerrain();
+        groundM = 0;
+        groundReady = false;
+        camBias = 0;
+        console.warn('[plane-3d] terrain off: the frame rate was too low');
+      }
       lastFrame = now;
       const still = reducedMotion();
       shown = (drive ? drive(now) : follower.step(now)) ?? shown;
@@ -635,6 +611,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
           sunElevationDeg: sunNow?.elevationDeg ?? null,
           camBearingDeg: cam.bearing,
           camPitchDeg: cam.pitch,
+          haze: sunLook?.fog ?? DAY_FOG,
         });
       }
     } catch (err) {
@@ -754,9 +731,9 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     attitude = LEVEL;
     prevFlight = null;
     addLayer();
-    // Don't wait on isStyleLoaded(): it is false while tiles are still arriving, which left the view
-    // with no terrain and so no haze. If the style itself is being swapped (the look changing to
-    // satellite), this fails harmlessly and 'style.load' below adds the terrain.
+    // Not gated on isStyleLoaded(), which is false while tiles are still arriving. If the style is
+    // being swapped for satellite this fails harmlessly, and 'style.load' adds the terrain.
+    frames.reset();
     addTerrain();
     setView('chase', false);
     hud.show();

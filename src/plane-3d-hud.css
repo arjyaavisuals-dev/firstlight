@@ -14,6 +14,19 @@
   display: none;
 }
 
+/* Distance haze: a soft band over the far ground, thickest at the horizon. A plain gradient that
+   only moves, so it costs next to nothing (unlike a blur filter or terrain). */
+.p3d-haze {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8vh;
+  height: 34vh;
+  background: linear-gradient(transparent, currentColor 24%, transparent);
+  opacity: 0.75;
+  will-change: transform;
+}
+
 .p3d-vignette {
   position: absolute;
   inset: 0;
