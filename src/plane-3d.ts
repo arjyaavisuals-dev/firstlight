@@ -555,12 +555,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
 
         const t = entry && !still ? Math.min(1, (now - entry.at) / FLY_IN_MS) : 1;
         const cam = entry && t < 1 ? blendPlans(entry.from, plan, smoothstep(t)) : plan;
-        // In the air the chase camera is never quite still. Two slow waves each way, so it doesn't
-        // visibly repeat; none on the ground, or for viewers who ask for less motion.
-        const air = view === 'chase' && !onGround && !still ? now / 1000 : null;
-        const swayBearing = air === null ? 0 : 0.14 * Math.sin(air * 0.7) + 0.06 * Math.sin(air * 1.9);
-        const swayPitch = air === null ? 0 : 0.09 * Math.sin(air * 0.9 + 1) + 0.04 * Math.sin(air * 2.3);
-        map.jumpTo({ center: [cam.center.lng, cam.center.lat], zoom: cam.zoom, bearing: cam.bearing + swayBearing, pitch: Math.min(MAX_PITCH_DEG, cam.pitch + swayPitch) });
+        map.jumpTo({ center: [cam.center.lng, cam.center.lat], zoom: cam.zoom, bearing: cam.bearing, pitch: cam.pitch });
         commandedAlt = cameraAltOf(cam, height);
 
         // Until the manifest is read nothing is drawn, so the plane never changes shape.
