@@ -21,14 +21,14 @@ First Light (shown on screen as **God's Eye View**) is a full-screen 3D globe th
 | Area | What you get |
 | --- | --- |
 | Air | Live aircraft, flight routes, a 3D chase view and an escort mission |
-| Sea and space | Live ships, the International Space Station and satellite pass times |
+| Sea and space | Live ships, the International Space Station, satellite pass times and recent satellite imagery |
 | Weather | Wind, temperature, pressure, rain, clouds, cyclones, GFS model layers and US radar |
 | Ground | Traffic cameras, military and former defense sites, world radio, San Francisco Muni |
 | Display | Dark, White and Satellite looks, plus Thermal, NVG, CRT, Noir and Anime filters |
 
 ## Contents
 
-[Looks](#looks) · [Planes](#planes) · [Temperature](#temperature) · [Pressure](#pressure) · [Rain](#rain) · [Clouds](#clouds) · [Weather](#weather) · [Traffic cameras](#traffic-cameras) · [Run it](#run-it) · [Project structure](#project-structure) · [Credits](#credits)
+[Looks](#looks) · [Planes](#planes) · [Temperature](#temperature) · [Pressure](#pressure) · [Rain](#rain) · [Clouds](#clouds) · [Weather](#weather) · [Traffic cameras](#traffic-cameras) · [Recent imagery](#recent-imagery) · [Run it](#run-it) · [Project structure](#project-structure) · [Credits](#credits)
 
 ## Controls
 
@@ -218,6 +218,16 @@ when a camera is opened. `api/camera-stream.ts` does the same: it finds the
 stream, checks it is on the city's or the police's servers, and redirects the
 player there. Daegu's streams are on the city's own server and play directly.
 Seoul and Daegu name their cameras in Korean, as the cities do.
+
+## Recent imagery
+
+Recent Sentinel-2 and Landsat 8/9 pictures at 30 m, from NASA's HLS product (free,
+keyless). Turn on the **Recent imagery** row in the Data layers panel, then **Draw
+area** or **Use this view** (up to 500 km a side). The panel lists the days of the
+last 30, or 90 when none of those is clear, with cloud cover for the whole scene.
+Pick a day to lay it over the globe. The browser asks NASA itself, so this works
+under `npm run dev`. Ported from God's Eye View (MIT License) to MapLibre; its
+10 m Sentinel-2 mode is not included.
 
 ## Run it
 

@@ -25,6 +25,7 @@ import { addShips } from './ships';
 import { addSolar } from './solar';
 import { addBases, addFuds } from './sites';
 import { addIss } from './iss';
+import { addImagery } from './imagery';
 import { addTemperature } from './temperature';
 import { addWeather } from './weather/weather';
 import { addWind } from './wind';
@@ -100,6 +101,8 @@ addWeather(map);
 addBases(map);
 addFuds(map);
 addIss(map);
+// Recent Sentinel-2 and Landsat pictures of an area the viewer picks.
+addImagery(map);
 addCyclones(map);
 addRadio(map);
 addPasses(map);

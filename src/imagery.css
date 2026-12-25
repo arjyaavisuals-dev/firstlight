@@ -1,0 +1,64 @@
+/* The Recent imagery panel, bottom right, in the glass look of the data layers panel. */
+#imagery-panel {
+  position: fixed;
+  z-index: 46;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+  max-height: 46dvh;
+  box-sizing: border-box;
+  padding: 14px;
+  background: rgba(14, 16, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  backdrop-filter: blur(22px) saturate(1.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+  color: #e8eaed;
+  font: 500 10px/1.5 'JetBrains Mono', ui-monospace, monospace;
+}
+#imagery-panel[hidden],
+#imagery-panel [hidden] { display: none; }
+#imagery-panel h2,
+#imagery-panel p { margin: 0; }
+#imagery-panel h2 { font-size: 11px; letter-spacing: 0.14em; color: #4fd8f5; }
+#imagery-panel button {
+  font: inherit;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#imagery-panel button:hover,
+#imagery-panel button[aria-pressed='true'] { border-color: #4fd8f5; }
+#imagery-panel :focus-visible { outline: 2px solid #4fd8f5; outline-offset: 1px; }
+#imagery-panel header { display: flex; align-items: center; justify-content: space-between; }
+#imagery-panel .imagery-close { width: 28px; height: 28px; font-size: 16px; line-height: 1; }
+.imagery-actions { display: flex; gap: 6px; }
+.imagery-actions button { flex: 1; min-height: 32px; }
+.imagery-status:empty { display: none; }
+.imagery-days { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; }
+.imagery-days li + li { margin-top: 4px; }
+.imagery-days button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px; text-align: left; }
+.imagery-days img { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; background: #05060a; }
+.imagery-days span { display: flex; flex-direction: column; }
+.imagery-days small,
+.imagery-credit { color: rgba(232, 234, 237, 0.5); font-size: 9px; }
+.imagery-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.imagery-fade { display: flex; align-items: center; gap: 6px; }
+.imagery-fade input { width: 90px; accent-color: #4fd8f5; }
+.imagery-save { color: #4fd8f5; }
+.imagery-rectangle {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  border: 1.5px solid #4fd8f5;
+  background: rgba(79, 216, 245, 0.12);
+}
+@media (max-width: 767px), (max-height: 520px) {
+  #imagery-panel { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: 40dvh; }
+}
