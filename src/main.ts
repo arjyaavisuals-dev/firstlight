@@ -14,6 +14,7 @@ import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
 import { addClouds } from './clouds';
 import { addFarTiles } from './far-tiles';
+import { addFrameGovernor } from './frame-governor';
 import { addMission } from './mission';
 import { addPlanes } from './planes';
 import { addPressure } from './pressure';
@@ -38,8 +39,9 @@ let current: LookName = parseLook(window.location.hash) ?? DEFAULT_LOOK;
 // Satellite and elevation tiles are many and small: fetch more of them at once than the usual 16.
 maplibregl.setMaxParallelImageRequests(32);
 
-// Devices that report little memory keep MapLibre's own, smaller tile cache.
-const roomyMemory = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 4;
+// Cached tiles cost memory: the more the device reports, the more are kept. Under 4 GB keeps
+// MapLibre's own cache size.
+const memoryGB = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
 
 const map = new maplibregl.Map({
   container: 'map',
@@ -57,10 +59,10 @@ const map = new maplibregl.Map({
   // there is something to show while the sharp ones arrive.
   cancelPendingTileRequestsWhileZooming: false,
   // Keep more tiles already seen, so looking back in the 3D view doesn't load and sharpen them
-  // again. Costs memory. The cache is sized as the tiles in view times the zoom levels, capped at
+  // again. The cache is sized as the tiles in view times the zoom levels, capped at
   // maxTileCacheSize, so both are needed.
-  maxTileCacheZoomLevels: roomyMemory ? 12 : undefined,
-  maxTileCacheSize: roomyMemory ? 600 : undefined,
+  maxTileCacheZoomLevels: memoryGB >= 8 ? 12 : memoryGB >= 4 ? 8 : undefined,
+  maxTileCacheSize: memoryGB >= 8 ? 600 : memoryGB >= 4 ? 300 : undefined,
 });
 map.touchZoomRotate.disableRotation();
 // The visual filters (FLIR, NVG, CRT, Noir, Anime) draw over the map's own canvas, after every map frame.
@@ -107,6 +109,8 @@ addMuni(map);
 addMission(planes3d);
 // The distant ground in the 3D view: softer, and loaded further out.
 addFarTiles(map, plane3DIsFlat);
+// Lower resolution in the 3D view on devices that cannot keep up.
+addFrameGovernor(map, plane3DIsFlat);
 
 // A new style comes in flat: make it a globe again (the 3D view keeps the map flat while it is open).
 map.on('style.load', () => map.setProjection({ type: plane3DIsFlat() ? 'mercator' : 'globe' }));
