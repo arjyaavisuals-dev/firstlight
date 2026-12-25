@@ -107,7 +107,7 @@
 /* Two white cut-corner buttons; the one that is on carries a cyan bar along its foot. */
 #plane .pl-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 10px 8px; border-top: 1px solid var(--line); }
 #plane .pl-modes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
-#plane .pl-track { display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; background: #fff; color: #0d222d; font-size: 13px; font-weight: 600; letter-spacing: 0.6px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+#plane .pl-track { display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; background: #fff; color: #0d222d; font-size: 13px; font-weight: 600; letter-spacing: 0.6px; border-radius: 999px; }
 #plane .pl-track svg { width: 13px; height: 13px; }
 #plane .pl-track:hover { background: #dff2f7; }
 #plane .pl-track:focus-visible { outline: 2px solid #1f9fbd; outline-offset: -4px; }
