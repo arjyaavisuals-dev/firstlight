@@ -1,15 +1,8 @@
-/* The minimised aircraft panel (it starts this way in the 3D view): name, route, the three
-   flight figures and the two mode buttons. Loaded after plane-panel.css. */
+/* The minimised aircraft panel (it starts this way in the 3D view): name, route with city names and
+   times, the three flight figures and the two mode buttons. Loaded after plane-panel.css. */
 #plane[data-in3d='true'] .pl-head { grid-template-columns: auto 1fr auto auto; gap: 8px; }
 
 #plane[data-min='true'] .pl-head > button[data-act='min'] svg { transform: rotate(180deg); }
 
 #plane[data-min='true'] :is(.pl-tags, .pl-grid, .pl-links, .pl-hint),
-#plane[data-min='true'] .pl-route:not([data-state='ready']),
-#plane[data-min='true'] .pl-route :is(.pl-lbl, small, .pl-times),
-#plane[data-min='true'] .pl-stat small { display: none !important; }
-
-#plane[data-min='true'] .pl-route { padding-block: 5px 8px; }
-#plane[data-min='true'] .pl-ends b { font-size: 20px; }
-#plane[data-min='true'] .pl-route .pl-bar { margin-top: 4px; }
-#plane[data-min='true'] .pl-stat { padding-block: 6px 7px; }
+#plane[data-min='true'] .pl-route:not([data-state='ready']) { display: none !important; }

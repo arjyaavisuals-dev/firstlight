@@ -1,17 +1,19 @@
-/* The aircraft panel, in the bottom bar's glass, edge colour and lettering (control-bar.css).
-   Sections are divided by hairlines, not boxed. --accent is the plane's own colour on the map,
-   set from script; only the plane glyph takes it. */
+/* The aircraft panel, a flight card in the bottom bar's glass and lettering. Its corners match the
+   3D view console: wide picked-out shoulders, small cuts at the foot. --accent is the plane's own
+   colour on the map, set from script. */
 #plane {
-  --edge: #4ea4be;
-  --line: rgba(88, 213, 232, 0.18);
+  --edge: rgba(78, 164, 190, 0.45);
+  --line: rgba(78, 164, 190, 0.22);
   --cyan: #58d5e8;
   --ink: #eef8fb;
   --dim: #b7d7e2;
   --faint: #84a9b9;
   --accent: #58d5e8;
   --amber: #f2a93b;
-  --cut: 14px;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --a: 22px;
+  --b: 10px;
+  --top: transparent 50%, rgba(88, 213, 232, 0.85) 50% calc(50% + 1.6px), transparent 0;
+  --foot: transparent 50%, rgba(88, 213, 232, 0.5) 50% calc(50% + 1px), transparent 0;
   position: fixed;
   z-index: 5;
   right: calc(16px + env(safe-area-inset-right, 0px));
@@ -23,197 +25,97 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--edge);
-  /* The two diagonal lines close the border across the cut corners. */
   background:
-    linear-gradient(135deg, transparent 9.6px, var(--edge) 9.6px 11px, transparent 11px) 0 0 / 18px 18px no-repeat,
-    linear-gradient(315deg, transparent 9.6px, var(--edge) 9.6px 11px, transparent 11px) 100% 100% / 18px 18px no-repeat,
-    linear-gradient(rgba(34, 67, 84, 0.95), rgba(18, 38, 49, 0.95) 50%, rgba(23, 47, 60, 0.96));
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+    linear-gradient(135deg, var(--top)) left top / var(--a) var(--a) no-repeat border-box,
+    linear-gradient(225deg, var(--top)) right top / var(--a) var(--a) no-repeat border-box,
+    linear-gradient(315deg, var(--foot)) right bottom / var(--b) var(--b) no-repeat border-box,
+    linear-gradient(45deg, var(--foot)) left bottom / var(--b) var(--b) no-repeat border-box,
+    rgba(21, 45, 58, 0.95);
+  clip-path: polygon(var(--a) 0, calc(100% - var(--a)) 0, 100% var(--a), 100% calc(100% - var(--b)), calc(100% - var(--b)) 100%, var(--b) 100%, 0 calc(100% - var(--b)), 0 var(--a));
   color: var(--dim);
   font: 500 14px/1.35 'Rajdhani', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
-  animation: pl-in 0.35s var(--ease);
+  animation: pl-in 0.35s ease-out;
 }
 
 #plane[hidden], #plane [hidden] { display: none !important; }
 #plane h2, #plane p, #plane dl, #plane dd { margin: 0; }
-#plane .pl-rule { display: none; }
+/* A short tab on the top edge. */
+#plane .pl-rule { width: 56px; height: 3px; margin: 0 auto; background: var(--cyan); clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 4px 100%); }
+#plane .pl-emerg { display: flex; gap: 10px; padding: 8px 20px; background: #6d1d16; color: #fff; }
 
-#plane .pl-emerg {
-  display: flex;
-  gap: 10px;
-  padding: 8px 16px;
-  background: #6d1d16;
-  color: #fff;
-}
-
-/* Identity */
-#plane .pl-head {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px 10px 18px;
-}
-#plane .pl-glyph {
-  width: 24px;
-  height: 24px;
-  fill: var(--accent);
-  stroke: none;
-  transition: transform 0.6s var(--ease);
-}
+#plane .pl-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 20px; }
 #plane .pl-title { min-width: 0; }
-#plane h2, #plane .pl-title p {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#plane h2 {
-  color: var(--ink);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: 1.5px;
-}
-
-#plane button {
-  font: inherit;
-  color: var(--ink);
-  cursor: pointer;
-  border: 0;
-  background: transparent;
-  -webkit-tap-highlight-color: transparent;
-}
-#plane button:focus-visible, #plane a:focus-visible {
-  outline: 1px solid #bff6ff;
-  outline-offset: -3px;
-}
-#plane svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-#plane svg.pl-glyph { fill: var(--accent); stroke: none; }
-
-#plane .pl-head > button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  color: var(--faint);
-}
+#plane h2, #plane .pl-title p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#plane h2 { color: var(--ink); font-size: 26px; font-weight: 700; line-height: 1.05; letter-spacing: 1.5px; }
+#plane button { font: inherit; color: var(--ink); cursor: pointer; border: 0; background: transparent; -webkit-tap-highlight-color: transparent; }
+#plane button:focus-visible, #plane a:focus-visible { outline: 1px solid #bff6ff; outline-offset: -3px; }
+#plane svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#plane svg.pl-glyph { width: 26px; height: 26px; fill: var(--accent); stroke: none; transition: transform 0.6s ease; }
+#plane .pl-head > button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--faint); }
 #plane .pl-head > button svg { width: 16px; height: 16px; }
-#plane .pl-head > button:hover { color: var(--ink); }
 
-/* Status: one line of text */
-#plane .pl-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  padding: 6px 18px;
-  border-top: 1px solid var(--line);
-}
+#plane .pl-tags { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 0 20px 8px; }
 #plane .pl-chip { display: inline-flex; align-items: center; gap: 7px; }
 #plane .pl-chip i { width: 6px; height: 6px; background: var(--accent); }
 #plane[data-state='air'] .pl-phase { color: #8fe3a8; }
 #plane .pl-fresh { margin-left: auto; color: var(--faint); }
 #plane[data-state='lost'] .pl-phase, #plane[data-state='lost'] .pl-fresh { color: var(--amber); }
 
-/* Route */
-#plane .pl-route { padding: 8px 18px 10px; border-top: 1px solid var(--line); }
-#plane .pl-ends {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-}
+/* Route: the two airports with the flight's track drawn between them. */
+#plane .pl-route { position: relative; padding: 10px 20px; border-top: 1px solid var(--line); }
+#plane .pl-ends { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
 #plane .pl-ends > div { display: flex; flex-direction: column; min-width: 0; }
-#plane .pl-ends b { color: var(--ink); font-size: 26px; line-height: 1.1; letter-spacing: 1px; }
-#plane .pl-ends small {
-  overflow: hidden;
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+#plane .pl-ends b { color: var(--ink); font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: 1px; }
+#plane .pl-ends small { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 #plane .pl-to { text-align: right; }
-#plane .pl-leg { width: 18px; height: 18px; color: var(--cyan); }
-#plane .pl-bar { position: relative; display: block; height: 2px; margin-top: 8px; background: var(--line); }
+#plane .pl-leg { display: none; }
+#plane .pl-route .pl-bar { position: absolute; top: 25px; left: 96px; right: 96px; height: 2px; background: repeating-linear-gradient(90deg, var(--edge) 0 4px, transparent 4px 8px); }
+#plane .pl-route .pl-lbl + b { margin-top: 2px; }
+#plane .pl-ends .pl-lbl { display: none; }
 #plane .pl-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--cyan); }
-#plane .pl-times { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 13px; white-space: nowrap; }
+#plane .pl-route .pl-bar i::after { content: ''; position: absolute; right: -6px; top: -5px; width: 12px; height: 12px; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%); }
+#plane .pl-times { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; color: var(--faint); font-size: 12.5px; white-space: nowrap; }
 #plane .pl-routenote { color: var(--faint); }
 #plane .pl-route:not([data-state='ready']) :is(.pl-ends, .pl-bar, .pl-times) { display: none; }
 #plane .pl-route[data-state='ready'] .pl-routenote { display: none; }
 
-/* Altitude, speed, heading: three columns of one instrument row */
-#plane .pl-main {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-}
-#plane .pl-stat { display: flex; flex-direction: column; min-width: 0; padding: 8px 4px 9px 14px; }
-#plane .pl-stat:first-child { padding-left: 18px; }
-#plane .pl-stat + .pl-stat { border-left: 1px solid var(--line); }
+/* The three flight figures on one recessed band. */
+#plane .pl-main { display: grid; grid-template-columns: 1.2fr 1fr 0.8fr; gap: 10px; padding: 9px 20px; background: rgba(3, 14, 22, 0.5); }
+#plane .pl-stat { display: flex; flex-direction: column; min-width: 0; }
 #plane .pl-stat .pl-bar { display: none; }
 #plane .pl-lbl, #plane dt { color: var(--faint); font-size: 13px; font-weight: 500; white-space: nowrap; }
-#plane .pl-stat b { color: var(--ink); font-size: 20px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-#plane .pl-stat small { overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+#plane .pl-stat b { color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+#plane .pl-stat small { overflow: hidden; color: var(--cyan); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 #plane[data-state='lost'] .pl-stat b { color: var(--dim); }
 
-/* Details: a plain table */
-#plane .pl-grid { padding: 4px 18px; border-top: 1px solid var(--line); }
+#plane .pl-grid { padding: 4px 20px; }
 #plane .pl-grid > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
-#plane .pl-grid > div + div { border-top: 1px solid rgba(88, 213, 232, 0.09); }
+#plane .pl-grid > div + div { border-top: 1px solid rgba(78, 164, 190, 0.12); }
 #plane dd { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 15px; font-weight: 600; white-space: nowrap; }
 #plane .pl-hex dd button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--faint); }
 #plane .pl-hex dd button svg { width: 14px; height: 14px; }
 #plane[data-copied='true'] .pl-hex dd button { color: #8fe3a8; }
 #plane[data-copied='true'] .pl-hex dt::after { content: ' (copied)'; color: #8fe3a8; }
 
-/* Actions: one split strip along the foot; the lit top edge marks what is on */
-#plane .pl-actions { display: grid; border-top: 1px solid var(--line); }
-#plane .pl-modes { display: grid; grid-template-columns: 1fr 1fr; }
-#plane .pl-track {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 44px;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.8px;
-  box-shadow: inset 0 2px 0 transparent;
-}
-#plane .pl-track + .pl-track { border-left: 1px solid var(--line); }
-#plane .pl-track svg { width: 16px; height: 16px; color: var(--cyan); }
-#plane .pl-track:hover { background: rgba(88, 213, 232, 0.08); }
-#plane .pl-track[aria-pressed='true'] { background: rgba(88, 213, 232, 0.16); box-shadow: inset 0 2px 0 var(--cyan); }
-#plane .pl-hint { padding: 7px 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
-#plane .pl-links { display: flex; border-top: 1px solid var(--line); }
-#plane .pl-links a {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  height: 36px;
-  color: var(--dim);
-  font-size: 13px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-#plane .pl-links a + a { border-left: 1px solid var(--line); }
-#plane .pl-links a:hover { color: var(--ink); background: rgba(88, 213, 232, 0.08); }
+/* Two cut-corner buttons; the one that is on is filled. */
+#plane .pl-actions { display: grid; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+#plane .pl-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#plane .pl-track { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; background: rgba(78, 164, 190, 0.16); font-size: 16px; font-weight: 600; letter-spacing: 0.6px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+#plane .pl-track svg { width: 16px; height: 16px; }
+#plane .pl-track:hover { background: rgba(78, 164, 190, 0.28); }
+#plane .pl-track[aria-pressed='true'] { background: #4ea4be; color: #06151d; }
+#plane .pl-hint { color: var(--faint); font-size: 13px; }
+#plane .pl-links { display: flex; justify-content: space-between; }
+#plane .pl-links a { display: flex; align-items: center; gap: 3px; min-height: 32px; color: var(--dim); font-size: 13px; text-decoration: none; white-space: nowrap; }
+#plane .pl-links a:hover { color: var(--ink); }
 #plane .pl-links svg { width: 11px; height: 11px; }
 
 @keyframes pl-in {
   from { opacity: 0; transform: translateY(10px); }
 }
-
 @media (max-width: 767px) {
   #plane {
     left: calc(8px + env(safe-area-inset-left, 0px));
@@ -223,13 +125,12 @@
     max-height: 80dvh;
   }
 }
-
 @media (pointer: coarse) {
   #plane .pl-head > button { width: 44px; height: 44px; }
   #plane .pl-hex dd button { width: 34px; height: 34px; }
-  #plane .pl-links a { height: 44px; }
+  #plane .pl-links a { min-height: 44px; }
+  #plane .pl-track { height: 46px; }
 }
-
 @media (prefers-reduced-motion: reduce) {
   #plane, #plane * { animation: none !important; transition: none !important; }
 }

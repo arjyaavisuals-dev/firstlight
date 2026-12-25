@@ -20,9 +20,7 @@
   /* A dark edge keeps the cyan readable over bright sky and snow. */
   text-shadow: 0 0 2px #00131f, 0 1px 3px #00131f;
 }
-#p3d[hidden], #p3d [hidden], #p3d[data-instruments='off'] .hud {
-  display: none;
-}
+#p3d[hidden], #p3d [hidden], #p3d[data-instruments='off'] .hud { display: none; }
 .p3d-vignette {
   position: absolute;
   inset: 0;
@@ -41,11 +39,7 @@
     radial-gradient(circle, rgba(255, 255, 255, 0.95) 0, rgba(255, 255, 255, 0.55) 1.4%, rgba(255, 255, 255, 0) 5%),
     radial-gradient(circle, currentColor 0, rgba(255, 220, 160, 0.16) 22%, transparent 60%);
 }
-.hud {
-  position: absolute;
-  inset: 0;
-  animation: hud-on 0.6s ease-out;
-}
+.hud { position: absolute; inset: 0; animation: hud-on 0.6s ease-out; }
 @keyframes hud-on {
   from { opacity: 0; transform: scale(1.04); }
 }
@@ -62,11 +56,7 @@
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
 }
-.hud-strip {
-  position: absolute;
-  left: 50%;
-  top: 0;
-}
+.hud-strip { position: absolute; left: 50%; top: 0; }
 .hud-strip i {
   position: absolute;
   top: 0;
@@ -88,9 +78,7 @@
   height: 6px;
   background: currentColor;
 }
-.hud-strip i[data-major='true']::before {
-  height: 11px;
-}
+.hud-strip i[data-major='true']::before { height: 11px; }
 .hud-hdg {
   position: absolute;
   top: 46px;
@@ -117,18 +105,9 @@
   -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
   mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
 }
-.hud-ladder {
-  opacity: 0.6;
-}
-.hud-ladder text {
-  fill: currentColor;
-  stroke: none;
-  font: 400 12px 'Chakra Petch', sans-serif;
-}
-.hud-fpm {
-  stroke: var(--white);
-  stroke-width: 2;
-}
+.hud-ladder { opacity: 0.6; }
+.hud-ladder text { fill: currentColor; stroke: none; font: 400 12px 'Chakra Petch', sans-serif; }
+.hud-fpm { stroke: var(--white); stroke-width: 2; }
 
 /* Speed and altitude rails */
 .hud-rail {
@@ -173,16 +152,8 @@
   border-left: 3px solid var(--ice);
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
 }
-.hud-read span, .hud-read small {
-  font-size: 11px;
-  min-height: 14px;
-}
-.hud-read b {
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.1;
-  color: var(--white);
-}
+.hud-read span, .hud-read small { font-size: 11px; min-height: 14px; }
+.hud-read b { font-size: 30px; font-weight: 600; line-height: 1.1; color: var(--white); }
 
 .hud-foot {
   position: absolute;
@@ -203,8 +174,8 @@
   color: var(--amber);
 }
 
-/* View buttons: one console cut like the bar's centre core, in the core's own colours.
-   Drawn 400 by 56 and scaled down. */
+/* View buttons: a console with sloped shoulders and a notched top and foot. The edge is thin and
+   quiet; only the shoulders are picked out. No glow. Drawn 400 by 56 and scaled down. */
 .p3d-views {
   position: absolute;
   bottom: var(--views-bottom);
@@ -212,13 +183,12 @@
   box-sizing: border-box;
   width: 400px;
   height: 56px;
-  padding: 7px 14px 0;
+  padding: 5px 18px 3px;
   transform: translateX(-50%) scale(var(--views-scale));
   transform-origin: 50% 100%;
   display: flex;
-  /* The gradients are index.html's hb-coreGlass and hb-cyanGlowCore. */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='56' fill='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop stop-color='%23224354' stop-opacity='.84'/%3E%3Cstop offset='.5' stop-color='%23122631' stop-opacity='.82'/%3E%3Cstop offset='1' stop-color='%231b3746' stop-opacity='.86'/%3E%3C/linearGradient%3E%3ClinearGradient id='e' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop stop-color='%236ce4f5' stop-opacity='.9'/%3E%3Cstop offset='.5' stop-color='%234ea4be' stop-opacity='.65'/%3E%3Cstop offset='1' stop-color='%236ce4f5' stop-opacity='.9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1 14L14 1H122L132 8H268L278 1H386L399 14V42L386 55H14L1 42Z' stroke='%2358d5e8' stroke-opacity='.18' stroke-width='4'/%3E%3Cpath d='M1 14L14 1H122L132 8H268L278 1H386L399 14V42L386 55H14L1 42Z' fill='url(%23g)' stroke='url(%23e)' stroke-width='1.4'/%3E%3Cpath d='M6 16L16 6H120L130 13H270L280 6H384L394 16V40L384 50H16L6 40Z' stroke='%2358d5e8' stroke-opacity='.28'/%3E%3Cpath d='M164 8H236M164 55H236' stroke='%2358d5e8' stroke-width='1.6'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.65));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='56' fill='none'%3E%3Cpath d='M24 5H118L126 11H274L282 5H376L398 27V39L386 51H278L270 45H130L122 51H14L2 39V27Z' fill='%23152d3a' fill-opacity='.88' stroke='%234ea4be' stroke-opacity='.45' stroke-width='1.2'/%3E%3Cpath d='M2 27L24 5H44M398 27L376 5H356' stroke='%2358d5e8' stroke-opacity='.85' stroke-width='1.6'/%3E%3Cpath d='M2 34V39L14 51H24M398 34V39L386 51H376' stroke='%2358d5e8' stroke-opacity='.5'/%3E%3Cpath d='M180 7H192M196 7H202M206 7H220' stroke='%234ea4be' stroke-width='2'/%3E%3Cpath d='M140 49H260' stroke='%234ea4be' stroke-opacity='.4'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
   pointer-events: auto;
 }
 .p3d-views button {
@@ -232,69 +202,49 @@
   letter-spacing: 2px;
   text-transform: uppercase;
   text-shadow: none;
-  color: #b7d7e2;
+  color: #9ec0ce;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: color 0.2s ease;
 }
-/* Slanted hairlines between the camera views, following the frame's corners. */
 .p3d-views button[data-view] + button[data-view]::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 16px;
+  top: 15px;
   width: 1px;
   height: 16px;
-  background: rgba(88, 213, 232, 0.28);
+  background: rgba(78, 164, 190, 0.3);
   transform: skewX(-30deg);
 }
-/* The lit strip under the chosen one, coloured as the bar's underlines are. */
 .p3d-views button::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 9px;
-  width: 30px;
+  bottom: 12px;
+  width: 26px;
   height: 2px;
-  margin-left: -15px;
-  background: linear-gradient(90deg, #58d5e8, #3d9db5);
-  box-shadow: 0 0 8px rgba(88, 213, 232, 0.85);
+  margin-left: -13px;
+  background: #58d5e8;
   opacity: 0;
-  transform: scaleX(0.4);
-  transition: opacity 0.2s ease, transform 0.2s ease;
 }
-/* The HUD switch sits apart, behind the same glowing connector the microphone has. */
-.p3d-views button[data-act] {
-  flex: 0 0 72px;
-  margin-left: 14px;
-}
+.p3d-views button[data-act] { flex: 0 0 72px; margin-left: 14px; }
 .p3d-views button[data-act]::before {
   content: '';
   position: absolute;
   left: -9px;
-  top: 13px;
+  top: 12px;
   width: 2px;
   height: 22px;
-  border-radius: 2px;
-  background: #58d5e8;
-  box-shadow: 0 0 8px #58d5e8;
+  background: #4ea4be;
 }
 @media (hover: hover) {
   .p3d-views button:hover { color: #eef8fb; }
 }
-.p3d-views button[aria-pressed='true'] {
-  color: #eef8fb;
-  text-shadow: 0 0 10px rgba(88, 213, 232, 0.25);
-}
-.p3d-views button[aria-pressed='true']::after {
-  opacity: 1;
-  transform: none;
-}
+.p3d-views button[aria-pressed='true'] { color: #eef8fb; }
+.p3d-views button[aria-pressed='true']::after { opacity: 1; }
 .p3d-views button:active { color: #7ef0ff; }
-.p3d-views button:focus-visible {
-  outline: 1px solid #bff6ff;
-  outline-offset: -4px;
-}
+.p3d-views button:focus-visible { outline: 1px solid #bff6ff; outline-offset: -4px; }
 /* The bar's own messages make room for the buttons while the 3D view is open. */
 body:has(#p3d:not([hidden])) #hud-toast {
   bottom: calc(220px * var(--hud-scale, 1) + 70px + env(safe-area-inset-bottom, 0px));
@@ -309,9 +259,7 @@ body:has(#p3d:not([hidden])) #hud-toast {
   opacity: 0;
   transition: opacity 0.35s ease;
 }
-.p3d-toast[data-on='true'] {
-  opacity: 1;
-}
+.p3d-toast[data-on='true'] { opacity: 1; }
 
 /* On a narrow screen the buttons also have to clear the minimap. */
 @media (max-width: 700px) {
@@ -329,6 +277,6 @@ body:has(#p3d:not([hidden])) #hud-toast {
 }
 @media (prefers-reduced-motion: reduce) {
   .hud { animation: none; }
-  .p3d-views button, .p3d-views button::after { transition: none; }
+  .p3d-views button { transition: none; }
   .p3d-toast { transition: none; }
 }
