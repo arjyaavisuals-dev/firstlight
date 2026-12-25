@@ -16,6 +16,7 @@ import { addClouds } from './clouds';
 import { addFarTiles } from './far-tiles';
 import { addMission } from './mission';
 import { addPlanes } from './planes';
+import { addMinimap } from './plane-3d-minimap';
 import { addPressure } from './pressure';
 import { addRadar } from './radar';
 import { plane3DIsFlat } from './plane-3d';
@@ -81,6 +82,8 @@ addHud(map);
 // Live ships. Before the planes, so planes are drawn above them.
 addShips(map);
 const planes3d = addPlanes(map);
+// The minimap in the 3D view. Before anything can open the view.
+addMinimap(planes3d);
 addWind(map);
 addRain(map);
 addClouds(map);
