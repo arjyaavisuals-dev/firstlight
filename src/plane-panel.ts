@@ -1,7 +1,10 @@
 // The panel for a clicked aircraft: who it is, where it is and how it is flying.
-// Dressed like the bottom bar's wings: identity, route, three flight figures and two switches. It
-// only draws what planes.ts hands it; every second planes.ts calls update() with fresh numbers.
+// Dressed like the bottom bar's wings: identity, photo, route, flight figures, details and two
+// switches. It draws what planes.ts hands it (every second planes.ts calls update() with fresh
+// numbers) and asks only for the aircraft's photo itself.
 import './plane-panel.css';
+import './plane-panel-info.css';
+import { findPhoto } from './plane-photo';
 
 export type PlaneView = {
   callsign: string;
@@ -126,6 +129,9 @@ const toggleKey = (act: string, label: string, icon: string) => `
     <span class="pl-rule" aria-hidden="true"></span>
   </button>`;
 
+const detail = (key: string, label: string) =>
+  `<div class="pl-cell"><span class="pl-lbl">${label}</span><span class="pl-value" data-k="${key}"></span></div>`;
+
 const TRACK_ICON =
   '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>' +
   '<line x1="12" y1="2" x2="12" y2="5.5"/><line x1="12" y1="18.5" x2="12" y2="22"/>' +
@@ -160,6 +166,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       </header>
       <div class="pl-collapse">
         <div class="pl-collapse-inner">
+          <a class="pl-photo" target="_blank" rel="noopener" hidden><img alt=""><span></span></a>
           <section class="pl-route" aria-label="Route" hidden>
             <div class="pl-ends">
               <b data-k="from"></b>
@@ -174,6 +181,16 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
             <div class="pl-cell"><span class="pl-lbl">Altitude</span><span class="pl-value" data-k="alt"></span><span class="pl-sub" data-k="alt2"></span></div>
             <div class="pl-cell"><span class="pl-lbl">Ground speed</span><span class="pl-value" data-k="spd"></span><span class="pl-sub" data-k="spd2"></span></div>
             <div class="pl-cell"><span class="pl-lbl">Heading</span><span class="pl-value" data-k="hdg"></span><span class="pl-sub" data-k="hdg2"></span></div>
+          </div>
+          <div class="pl-info">
+            ${detail('reg', 'Registration')}
+            ${detail('typecode', 'Type')}
+            ${detail('airline', 'Airline')}
+            ${detail('hex', 'ICAO 24-bit')}
+            ${detail('squawk', 'Squawk')}
+            ${detail('category', 'Category')}
+            ${detail('lat', 'Latitude')}
+            ${detail('lng', 'Longitude')}
           </div>
           <div class="pl-actions">
             ${toggleKey('track', 'Track aircraft', TRACK_ICON)}
@@ -201,8 +218,14 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   const view3d = el.querySelector<HTMLButtonElement>('[data-act="view3d"]')!;
   const minimize = el.querySelector<HTMLButtonElement>('[data-act="min"]')!;
   const collapse = el.querySelector<HTMLElement>('.pl-collapse')!;
+  const photo = el.querySelector<HTMLAnchorElement>('.pl-photo')!;
+  const picture = photo.querySelector('img')!;
+  const credit = photo.querySelector('span')!;
+  /** The aircraft whose photo was last asked for. */
+  let photoHex = '';
 
   el.querySelector('[data-act="close"]')!.addEventListener('click', () => handlers.close());
+  picture.addEventListener('error', () => { photo.hidden = true; });
   track.addEventListener('click', () => {
     const on = track.getAttribute('aria-pressed') !== 'true';
     setTrack(on);
@@ -235,11 +258,37 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     setMinimized(on && window.matchMedia('(max-width: 767px)').matches);
   }
 
+  /** Ask once per aircraft; an answer for a plane no longer shown is dropped. */
+  function showPhoto(hex: string): void {
+    if (hex === photoHex) return;
+    photoHex = hex;
+    photo.hidden = true;
+    picture.removeAttribute('src');
+    void findPhoto(hex).then(found => {
+      if (!found || hex !== photoHex) return;
+      picture.src = found.src;
+      picture.alt = `Photo of this aircraft by ${found.photographer}`;
+      photo.href = found.link;
+      credit.textContent = `© ${found.photographer} · Planespotters.net`;
+      photo.hidden = false;
+    });
+  }
+
   function update(v: PlaneView): void {
     const hex = v.icao24.toUpperCase();
     const title = v.callsign || v.registration || hex || 'Unknown aircraft';
     el.setAttribute('aria-label', `Aircraft ${title}`);
     el.dataset.state = v.lost ? 'lost' : v.onGround ? 'ground' : 'air';
+    showPhoto(hex);
+
+    text('reg', v.registration || '—');
+    text('typecode', v.type.toUpperCase() || '—');
+    text('airline', v.airline || '—');
+    text('hex', hex || '—');
+    text('squawk', v.squawk || '—');
+    text('category', v.category || '—');
+    text('lat', `${Math.abs(v.lat).toFixed(3)}° ${v.lat < 0 ? 'S' : 'N'}`);
+    text('lng', `${Math.abs(v.lng).toFixed(3)}° ${v.lng < 0 ? 'W' : 'E'}`);
 
     glyph.style.transform = `rotate(${v.heading ?? 0}deg)`;
     text('call', title);

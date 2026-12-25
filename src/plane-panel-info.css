@@ -1,0 +1,7 @@
+/* The photo and the extra details inside the flight panel (plane-panel.ts). */
+#plane .pl-photo { display: block; margin: 0 4px 8px; color: var(--faint); text-decoration: none; }
+#plane .pl-photo img { display: block; width: 100%; height: auto; max-height: 170px; object-fit: contain; border: 1px solid var(--line); }
+#plane .pl-photo span { display: block; overflow: hidden; margin-top: 3px; font: 500 9px/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+#plane .pl-photo:hover span { color: var(--ink); }
+#plane .pl-info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+#plane .pl-info .pl-value { overflow: hidden; font-size: 14px; text-overflow: ellipsis; }
