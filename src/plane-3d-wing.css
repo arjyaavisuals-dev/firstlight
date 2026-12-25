@@ -1,27 +1,127 @@
-/* The cabin window round the wing view. It sits under the panels and the bottom bar, so they
-   stay usable. */
+/* The cabin round the wing view. It sits under the panels, so they stay usable.
+   --day (0 night, 1 full day) and --frost are set by plane-3d-wing.ts. */
 .p3d-window {
+  --day: 1;
+  --frost: 0;
+  --wall: color-mix(in srgb, #c9c8c2 calc(var(--day) * 100%), #15181d);
+  --wall-lit: color-mix(in srgb, #e6e4dd calc(var(--day) * 100%), #222730);
+  --wall-shade: color-mix(in srgb, #8d8d89 calc(var(--day) * 100%), #0b0d11);
   position: fixed;
   z-index: 0;
   left: 50%;
   top: 46%;
-  width: min(92vw, 150vh);
-  height: 86vh;
+  /* Taller than wide, like an airliner's window. */
+  width: min(90vw, 70vh);
+  height: min(84vh, 128vw);
   transform: translate(-50%, -50%);
-  border-radius: 30% / 42%;
+  border-radius: 42% / 32%;
   pointer-events: none;
-  /* A pale reveal, a dark seal, then the cabin wall. */
+  /* Outward from the glass: the rubber seal, the moulded reveal, its raised lip, then the sidewall. */
   box-shadow:
-    0 0 0 3px rgba(10, 14, 18, 0.9),
-    0 0 0 14px #8f969c,
-    0 0 0 18px #4a5157,
-    0 0 0 100vmax #171b1f,
-    inset 0 0 0 2px rgba(255, 255, 255, 0.18),
-    inset 0 0 50px rgba(4, 10, 16, 0.6);
-  /* A faint reflection across the acrylic. */
+    0 0 0 2px #0d1013,
+    0 0 0 7px var(--wall-shade),
+    0 0 14px 24px var(--wall),
+    0 0 6px 34px var(--wall-lit),
+    0 0 0 40px var(--wall-shade),
+    0 0 0 42px var(--wall-lit),
+    0 0 90px 90px var(--wall),
+    0 0 0 100vmax var(--wall-shade);
+}
+.p3d-glass {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  /* The depth of the wall, and the curve of the inner pane. */
+  box-shadow:
+    inset 0 10px 26px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 9px rgba(190, 215, 230, 0.07),
+    inset 0 0 0 10px rgba(255, 255, 255, 0.16),
+    inset 0 0 60px rgba(4, 10, 16, 0.45);
+}
+.p3d-glass > div { position: absolute; }
+/* Ice creeping in from the foot of the window. */
+.p3d-frost {
+  inset: 0;
+  opacity: var(--frost);
+  background:
+    radial-gradient(ellipse 34% 9% at 50% 93%, rgba(235, 245, 255, 0.38), transparent 70%),
+    radial-gradient(ellipse 60% 14% at 24% 101%, rgba(235, 245, 255, 0.3), transparent 72%),
+    radial-gradient(ellipse 50% 11% at 80% 101%, rgba(235, 245, 255, 0.24), transparent 72%);
+}
+/* A faint reflection across the acrylic. */
+.p3d-reflect {
+  inset: 0;
   background: linear-gradient(118deg, transparent 18%, rgba(255, 255, 255, 0.07) 27%, transparent 36%, transparent 64%, rgba(255, 255, 255, 0.035) 72%, transparent 80%);
 }
-/* Flight instruments do not belong at a passenger's window. */
-body.p3d-wing #p3d .hud { display: none; }
+/* The little bleed hole every airliner window has. */
+.p3d-breather {
+  left: 50%;
+  bottom: 6%;
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: rgba(20, 30, 40, 0.55);
+  box-shadow: 0 1px 1px rgba(255, 255, 255, 0.7), 0 0 7px 3px rgba(235, 245, 255, 0.3);
+}
+/* The blind, pushed nearly all the way up, with its finger grip. */
+.p3d-shade {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 9%;
+  background: linear-gradient(var(--wall-shade), var(--wall-lit) 85%, var(--wall));
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+}
+.p3d-shade::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  width: 22%;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: var(--wall-shade);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+/* The back of the seat in front, with its headrest cover. */
+.p3d-seat {
+  position: absolute;
+  bottom: -16vh;
+  width: 30vh;
+  height: 50vh;
+  border-radius: 9vh 9vh 0 0;
+  background:
+    linear-gradient(rgba(0, 0, 0, calc(0.6 - var(--day) * 0.45)), rgba(0, 0, 0, 0.6)),
+    linear-gradient(90deg, #1b2a44, #34496e 45%, #16233a);
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+}
+.p3d-seat::before {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 2vh;
+  height: 13vh;
+  border-radius: 2vh;
+  background: var(--wall);
+}
+.p3d-window[data-side='right'] .p3d-seat { right: calc(100% + 5vh); }
+.p3d-window[data-side='left'] .p3d-seat { left: calc(100% + 5vh); }
+
+/* A passenger has no flight instruments, map controls or screens over the window. The camera view
+   buttons, the chosen plane's panel and the map credits stay. */
+body.p3d-wing #p3d .hud,
+body.p3d-wing #p3d .p3d-sun,
+body.p3d-wing #hud,
+body.p3d-wing #hud-bar,
+body.p3d-wing #hud-corner,
+body.p3d-wing #style-indicator,
+body.p3d-wing #looks,
+body.p3d-wing #p3d-minimap { display: none; }
+/* With the bottom bar away, the view buttons sit at the foot of the screen. */
+body.p3d-wing #p3d { --views-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 /* Room for the fourth view on the console. */
 .p3d-views button { font-size: 17px; letter-spacing: 1.2px; }

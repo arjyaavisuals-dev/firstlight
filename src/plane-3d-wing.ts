@@ -71,6 +71,22 @@ function survey(THREE: typeof ThreeNS, object: ThreeNS.Object3D, side: number) {
   return { eye, tip };
 }
 
+/** The cabin round the window. The glass is clipped to the opening; the seat stands in front of the wall. */
+function cabin(): HTMLElement {
+  const pane = document.createElement('div');
+  pane.className = 'p3d-window';
+  pane.setAttribute('aria-hidden', 'true');
+  pane.innerHTML = `
+    <div class="p3d-glass">
+      <div class="p3d-frost"></div>
+      <div class="p3d-reflect"></div>
+      <div class="p3d-breather"></div>
+      <div class="p3d-shade"></div>
+    </div>
+    <div class="p3d-seat"></div>`;
+  return pane;
+}
+
 export function createWingView(map: MapLibreMap) {
   let side: 1 | -1 = 1;
   let now: WingFrame | null = null;
@@ -206,12 +222,15 @@ export function createWingView(map: MapLibreMap) {
         /* the style is being replaced: the next frame tries again */
       }
       if (!pane) {
-        pane = document.createElement('div');
-        pane.className = 'p3d-window';
-        pane.setAttribute('aria-hidden', 'true');
+        pane = cabin();
         document.body.append(pane);
         document.body.classList.add('p3d-wing');
       }
+      // The seat in front is toward the nose: on the left at a right-hand window.
+      pane.dataset.side = side > 0 ? 'right' : 'left';
+      // The cabin is lit by the day outside, and frost forms on the glass at cruising height.
+      pane.style.setProperty('--day', clamp(((f.sun?.ambient ?? 1.5) - 0.35) / 1.15, 0, 1).toFixed(2));
+      pane.style.setProperty('--frost', clamp((f.pose.altM - 6000) / 4000, 0, 1).toFixed(2));
       return planCamera({
         lng: f.pose.lng,
         lat: f.pose.lat,

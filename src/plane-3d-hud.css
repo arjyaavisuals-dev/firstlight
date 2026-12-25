@@ -261,6 +261,10 @@ body:has(#p3d:not([hidden])) #hud-toast {
 }
 .p3d-toast[data-on='true'] { opacity: 1; }
 
+/* No title or readout in the top left while the 3D view is open. */
+body:has(#p3d:not([hidden])) #brand,
+body:has(#p3d:not([hidden])) #hud .intel { display: none; }
+
 /* On a narrow screen the buttons also have to clear the minimap. */
 @media (max-width: 700px) {
   #p3d {
