@@ -70,7 +70,9 @@
   margin-left: -20px;
   padding-top: 13px;
   text-align: center;
-  font: 600 13px/1.2 inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
   font-style: normal;
 }
 .hud-strip i::before {
