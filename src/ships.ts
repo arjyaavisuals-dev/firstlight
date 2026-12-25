@@ -5,6 +5,7 @@
 import type { Map as MapLibreMap, VectorTileSource } from 'maplibre-gl';
 import './ships.css';
 import { plane3DIsFlat } from './plane-3d';
+import { createNavalView } from './naval-view';
 import { position, update, type Track } from './ships-motion';
 
 const API = 'https://ais.openwaters.io/v1/vessels';
@@ -159,9 +160,38 @@ export function addShips(map: MapLibreMap): void {
     }
   }
 
+  const VIEW_ID = 'selected-vessel-3d';
+  let vesselView = false;
+  let previousCamera: { center: [number, number]; zoom: number; pitch: number; bearing: number } | null = null;
+
+  function removeVesselView(): void {
+    if (!vesselView) return;
+    vesselView = false;
+    if (map.getLayer(VIEW_ID)) map.removeLayer(VIEW_ID);
+    map.setProjection({ type: 'globe' });
+    if (previousCamera) map.easeTo({ ...previousCamera, duration: 600 });
+    previousCamera = null;
+  }
+
   function close(): void {
+    removeVesselView();
     chosen = null;
     panel.hidden = true;
+  }
+
+  function openVesselView(s: Ship): void {
+    if (plane3DIsFlat() || vesselView) return;
+    const [longitude, latitude] = position(s.track, Date.now());
+    const center = map.getCenter();
+    previousCamera = { center: [center.lng, center.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+    vesselView = true;
+    window.dispatchEvent(new Event('stop-spin'));
+    map.setProjection({ type: 'mercator' });
+    map.once('idle', () => {
+      if (!vesselView || map.getLayer(VIEW_ID)) return;
+      map.addLayer(createNavalView({ longitude, latitude, heading: s.heading, id: VIEW_ID }));
+      map.easeTo({ center: [longitude, latitude], zoom: 15, pitch: 65, bearing: s.heading, duration: 900 });
+    });
   }
 
   async function select(mmsi: number, s: Ship): Promise<void> {
@@ -182,7 +212,12 @@ export function addShips(map: MapLibreMap): void {
         `Destination: ${destination || 'Unknown'}`,
         `Last report: ${Math.max(0, Math.round((Date.now() - s.track.at) / 60_000))} min ago`,
       ].map(text => Object.assign(document.createElement('p'), { textContent: text }));
-      panel.replaceChildren(x, ...lines);
+      const view = document.createElement('button');
+      view.type = 'button';
+      view.textContent = '3D vessel view';
+      view.setAttribute('aria-label', 'Open 3D vessel view');
+      view.addEventListener('click', () => openVesselView(s));
+      panel.replaceChildren(x, ...lines, view);
       panel.hidden = false;
     };
     show();
@@ -198,7 +233,7 @@ export function addShips(map: MapLibreMap): void {
   }
 
   map.on('click', e => {
-    if (!on || plane3DIsFlat()) return;
+    if (!on || plane3DIsFlat() || vesselView) return;
     let best: [number, Ship] | null = null;
     let reach = window.matchMedia('(pointer: coarse)').matches ? 22 : 12;
     for (const [mmsi, s] of ships) {
@@ -213,7 +248,10 @@ export function addShips(map: MapLibreMap): void {
     else close();
   });
 
-  map.on('style.load', ensureSource);
+  map.on('style.load', () => {
+    if (vesselView) removeVesselView();
+    ensureSource();
+  });
   map.on('sourcedata', e => {
     if (on && e.sourceId === ID) {
       collectSoon();
