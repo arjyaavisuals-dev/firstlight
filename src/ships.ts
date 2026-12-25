@@ -128,7 +128,7 @@ export function addShips(map: MapLibreMap): void {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (plane3DIsFlat()) return;
+    if (plane3DIsFlat() || vesselView) return;
     const now = Date.now();
     const size = Math.min(8, 3 + map.getZoom() / 2);
     const taken = new Set<string>();
