@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput } from 'maplibre-gl';
 
 export interface NavalViewOptions {
@@ -12,6 +13,7 @@ export interface NavalViewOptions {
 /** Decorative, unarmed 3D vessel overlay. Call map.addLayer(createNavalView(options)). */
 export function createNavalView(options: NavalViewOptions): CustomLayerInterface {
   let renderer: THREE.WebGLRenderer;
+  let removed = false;
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
   const vessel = new THREE.Group();
@@ -58,6 +60,25 @@ export function createNavalView(options: NavalViewOptions): CustomLayerInterface
     onAdd(map, gl) {
       renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
       renderer.autoClear = false;
+      const modelUrl = import.meta.env.BASE_URL + 'models/aircraft/11_low_poly_us_navy_ddg-51_uss_arleigh_burke..glb';
+      new GLTFLoader().load(modelUrl, gltf => {
+        const model = gltf.scene;
+        if (removed) return;
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        const length = Math.max(size.x, size.z);
+        if (!Number.isFinite(length) || length <= 0) return;
+        const factor = 155 / length;
+        model.position.set(-center.x * factor, -bounds.min.y * factor, -center.z * factor);
+        model.scale.setScalar(factor);
+        for (const child of [...vessel.children]) {
+          vessel.remove(child);
+          if (child instanceof THREE.Mesh) child.geometry.dispose();
+        }
+        vessel.add(model);
+        map.triggerRepaint();
+      }, undefined, error => console.warn('Naval model unavailable; using fallback.', error));
     },
     render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: CustomRenderMethodInput) {
       const projection = new THREE.Matrix4().fromArray(args.defaultProjectionData.fallbackMatrix);
@@ -71,8 +92,9 @@ export function createNavalView(options: NavalViewOptions): CustomLayerInterface
       renderer.render(scene, camera);
     },
     onRemove() {
+      removed = true;
       vessel.traverse(object => {
-        if (object instanceof THREE.Mesh) object.geometry.dispose();
+        if (object instanceof THREE.Mesh) { object.geometry.dispose(); (Array.isArray(object.material) ? object.material : [object.material]).forEach(material => material.dispose()); }
       });
       hullMaterial.dispose();
       deckMaterial.dispose();
