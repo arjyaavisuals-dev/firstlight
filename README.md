@@ -1,6 +1,36 @@
-# Earth
+<div align="center">
 
-A full-screen 3D globe with three looks and live plane, wind, temperature, rain, cloud and weather layers.
+# First Light
+
+**Open source intelligence on a live 3D globe: flights, ships, satellites, weather, cameras and more.**
+
+[![Live demo](https://img.shields.io/badge/Live_demo-firstlight--azure.vercel.app-58d5e8?style=flat-square)](https://firstlight-azure.vercel.app)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-6-646cff?style=flat-square&logo=vite&logoColor=white)
+![MapLibre GL](https://img.shields.io/badge/MapLibre_GL-5-396cb2?style=flat-square&logo=maplibre&logoColor=white)
+![Deployed on Vercel](https://img.shields.io/badge/Deploy-Vercel-000?style=flat-square&logo=vercel)
+
+</div>
+
+## Overview
+
+First Light (shown on screen as **God's Eye View**) is a full-screen 3D globe that brings public data feeds together in one place. It has three base looks, visual filters, and layers you switch on as you need them. It can be installed as a web app.
+
+## Features
+
+| Area | What you get |
+| --- | --- |
+| Air | Live aircraft, flight routes, a 3D chase view and an escort mission |
+| Sea and space | Live ships, the International Space Station and satellite pass times |
+| Weather | Wind, temperature, pressure, rain, clouds, cyclones, GFS model layers and US radar |
+| Ground | Traffic cameras, military and former defense sites, world radio, San Francisco Muni |
+| Display | Dark, White and Satellite looks, plus Thermal, NVG, CRT, Noir and Anime filters |
+
+## Contents
+
+[Looks](#looks) · [Planes](#planes) · [Temperature](#temperature) · [Pressure](#pressure) · [Rain](#rain) · [Clouds](#clouds) · [Weather](#weather) · [Traffic cameras](#traffic-cameras) · [Run it](#run-it) · [Project structure](#project-structure) · [Credits](#credits)
+
+## Controls
 
 It turns slowly until you touch it. Drag to turn it, scroll or pinch to zoom.
 
@@ -191,6 +221,8 @@ Seoul and Daegu name their cameras in Korean, as the cities do.
 
 ## Run it
 
+Requires [Node.js](https://nodejs.org) 18 or newer.
+
 ```bash
 npm install
 npm run dev      # http://localhost:5173
@@ -215,3 +247,22 @@ anything public, and keep the attribution, which the styles carry.
 change it. It is turned on its side on wide screens, so a tall picture is not
 cropped. The map is transparent outside the globe, so nothing paints over it:
 this app sets no sky and no fog.
+
+## Project structure
+
+```text
+api/       Vercel functions (files starting with _ are shared helpers)
+public/    Fonts, icons, 3D models, web app manifest and service worker
+src/       Application code, one module per layer or panel
+  filters/ Visual filter shaders
+  weather/ Weather panel
+  wind/    Wind rendering
+index.html Page shell, brand block and control bar
+```
+
+## Credits
+
+- Parts of the interface and filter order follow [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view), Copyright (c) 2026 Bilawal Sidhu, MIT License.
+- Several layers are ported from Aegis Martin.
+- 3D aircraft model credits are in [`public/models/aircraft/README.md`](public/models/aircraft/README.md).
+- Map and data providers are named in the sections above and in the on-map attribution.

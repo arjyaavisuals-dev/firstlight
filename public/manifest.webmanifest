@@ -2,7 +2,7 @@
   "id": "/",
   "name": "First Light",
   "short_name": "First Light",
-  "description": "Open source intelligence on a live globe: flights, weather, satellites and more.",
+  "description": "Open source intelligence on a live 3D globe: flights, ships, satellites, weather, cameras and more.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
