@@ -18,7 +18,14 @@
   text-align: center;
   pointer-events: none;
 }
+/* The photo sits under the flight details; only it takes clicks. */
+#p3d-banner { display: flex; flex-direction: column; }
 #p3d-banner[hidden] { display: none; }
+#p3d-banner .bn-photo { order: 1; margin: 7px 0 0; }
+#p3d-banner .bn-photo[hidden] { display: none; }
+#p3d-banner .bn-photo a { display: inline-block; pointer-events: auto; }
+#p3d-banner .bn-photo img { display: block; max-width: 100%; height: min(120px, 16vh); border-radius: 6px; }
+#p3d-banner .bn-photo figcaption { font-size: 11px; color: #84a9b9; }
 #p3d-banner p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #p3d-banner .bn-head b { margin-right: 8px; font-size: 18px; letter-spacing: 1.5px; color: #eef8fb; }
 #p3d-banner .bn-route { display: flex; justify-content: center; gap: 8px; font-size: 16px; color: #eef8fb; }
@@ -32,4 +39,4 @@
   body.p3d-wing #p3d-banner { width: min(440px, calc(100vw - 24px)); }
 }
 /* The view's own messages move down to make room. */
-body:has(#p3d-banner:not([hidden])) .p3d-toast { top: 200px; }
+body:has(#p3d-banner:not([hidden])) .p3d-toast { top: 340px; }

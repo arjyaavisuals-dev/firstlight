@@ -356,6 +356,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
 
     const way = r && typeof r === 'object' ? r : null;
     banner.update({
+      hex,
       flight: title,
       aircraft: name,
       route: way && {
