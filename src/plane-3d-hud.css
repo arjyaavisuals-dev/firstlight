@@ -5,6 +5,8 @@
   --white: #f0feff;
   --amber: #ffb347;
   --ink: rgba(2, 14, 24, 0.55);
+  /* Just above the bottom bar's centre core, which tops out 210px up at full size (control-bar.css). */
+  --views-bottom: calc(20px + 210px * var(--hud-scale, 1) + env(safe-area-inset-bottom, 0px));
   position: fixed;
   inset: 0;
   z-index: 4;
@@ -183,7 +185,7 @@
 .hud-foot {
   position: absolute;
   left: 50%;
-  bottom: 76px;
+  bottom: calc(var(--views-bottom) + 52px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -199,38 +201,87 @@
   color: var(--amber);
 }
 
-/* View buttons */
+/* View buttons: the same chamfered glass, cyan edge and lit underline as the bottom bar. */
 .p3d-views {
   position: absolute;
-  bottom: 20px;
+  bottom: var(--views-bottom);
   left: 50%;
+  width: max-content;
   transform: translateX(-50%);
   display: flex;
-  gap: 4px;
-  pointer-events: auto;
+  gap: 6px;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6));
 }
 .p3d-views button {
+  --edge: rgba(78, 164, 190, 0.75);
+  --glass: linear-gradient(rgba(34, 67, 84, 0.92), rgba(18, 38, 49, 0.9) 50%, rgba(27, 55, 70, 0.93));
+  --cut: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
   appearance: none;
-  min-height: 36px;
-  padding: 6px 14px;
-  border: 1px solid rgba(143, 244, 255, 0.4);
-  background: var(--ink);
-  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  font: 600 13px 'Chakra Petch', system-ui, sans-serif;
-  color: var(--ice);
+  position: relative;
+  isolation: isolate;
+  min-width: 86px;
+  height: 40px;
+  padding: 0 18px 3px;
+  border: 0;
+  background: var(--edge);
+  clip-path: var(--cut);
+  font: 600 15px/1 'Rajdhani', system-ui, sans-serif;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(88, 213, 232, 0.35);
+  color: #eef8fb;
   cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  transition: filter 0.25s ease, transform 0.2s ease;
+}
+/* The glass, inset so the edge colour shows round it. */
+.p3d-views button::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  z-index: -1;
+  background: var(--glass);
+  clip-path: var(--cut);
+}
+/* The underline: partly lit at rest, fully lit when chosen. */
+.p3d-views button::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 7px;
+  height: 2px;
+  background: linear-gradient(90deg, #58d5e8 0 var(--fill, 35%), rgba(78, 164, 190, 0.22) var(--fill, 35%));
+}
+/* The bar's extra gap before the HUD switch, which is not a camera view. */
+.p3d-views button[data-act] {
+  min-width: 70px;
+  margin-left: 8px;
 }
 @media (hover: hover) {
-  .p3d-views button:hover { border-color: var(--ice); color: var(--white); }
+  .p3d-views button:hover {
+    --fill: 72%;
+    filter: brightness(1.18);
+  }
 }
 .p3d-views button[aria-pressed='true'] {
-  background: var(--ice);
-  color: #00202b;
-  text-shadow: none;
+  --edge: #7ef0ff;
+  --glass: radial-gradient(ellipse at 50% 100%, rgba(88, 213, 232, 0.5), transparent 75%), linear-gradient(#245366, #15323f);
+  --fill: 100%;
+  color: #fff;
+  text-shadow: 0 0 8px rgba(88, 213, 232, 0.9);
+}
+.p3d-views button:active {
+  transform: scale(0.96);
 }
 .p3d-views button:focus-visible {
-  outline: 2px solid var(--white);
-  outline-offset: -4px;
+  outline: 1px solid #bff6ff;
+  outline-offset: -5px;
+}
+/* The bar's own messages make room for the buttons while the 3D view is open. */
+body:has(#p3d:not([hidden])) #hud-toast {
+  bottom: calc(220px * var(--hud-scale, 1) + 68px + env(safe-area-inset-bottom, 0px));
 }
 .p3d-toast {
   position: absolute;
@@ -246,13 +297,12 @@
   opacity: 1;
 }
 
-/* The minimap, dressed to match. */
-body #p3d-minimap {
-  border: 1px solid rgba(143, 244, 255, 0.55);
-  border-radius: 0;
-  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+/* On a narrow screen the buttons also have to clear the minimap. */
+@media (max-width: 700px) {
+  #p3d {
+    --views-bottom: calc(max(20px + 210px * var(--hud-scale, 1), 132px) + env(safe-area-inset-bottom, 0px));
+  }
 }
-
 @media (max-width: 640px) {
   .hud-att { display: none; }
   .hud-rail { width: 96px; }
@@ -260,10 +310,12 @@ body #p3d-minimap {
   .hud-r { right: 6px; }
   .hud-read { width: 90px; }
   .hud-read b { font-size: 22px; }
-  .hud-foot { bottom: 180px; }
-  .p3d-views { bottom: 130px; }
+  .p3d-views { gap: 4px; }
+  .p3d-views button { min-width: 72px; padding-left: 10px; padding-right: 10px; }
+  .p3d-views button[data-act] { min-width: 56px; margin-left: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hud { animation: none; }
+  .p3d-views button { transition: none; }
   .p3d-toast { transition: none; }
 }
