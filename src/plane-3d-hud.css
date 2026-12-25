@@ -274,13 +274,6 @@
 body:has(#p3d:not([hidden])) #hud-toast {
   bottom: calc(210px * var(--hud-scale, 1) + 84px * clamp(0.66, calc(var(--hud-scale, 1) * 1.35), 0.8) + 28px + env(safe-area-inset-bottom, 0px));
 }
-/* Where the aircraft card in its corner would run into the view console, it moves to the top. */
-@media (min-width: 768px) and (max-width: 1339px) {
-  body:has(#p3d:not([hidden])) #plane {
-    top: calc(64px + env(safe-area-inset-top, 0px));
-    bottom: auto;
-  }
-}
 .p3d-toast {
   position: absolute;
   top: 84px;

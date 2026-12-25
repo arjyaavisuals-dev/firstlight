@@ -1,92 +1,108 @@
-/* The aircraft card: flat ink black and signal vermilion, a chamfered double-bezel SVG frame,
-   three telemetry cells and two hardware toggle keys. */
+/* The aircraft card, built like the bottom bar's wings (control-bar.css): the same glass, cyan
+   edges, wide-set Rajdhani titles and JetBrains Mono small print. The plate is an SVG drawn by
+   plane-panel.ts. It sits in the bottom right, in the space beside the bar. */
 #plane {
-  --divider: #222;
-  --recessed: #0b0b0b;
-  --vermilion: #e04f26;
-  --gray: #8a8a8a;
-  --sub: #b0b0b0;
-  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --cyan: #58d5e8;
+  --ink: #eef8fb;
+  --dim: #b7d7e2;
+  --faint: #84b4c4;
+  --line: rgba(78, 164, 190, 0.22);
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
   position: fixed;
   z-index: 5;
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
-  width: min(472px, calc(100vw - 32px));
-  max-height: calc(100dvh - 36px);
-  overflow-y: auto;
-  scrollbar-width: none;
-  padding: 26px;
-  color: #fff;
-  font: 400 16px/normal 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* The bar takes about 0.42 of a touch screen's width, centred: this is what is left beside it. */
+  width: clamp(270px, calc(29vw - 20px), 340px);
+  max-height: calc(100dvh - 24px);
+  padding: 21px 16px 18px;
+  color: var(--dim);
+  font: 500 13px/1.25 'Rajdhani', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.55));
   user-select: none;
-  -webkit-font-smoothing: antialiased;
-  animation: pl-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: pl-in 0.3s ease-out;
 }
 #plane[hidden], #plane [hidden] { display: none !important; }
 #plane *, #plane *::before, #plane *::after { box-sizing: border-box; }
 #plane h2, #plane p { margin: 0; }
 
-#plane .pl-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#plane .pl-content { position: relative; display: flex; flex-direction: column; }
+#plane .pl-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#plane .pl-lit { filter: drop-shadow(0 0 3px var(--cyan)); }
+#plane .pl-content { position: relative; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 
-#plane .pl-micro { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 10px; border-bottom: 1px solid var(--divider); color: var(--gray); font: 500 10px/normal var(--mono); letter-spacing: 0.14em; }
-#plane .pl-live { display: inline-flex; align-items: center; gap: 6px; color: #fff; font-weight: 600; letter-spacing: 0.12em; }
-#plane .pl-dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--vermilion); }
-#plane[data-state='lost'] .pl-live { color: var(--gray); }
-#plane[data-state='lost'] .pl-dot { background: var(--gray); }
+#plane .pl-micro { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; color: var(--faint); font: 500 9px/1.7 var(--mono); letter-spacing: 1.4px; }
+#plane .pl-live { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+#plane .pl-dot { width: 6px; height: 6px; transform: rotate(45deg); background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+#plane[data-state='lost'] .pl-live { color: #f2a93b; }
+#plane[data-state='lost'] .pl-dot { background: #f2a93b; box-shadow: none; }
 
-#plane .pl-emerg { display: flex; gap: 10px; margin-top: 8px; padding: 6px 12px; background: var(--vermilion); color: #fff; font-size: 12px; }
+#plane .pl-emerg { display: flex; gap: 10px; margin-top: 6px; padding: 5px 10px; background: #6d1d16; color: #fff; }
 
-#plane .pl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 6px; }
-#plane .pl-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
-#plane .pl-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 34px; height: 34px; background: var(--recessed); border: 1px solid var(--divider); color: var(--vermilion); clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px); }
-#plane .pl-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-#plane h2 { overflow: hidden; font-size: 21px; font-weight: 700; line-height: 1.1; letter-spacing: 0.03em; text-overflow: ellipsis; white-space: nowrap; }
-#plane .pl-title p { overflow: hidden; color: var(--gray); font: 400 11px/normal var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+#plane .pl-head { display: flex; align-items: center; gap: 8px; padding: 9px 0 7px 4px; }
+#plane .pl-glyph { flex-shrink: 0; width: 22px; height: 22px; fill: var(--cyan); filter: drop-shadow(0 0 5px rgba(88, 213, 232, 0.5)); transition: transform 0.6s ease; }
+#plane .pl-title { flex: 1; min-width: 0; }
+#plane h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#plane h2 { color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1.05; letter-spacing: 2px; text-shadow: 0 0 10px rgba(88, 213, 232, 0.25); }
+#plane .pl-title p { font-size: 13px; }
 
-#plane button { margin: 0; cursor: pointer; outline: none; color: #fff; font: inherit; -webkit-tap-highlight-color: transparent; }
-#plane button:focus-visible { outline: 1px solid var(--vermilion); outline-offset: -3px; }
-#plane .pl-controls { display: flex; flex-shrink: 0; align-items: center; gap: 6px; }
-#plane .pl-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; background: var(--recessed); border: 1px solid var(--divider); color: var(--gray); clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px); transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease; }
-#plane .pl-btn:hover { background: #1a1a1a; border-color: #3a3a3a; color: #fff; }
-#plane .pl-btn:active { transform: translateY(1px); }
-#plane .pl-chevron { transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+#plane button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#plane button:focus-visible { outline: 1px solid #bff6ff; outline-offset: -2px; }
+#plane .pl-btn { display: grid; flex-shrink: 0; place-items: center; width: 30px; height: 30px; color: var(--faint); }
+#plane .pl-btn:hover { color: var(--ink); }
+#plane .pl-chevron { transition: transform 0.22s ease; }
 #plane[data-min='true'] .pl-chevron { transform: rotate(180deg); }
 
-#plane .pl-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease; }
+#plane .pl-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.24s ease, opacity 0.18s ease; }
 #plane[data-min='true'] .pl-collapse { grid-template-rows: 0fr; opacity: 0; }
 #plane .pl-collapse-inner { min-height: 0; overflow: hidden; }
 
-#plane .pl-telemetry { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--recessed); border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); }
-#plane .pl-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 13px 12px; }
-#plane .pl-cell:not(:last-child) { border-right: 1px solid var(--divider); }
-#plane .pl-lbl, #plane .pl-value, #plane .pl-sub { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-#plane .pl-lbl { color: var(--gray); font-size: 9.5px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
-#plane .pl-value { font-size: 15.5px; font-weight: 700; line-height: 1.2; }
-#plane .pl-sub { min-height: 1.2em; color: var(--sub); font-size: 10px; line-height: 1.2; }
+/* Route: the two airports with the flight's progress between them. */
+#plane .pl-route { padding: 7px 4px 8px; border-top: 1px solid var(--line); }
+#plane .pl-ends { display: flex; align-items: center; gap: 12px; }
+#plane .pl-ends b { color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1; letter-spacing: 1.5px; }
+#plane .pl-leg { position: relative; flex: 1; height: 2px; margin-right: 6px; background: repeating-linear-gradient(90deg, rgba(78, 164, 190, 0.55) 0 4px, transparent 4px 8px); }
+#plane .pl-leg i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--cyan); box-shadow: 0 0 6px rgba(88, 213, 232, 0.8); }
+#plane .pl-leg i::after { content: ''; position: absolute; right: -6px; top: -4px; width: 10px; height: 10px; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%); }
+#plane .pl-cities { display: flex; justify-content: space-between; gap: 12px; }
+#plane .pl-cities span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#plane .pl-times { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; margin-top: 4px; color: var(--faint); font: 500 9px/1.4 var(--mono); white-space: nowrap; }
+#plane .pl-routenote { color: var(--faint); }
+#plane .pl-route:not([data-state='ready']) :is(.pl-ends, .pl-cities, .pl-times) { display: none; }
+#plane .pl-route[data-state='ready'] .pl-routenote { display: none; }
 
-#plane .pl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 4px 4px; }
-#plane .pl-key { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-width: 0; padding: 11px 12px; background: #141414; border: 0; text-align: left; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); transition: background-color 0.12s ease, transform 0.08s ease; }
-#plane .pl-key:hover { background: #1a1a1a; }
-#plane .pl-key:active { background: #121212; transform: translateY(1px); }
-#plane .pl-key-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#plane .pl-key-border { stroke: #343434; transition: stroke 0.14s ease; }
-#plane .pl-key:hover .pl-key-border { stroke: #4c4c4c; }
-#plane .pl-key-tick { stroke: #4d4d4d; transition: stroke 0.14s ease; }
-#plane .pl-key-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-#plane .pl-led { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: #2c2c2c; border: 1px solid #1b1b1b; }
-#plane .pl-key-status { color: var(--gray); font: 600 9px/normal var(--mono); letter-spacing: 0.1em; }
-#plane .pl-key-bottom { position: relative; display: flex; align-items: center; gap: 7px; min-width: 0; }
-#plane .pl-key-icon { flex-shrink: 0; color: var(--gray); transition: color 0.14s ease; }
-#plane .pl-key:hover .pl-key-icon { color: #fff; }
-#plane .pl-key-label { overflow: hidden; font-size: 12px; font-weight: 600; letter-spacing: 0.01em; text-overflow: ellipsis; white-space: nowrap; }
-#plane .pl-key[aria-pressed='true'] :is(.pl-key-border, .pl-key-tick) { stroke: var(--vermilion); }
-#plane .pl-key[aria-pressed='true'] .pl-led { background: var(--vermilion); border-color: var(--vermilion); }
-#plane .pl-key[aria-pressed='true'] :is(.pl-key-status, .pl-key-icon) { color: var(--vermilion); }
+#plane .pl-telemetry { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.7fr); gap: 8px; padding: 7px 4px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#plane .pl-cell { display: flex; flex-direction: column; min-width: 0; }
+#plane .pl-lbl { color: var(--faint); font-size: 12px; white-space: nowrap; }
+#plane .pl-value { color: var(--ink); font-size: 18px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+#plane .pl-sub { overflow: hidden; min-height: 1.25em; color: var(--cyan); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The two switches sit flat on the plate, each over a rule like the bar's wings. */
+#plane .pl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 4px 4px 0; }
+#plane .pl-key { display: flex; flex-direction: column; min-width: 0; color: var(--dim); }
+#plane .pl-key-face { display: flex; align-items: center; justify-content: center; gap: 7px; height: 32px; font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; white-space: nowrap; }
+#plane .pl-key-face svg { flex-shrink: 0; }
+#plane .pl-rule { height: 2px; background: var(--line); }
+#plane .pl-key:hover { color: var(--ink); }
+#plane .pl-key[aria-pressed='true'] { color: #7ef0ff; }
+#plane .pl-key[aria-pressed='true'] .pl-rule { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 
 @keyframes pl-in {
-  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  from { opacity: 0; transform: translateY(10px); }
+}
+/* A narrow tablet has no room beside the bar: the card sits above that side of it. */
+@media (min-width: 768px) and (max-width: 999px) {
+  #plane { bottom: calc(180px * var(--hud-scale, 1) + 20px + env(safe-area-inset-bottom, 0px)); }
+}
+/* A smaller card on smaller tablets gets slightly smaller figures and switches. */
+@media (min-width: 768px) and (max-width: 1150px) {
+  #plane .pl-value { font-size: 16px; }
+  #plane .pl-lbl, #plane .pl-sub { font-size: 11px; }
+  #plane .pl-key-face { gap: 5px; font-size: 11.5px; letter-spacing: 0; }
+  #plane .pl-actions { gap: 10px; }
 }
 @media (max-width: 767px) {
   #plane {
@@ -94,19 +110,14 @@
     right: calc(8px + env(safe-area-inset-right, 0px));
     bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     width: auto;
-    max-width: 472px;
+    max-width: 420px;
     max-height: 80dvh;
     margin-inline: auto;
   }
 }
-@media (max-width: 440px) {
-  #plane { padding: 22px 20px; }
-  #plane .pl-cell { padding: 11px 8px; }
-  #plane .pl-value { font-size: 13.5px; }
-  #plane .pl-sub, #plane .pl-lbl { font-size: 9px; }
-  #plane .pl-actions { gap: 8px; }
-  #plane .pl-key { padding: 10px 9px; }
-  #plane .pl-key-label { font-size: 11px; }
+@media (pointer: coarse) {
+  #plane .pl-btn { width: 36px; height: 36px; }
+  #plane .pl-key-face { height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #plane, #plane * { animation: none !important; transition: none !important; }
