@@ -3,7 +3,7 @@
 // Tilted toward the horizon, MapLibre picks a coarser zoom level for tiles the further they are.
 // While the 3D view has the map flat, tiles beyond the middle of the view are allowed to stay up to
 // DETAIL zoom levels finer than that, on every device. Near tiles are unchanged. It loads more
-// tiles; a device that cannot keep up loses the terrain (see frameWatch in plane-3d-view.ts).
+// tiles.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 
 const DETAIL = 1;

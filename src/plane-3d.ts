@@ -28,7 +28,7 @@ import { createPlane3DHud } from './plane-3d-hud';
 import { createPlaneLayer } from './plane-3d-layer';
 import {
   cameraAltOf, cockpitPlan, COCKPIT_EYE_FRAC, DRONE_DISTANCE, DRONE_YAW_DEG_S, LEVEL, nextView, stepAttitude,
-  type AttitudeState, type ViewId, frameWatch,
+  type AttitudeState, type ViewId,
 } from './plane-3d-view';
 import { lookForElevation, sunPosition, type SunLook } from './sun';
 import { creditHtml, entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest, type ModelEntry } from './plane-3d-models';
@@ -273,9 +273,6 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   let baseDistance = 1;
   // Terrain
   let terrainOn = false;
-  // Set when this device could not keep up with terrain: it then stays flat until the page is reloaded.
-  let tooSlow = false;
-  const frames = frameWatch();
   /** The ground's height under the plane, m, eased; groundReady says it has been measured. */
   let groundM = 0;
   let groundReady = false;
@@ -360,6 +357,12 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     }
   };
 
+  /** Night layers exist only while they show: by day their tiles would be loaded and drawn for nothing. */
+  const syncNight = () => {
+    if (nightOpacity > 0) addNight();
+    else removeNight();
+  };
+
   /** Tint what shows through where far imagery is still loading, so it reads as haze and not as black patches. */
   const paintBackground = (color: string) => {
     try {
@@ -395,7 +398,6 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
 
   /** Lift the ground: elevation tiles as terrain. The imagery brings its own light and shade. */
   const addTerrain = () => {
-    if (tooSlow) return;
     try {
       if (!map.getSource(DEM_SOURCE)) {
         map.addSource(DEM_SOURCE, {
@@ -464,8 +466,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     setImagery(map, imageryFor(sunLook));
     paintBackground(sunLook.fog);
     nightOpacity = nightShare(pos.elevationDeg);
-    addNight();
-    paintNight();
+    syncNight();
     layer.setSun({ azimuthDeg: pos.azimuthDeg, elevationDeg: pos.elevationDeg, color: sunLook.light, power: sunLook.sunPower, ambient: sunLook.ambient });
   };
 
@@ -475,14 +476,6 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     // However a frame goes, the next one is always asked for: one bad frame must not freeze the plane.
     try {
       const dt = lastFrame ? Math.min(MAX_STEP_S, Math.max(0, (now - lastFrame) / 1000)) : 0;
-      if (terrainOn && lastFrame && frames(now, now - lastFrame)) {
-        tooSlow = true;
-        removeTerrain();
-        groundM = 0;
-        groundReady = false;
-        camLift = 0;
-        console.warn('[plane-3d] terrain off: the frame rate was too low');
-      }
       lastFrame = now;
       const still = reducedMotion();
       shown = (drive ? drive(now) : follower.step(now)) ?? shown;
@@ -723,7 +716,6 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     addLayer();
     // Not gated on isStyleLoaded(), which is false while tiles are still arriving. If the style is
     // being swapped for satellite this fails harmlessly, and 'style.load' adds the terrain.
-    frames.reset();
     addTerrain();
     setView('chase', false);
     hud.show();
@@ -813,7 +805,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     paintBackground(sunLook ? sunLook.fog : DAY_FOG);
     addLayer();
     addTerrain();
-    addNight();
+    syncNight();
     // The new style has no credit source; the next frame puts it back.
     creditNow = null;
   });

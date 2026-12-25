@@ -38,6 +38,9 @@ let current: LookName = parseLook(window.location.hash) ?? DEFAULT_LOOK;
 // Satellite and elevation tiles are many and small: fetch more of them at once than the usual 16.
 maplibregl.setMaxParallelImageRequests(32);
 
+// Devices that report little memory keep MapLibre's own, smaller tile cache.
+const roomyMemory = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 4;
+
 const map = new maplibregl.Map({
   container: 'map',
   style: LOOKS[current],
@@ -54,8 +57,10 @@ const map = new maplibregl.Map({
   // there is something to show while the sharp ones arrive.
   cancelPendingTileRequestsWhileZooming: false,
   // Keep more tiles already seen, so looking back in the 3D view doesn't load and sharpen them
-  // again. Costs memory, so devices that report little of it keep MapLibre's own limit.
-  maxTileCacheSize: ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 4 ? 600 : undefined,
+  // again. Costs memory. The cache is sized as the tiles in view times the zoom levels, capped at
+  // maxTileCacheSize, so both are needed.
+  maxTileCacheZoomLevels: roomyMemory ? 12 : undefined,
+  maxTileCacheSize: roomyMemory ? 600 : undefined,
 });
 map.touchZoomRotate.disableRotation();
 // The visual filters (FLIR, NVG, CRT, Noir, Anime) draw over the map's own canvas, after every map frame.
