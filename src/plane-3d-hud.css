@@ -175,7 +175,7 @@
 }
 
 /* View buttons: a cap for the bar's voice core. The plate is an SVG (plane-3d-hud.ts) drawn 440 by
-   84 and scaled down with the rest. The chosen camera sits on a lit, cut-corner key. */
+   84 and scaled down with the rest. The choices sit flat on the plate, with no boxes of their own. */
 .p3d-views {
   position: absolute;
   bottom: var(--views-bottom);
@@ -206,10 +206,8 @@
   pointer-events: none;
 }
 .p3d-views button {
-  --cut: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
   appearance: none;
   position: relative;
-  z-index: 0;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -228,15 +226,6 @@
   -webkit-tap-highlight-color: transparent;
   transition: color 0.2s ease;
 }
-/* The key: an edge colour with the face laid 1px inside it. */
-.p3d-views button::before, .p3d-views button::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  clip-path: var(--cut);
-}
-.p3d-views button::before { inset: 0; background: rgba(78, 164, 190, 0.28); }
-.p3d-views button::after { inset: 1px; background: rgba(8, 24, 33, 0.9); }
 .p3d-views button svg {
   flex-shrink: 0;
   width: 20px;
@@ -247,17 +236,37 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.p3d-views button[data-view][aria-pressed='true'] { color: #f0feff; text-shadow: 0 0 8px rgba(88, 213, 232, 0.7); }
-.p3d-views button[data-view][aria-pressed='true']::before { background: #7ef0ff; }
-.p3d-views button[data-view][aria-pressed='true']::after { background: linear-gradient(180deg, #14404f, #1f6478); box-shadow: inset 0 -3px 0 #7ef0ff; }
-/* The display switch: set apart, with a lamp that is lit while the display is on. */
+/* The chosen camera is lit, with a short strip under it like the deck's. */
+.p3d-views button[data-view][aria-pressed='true'] { color: #f0feff; text-shadow: 0 0 8px rgba(88, 213, 232, 0.8); }
+.p3d-views button[data-view][aria-pressed='true'] svg { filter: drop-shadow(0 0 4px #58d5e8); }
+.p3d-views button[data-view][aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 26px;
+  height: 2px;
+  margin-left: -13px;
+  background: #7ef0ff;
+  box-shadow: 0 0 6px #58d5e8;
+}
+/* The display switch: set apart by a slanted rule, with a lamp that is lit while the display is on. */
+.p3d-views button[data-act]::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 9px;
+  width: 1px;
+  height: 24px;
+  background: rgba(78, 164, 190, 0.45);
+  transform: skewX(-24deg);
+}
 .p3d-views button[data-act] { flex: 0 0 62px; margin-left: 10px; gap: 8px; }
 .p3d-views button[data-act] i { width: 8px; height: 8px; margin-top: 4px; transform: rotate(45deg); background: rgba(78, 164, 190, 0.3); }
 .p3d-views button[data-act][aria-pressed='true'] { color: #eef8fb; }
 .p3d-views button[data-act][aria-pressed='true'] i { background: #7ef0ff; box-shadow: 0 0 8px #58d5e8; }
 @media (hover: hover) {
   .p3d-views button:hover { color: #eef8fb; }
-  .p3d-views button:hover::before { background: #58d5e8; }
 }
 .p3d-views button:active { color: #7ef0ff; }
 .p3d-views button:focus-visible { outline: 1px solid #bff6ff; outline-offset: 2px; }
