@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MercatorCoordinate, type CustomLayerInterface, type Map } from 'maplibre-gl';
+import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput } from 'maplibre-gl';
 
 export interface NavalViewOptions {
   longitude: number;
@@ -12,7 +12,6 @@ export interface NavalViewOptions {
 /** Decorative, unarmed 3D vessel overlay. Call map.addLayer(createNavalView(options)). */
 export function createNavalView(options: NavalViewOptions): CustomLayerInterface {
   let renderer: THREE.WebGLRenderer;
-  let map: Map;
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
   const vessel = new THREE.Group();
@@ -56,17 +55,18 @@ export function createNavalView(options: NavalViewOptions): CustomLayerInterface
     id: options.id ?? 'naval-view',
     type: 'custom',
     renderingMode: '3d',
-    onAdd(mapInstance, gl) {
-      map = mapInstance;
+    onAdd(map, gl) {
       renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
       renderer.autoClear = false;
     },
-    render(_gl, matrix) {
-      const projection = new THREE.Matrix4().fromArray(matrix);
+    render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: CustomRenderMethodInput) {
+      const projection = new THREE.Matrix4().fromArray(args.defaultProjectionData.fallbackMatrix);
       const transform = new THREE.Matrix4()
         .makeTranslation(origin.x, origin.y, origin.z)
         .scale(new THREE.Vector3(scale, -scale, scale));
-      camera.projectionMatrix = projection.multiply(transform);
+      const upright = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+      camera.projectionMatrix = projection.multiply(transform).multiply(upright);
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       renderer.resetState();
       renderer.render(scene, camera);
     },
