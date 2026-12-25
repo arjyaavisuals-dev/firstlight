@@ -14,7 +14,6 @@ import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
 import { addClouds } from './clouds';
 import { addFarTiles } from './far-tiles';
-import { addFrameGovernor } from './frame-governor';
 import { addMission } from './mission';
 import { addPlanes } from './planes';
 import { addPressure } from './pressure';
@@ -107,10 +106,8 @@ addCameraTags(map);
 // Live Muni, San Francisco only, with its own panel on the right.
 addMuni(map);
 addMission(planes3d);
-// The distant ground in the 3D view: softer, and loaded further out.
+// The distant ground in the 3D view: blurrier far out, to load and draw less.
 addFarTiles(map, plane3DIsFlat);
-// Lower resolution in the 3D view on devices that cannot keep up.
-addFrameGovernor(map, plane3DIsFlat);
 
 // A new style comes in flat: make it a globe again (the 3D view keeps the map flat while it is open).
 map.on('style.load', () => map.setProjection({ type: plane3DIsFlat() ? 'mercator' : 'globe' }));
