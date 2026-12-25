@@ -4,7 +4,6 @@
 // planes.ts calls update() with fresh numbers.
 import './plane-panel.css';
 import './plane-panel-min.css';
-import { createBanner } from './plane-3d-banner';
 import { findPhoto } from './plane-photo';
 
 export type PlaneView = {
@@ -284,10 +283,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     loadPhoto();
   }
 
-  const banner = createBanner();
-
   function setView3d(on: boolean): void {
-    banner.show(on);
     view3d.setAttribute('aria-pressed', String(on));
     text('view3dlabel', on ? 'In 3D view' : '3D view');
     node('hint3d').hidden = !on;
@@ -386,20 +382,6 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       text('arr', '');
       text('routenote', r === 'loading' ? 'Looking up the route…' : 'Route not available for this flight');
     }
-
-    const way = r && typeof r === 'object' ? r : null;
-    banner.update({
-      flight: title,
-      aircraft: name,
-      route: way && {
-        from: `${way.from.city || way.from.name} (${way.from.code})`,
-        to: `${way.to.city || way.to.name} (${way.to.code})`,
-        progress: way.progress,
-        km: way.km,
-        arrival: way.arrival,
-      },
-      note: v.lost ? 'Signal lost' : r === 'loading' ? 'Looking up the route…' : 'Route not available for this flight',
-    });
 
     // Links only change when the aircraft does.
     const key = `${v.callsign}|${hex}`;
