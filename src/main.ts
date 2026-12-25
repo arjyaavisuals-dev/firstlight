@@ -23,6 +23,7 @@ import { plane3DIsFlat } from './plane-3d';
 import { addRain } from './rain';
 import { addShips } from './ships';
 import { addSolar } from './solar';
+import { addSatellites } from './satellites/satellites';
 import { addBases, addFuds } from './sites';
 import { addIss } from './iss';
 import { addImagery } from './imagery';
@@ -101,6 +102,8 @@ addWeather(map);
 addBases(map);
 addFuds(map);
 addIss(map);
+// Live satellites, drawn over the points below them.
+addSatellites(map);
 // Recent Sentinel-2 and Landsat pictures of an area the viewer picks.
 addImagery(map);
 addCyclones(map);

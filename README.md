@@ -21,14 +21,14 @@ First Light (shown on screen as **God's Eye View**) is a full-screen 3D globe th
 | Area | What you get |
 | --- | --- |
 | Air | Live aircraft, flight routes, a 3D chase view and an escort mission |
-| Sea and space | Live ships, the International Space Station, satellite pass times and recent satellite imagery |
+| Sea and space | Live ships, the International Space Station, live satellites, satellite pass times and recent satellite imagery |
 | Weather | Wind, temperature, pressure, rain, clouds, cyclones, GFS model layers and US radar |
 | Ground | Traffic cameras, military and former defense sites, world radio, San Francisco Muni |
 | Display | Dark, White and Satellite looks, plus Thermal, NVG, CRT, Noir and Anime filters |
 
 ## Contents
 
-[Looks](#looks) · [Planes](#planes) · [Temperature](#temperature) · [Pressure](#pressure) · [Rain](#rain) · [Clouds](#clouds) · [Weather](#weather) · [Traffic cameras](#traffic-cameras) · [Recent imagery](#recent-imagery) · [Run it](#run-it) · [Project structure](#project-structure) · [Credits](#credits)
+[Looks](#looks) · [Planes](#planes) · [Temperature](#temperature) · [Pressure](#pressure) · [Rain](#rain) · [Clouds](#clouds) · [Weather](#weather) · [Traffic cameras](#traffic-cameras) · [Recent imagery](#recent-imagery) · [Satellites](#satellites) · [Run it](#run-it) · [Project structure](#project-structure) · [Credits](#credits)
 
 ## Controls
 
@@ -228,6 +228,18 @@ last 30, or 90 when none of those is clear, with cloud cover for the whole scene
 Pick a day to lay it over the globe. The browser asks NASA itself, so this works
 under `npm run dev`. Ported from God's Eye View (MIT License) to MapLibre; its
 10 m Sentinel-2 mode is not included.
+
+## Satellites
+
+Live satellites from CelesTrak, and classified ones tracked by amateur observers
+(Mike McCants' SeeSat-L element sets). Turn on the **Satellites** row in the Data
+layers panel. Each dot is the point on the ground directly below a satellite. The
+panel filters by class (Stations, Imaging, Navigation, Telecom, Starlink, Probes,
+Debris, Classified); Starlink is off until you switch it on. Click a dot for its
+owner, operator, purpose, height and speed. Operators and purposes are from the UCS
+Satellite Database (release 5-1-2023). The data comes through `api/_satellites.ts`
+(served by `api/explore.ts`), so the layer needs the Vercel deployment or
+`vercel dev`. Ported from God's Eye View (MIT License).
 
 ## Run it
 
