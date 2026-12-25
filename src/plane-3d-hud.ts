@@ -1,8 +1,9 @@
-// The extras on top of the 3D view: buttons for the camera views, a small glass-cockpit panel
-// (attitude, speed, altitude, climb rate, heading, height above ground), the glare of the sun
-// when it is in front of the camera, and a light vignette.
+// The head-up display over the 3D view: a compass along the top, speed and altitude rails at the
+// sides, a pitch ladder and flight-path marker round the plane, camera view buttons and the glare
+// of the sun.
 //
-// plane-3d.ts hands it the numbers every frame; it only draws them.
+// plane-3d.ts hands it the numbers every frame; it only draws them. Moving parts move by transform
+// or background position, with no blur, to stay cheap.
 import './plane-3d-hud.css';
 import { sunScreenPos, VIEWS, type ViewId } from './plane-3d-view';
 
@@ -36,33 +37,61 @@ export interface Plane3DHud {
 
 const FT_PER_M = 3.28084;
 const FPM_PER_MS = 196.85;
-/** Viewbox units the attitude indicator moves per degree of pitch. */
-const PITCH_UNITS_PER_DEG = 2.4;
-const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const KT_TO_MS = 1852 / 3600;
+/** Ladder units per degree of pitch. */
+const LADDER = 9;
+/** Compass pixels per degree. */
+const COMPASS = 4;
 const TEXT_EVERY_MS = 70;
 const TOAST_MS = 1800;
+/** Descending below this height above the ground raises the warning, ft. */
+const LOW_FT = 1000;
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const int = (n: number) => Math.round(n).toLocaleString('en-US');
+const NAMES: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
 
-function ladder(): string {
+function compass(): string {
   let out = '';
-  for (const d of [-20, -15, -10, -5, 5, 10, 15, 20]) {
-    const y = -d * PITCH_UNITS_PER_DEG;
-    const w = d % 10 === 0 ? 20 : 11;
-    out += `<path d="M${-w} ${y}H${w}" stroke="#fff" stroke-width="1.2" opacity=".85"/>`;
-    if (d % 10 === 0) out += `<text x="${w + 4}" y="${y + 3}" fill="#fff" font-size="8" opacity=".85">${Math.abs(d)}</text>`;
+  // Runs past both ends of the circle so the strip never shows a gap.
+  for (let d = -60; d <= 420; d += 10) {
+    const v = (d + 360) % 360;
+    const label = d % 30 === 0 ? (NAMES[v] ?? String(v / 10).padStart(2, '0')) : '';
+    out += `<i style="left:${d * COMPASS}px" data-major="${d % 30 === 0}">${label}</i>`;
   }
   return out;
 }
 
-function bankTicks(): string {
-  return [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]
-    .map(a => `<path d="M0 -66V${a % 30 === 0 ? -74 : -71}" transform="rotate(${a})" stroke="#fff" stroke-width="1.4" opacity=".8"/>`)
-    .join('');
+function ladder(): string {
+  let out = '';
+  for (let d = -30; d <= 30; d += 5) {
+    const y = -d * LADDER;
+    if (d === 0) {
+      out += '<path d="M-260 0H-90M90 0H260"/>';
+      continue;
+    }
+    const tip = d > 0 ? 7 : -7;
+    const dash = d < 0 ? ' stroke-dasharray="9 6"' : '';
+    out += `<path${dash} d="M-150 ${y}H-90M90 ${y}H150"/><path d="M-90 ${y}v${tip}M90 ${y}v${tip}"/>`;
+    out += `<text x="-158" y="${y + 4}" text-anchor="end">${d}</text><text x="158" y="${y + 4}">${d}</text>`;
+  }
+  return out;
 }
 
+const rail = (side: 'l' | 'r', name: string, key: string, sub: string) => `
+  <div class="hud-rail hud-${side}">
+    <div class="hud-ticks" data-k="${key}Ticks"></div>
+    <div class="hud-read"><span>${name}</span><b data-k="${key}">—</b><small data-k="${sub}"></small></div>
+  </div>`;
+
 export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane3DHud {
+  if (!document.getElementById('p3d-font')) {
+    const font = document.createElement('link');
+    font.id = 'p3d-font';
+    font.rel = 'stylesheet';
+    font.href = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap';
+    document.head.append(font);
+  }
   const root = document.createElement('div');
   root.id = 'p3d';
   root.hidden = true;
@@ -70,43 +99,30 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
   root.innerHTML = `
     <div class="p3d-vignette"></div>
     <div class="p3d-sun" data-k="sun"></div>
+    <div class="hud" aria-hidden="true">
+      <div class="hud-compass"><div class="hud-strip" data-k="strip">${compass()}</div></div>
+      <div class="hud-hdg" data-k="hdg">—</div>
+      <svg class="hud-att" viewBox="-260 -180 520 360">
+        <g data-k="roll"><g class="hud-ladder" data-k="ladder">${ladder()}</g></g>
+        <g class="hud-fpm" data-k="fpm"><circle r="9"/><path d="M-9 0h-16M9 0h16M0-9v-10"/></g>
+      </svg>
+      ${rail('l', 'Ground speed, kt', 'spd', 'spd2')}
+      ${rail('r', 'Altitude, ft', 'alt', 'vs')}
+      <div class="hud-foot"><span data-k="agl"></span><strong data-k="warn" hidden>Low altitude</strong></div>
+    </div>
     <nav class="p3d-views" aria-label="Camera view">
       ${VIEWS.map(v => `<button type="button" data-view="${v.id}" aria-pressed="false">${v.label}</button>`).join('')}
-      <span class="p3d-sep" aria-hidden="true"></span>
-      <button type="button" data-act="instruments" aria-pressed="true" title="Instruments (H)">Panel</button>
+      <button type="button" data-act="instruments" aria-pressed="true" title="Show or hide the display (H)">HUD</button>
     </nav>
-    <p class="p3d-toast" data-k="toast" role="status"></p>
-    <div class="p3d-pfd" aria-hidden="true">
-      <div class="p3d-tape"><span>GS kt</span><b data-k="spd">—</b><small data-k="spd2"></small></div>
-      <svg class="p3d-adi" viewBox="-80 -80 160 160">
-        <defs><clipPath id="p3d-adi-clip"><circle r="66"/></clipPath></defs>
-        <g clip-path="url(#p3d-adi-clip)">
-          <g data-k="horizon">
-            <rect x="-300" y="-600" width="600" height="600" fill="#3b78c4"/>
-            <rect x="-300" y="0" width="600" height="600" fill="#7a5a3a"/>
-            <path d="M-300 0H300" stroke="#fff" stroke-width="1.6"/>
-            ${ladder()}
-          </g>
-        </g>
-        <circle r="66" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/>
-        ${bankTicks()}
-        <g data-k="roll"><path d="M0 -64 l-6 10 h12z" fill="#ffb020"/></g>
-        <path d="M-30 0h19l7 7M30 0h-19l-7 7" fill="none" stroke="#ffb020" stroke-width="3" stroke-linejoin="round"/>
-        <circle r="2.4" fill="#ffb020"/>
-      </svg>
-      <div class="p3d-tape"><span>ALT ft</span><b data-k="alt">—</b><small data-k="vs"></small></div>
-      <div class="p3d-hdg"><i>HDG</i><span data-k="hdg">—</span><i data-k="agl"></i></div>
-      <div class="p3d-keys">V view · H panel · drag to look</div>
-    </div>`;
+    <p class="p3d-toast" data-k="toast" role="status"></p>`;
   document.body.append(root);
 
-  const q: Record<string, Element> = {};
-  root.querySelectorAll('[data-k]').forEach(n => {
-    q[n.getAttribute('data-k') ?? ''] = n;
+  const q: Record<string, HTMLElement | SVGElement> = {};
+  root.querySelectorAll<HTMLElement>('[data-k]').forEach(n => {
+    q[n.dataset.k!] = n;
   });
   const put = (k: string, v: string) => {
-    const n = q[k];
-    if (n && n.textContent !== v) n.textContent = v;
+    if (q[k].textContent !== v) q[k].textContent = v;
   };
   const sun = q.sun as HTMLElement;
   const toast = q.toast as HTMLElement;
@@ -144,7 +160,7 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
       return;
     }
     const edge = Math.max(Math.abs(p.x), Math.abs(p.y));
-    const strength = clamp01((d.sunElevationDeg + 1.5) / 9) * clamp01(1 - (edge - 1.1) / 1.4) * clamp01((p.z - 0.05) / 0.2);
+    const strength = clamp((d.sunElevationDeg + 1.5) / 9, 0, 1) * clamp(1 - (edge - 1.1) / 1.4, 0, 1) * clamp((p.z - 0.05) / 0.2, 0, 1);
     sun.style.transform = `translate3d(${((p.x + 1) / 2) * w}px, ${((1 - p.y) / 2) * h}px, 0) translate(-50%, -50%)`;
     sun.style.opacity = strength.toFixed(3);
     // Low sun is orange.
@@ -167,8 +183,7 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
     setView(id, announce = true) {
       for (const b of viewButtons) b.setAttribute('aria-pressed', String(b.dataset.view === id));
       if (!announce) return;
-      const label = VIEWS.find(v => v.id === id)?.label ?? id;
-      toast.textContent = `${label} view`;
+      toast.textContent = `${VIEWS.find(v => v.id === id)?.label ?? id} view`;
       toast.dataset.on = 'true';
       window.clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => {
@@ -178,10 +193,18 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
     update(d) {
       glare(d);
       if (!panelOn) return;
-      // The horizon moves with every frame; the numbers only need to change a few times a second.
-      const pitchShift = Math.max(-40, Math.min(40, d.pitchDeg)) * PITCH_UNITS_PER_DEG;
-      q.horizon?.setAttribute('transform', `rotate(${(-d.rollDeg).toFixed(2)}) translate(0 ${pitchShift.toFixed(2)})`);
-      q.roll?.setAttribute('transform', `rotate(${(-d.rollDeg).toFixed(2)})`);
+      const hdg = ((d.headingDeg % 360) + 360) % 360;
+      q.strip.style.transform = `translateX(${(-hdg * COMPASS).toFixed(1)}px)`;
+      q.roll.setAttribute('transform', `rotate(${(-d.rollDeg).toFixed(2)})`);
+      q.ladder.setAttribute('transform', `translate(0 ${(clamp(d.pitchDeg, -30, 30) * LADDER).toFixed(1)})`);
+      // Where the plane is really going: the climb angle against where the nose points.
+      const speed = (d.speedKt ?? 0) * KT_TO_MS;
+      const path = speed > 30 ? (Math.atan2(d.vsMs, speed) * 180) / Math.PI : d.pitchDeg;
+      q.fpm.setAttribute('transform', `translate(0 ${(clamp(d.pitchDeg - path, -15, 15) * LADDER).toFixed(1)})`);
+      // The rail ticks run with the value: 10 px for each 5 kt or 100 ft.
+      q.spdTicks.style.backgroundPositionY = `${((d.speedKt ?? 0) * 2).toFixed(1)}px`;
+      q.altTicks.style.backgroundPositionY = `${(d.altM * FT_PER_M * 0.1).toFixed(1)}px`;
+
       const now = performance.now();
       if (now - lastText < TEXT_EVERY_MS) return;
       lastText = now;
@@ -190,9 +213,9 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
       put('alt', d.onGround ? 'GND' : int(d.altM * FT_PER_M));
       const vs = d.vsMs * FPM_PER_MS;
       put('vs', d.onGround ? '' : `${vs > 50 ? '▲' : vs < -50 ? '▼' : '='} ${int(Math.abs(vs))} fpm`);
-      const hdg = ((Math.round(d.headingDeg) % 360) + 360) % 360;
-      put('hdg', `${String(hdg).padStart(3, '0')}° ${POINTS[Math.round(hdg / 45) % 8]}`);
-      put('agl', d.aglM === null || d.onGround ? '' : `AGL ${int(d.aglM * FT_PER_M)} ft`);
+      put('hdg', `${String(Math.round(hdg) % 360).padStart(3, '0')}°`);
+      put('agl', d.aglM === null || d.onGround ? '' : `${int(d.aglM * FT_PER_M)} ft above ground`);
+      q.warn.toggleAttribute('hidden', !(d.aglM !== null && !d.onGround && d.aglM * FT_PER_M < LOW_FT && vs < -300));
     },
   };
 }
