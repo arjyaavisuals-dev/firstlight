@@ -1,10 +1,7 @@
 // The panel for a clicked aircraft: who it is, where it is and how it is flying.
-// Modelled on Aegis Martin's aircraft card, without the 3D and cockpit views, and dressed
-// like the traffic camera panel. It only draws what planes.ts hands it; every second
-// planes.ts calls update() with fresh numbers.
+// A chamfered instrument card: identity, three flight figures and two toggle keys. It only draws
+// what planes.ts hands it; every second planes.ts calls update() with fresh numbers.
 import './plane-panel.css';
-import './plane-panel-min.css';
-import { findPhoto } from './plane-photo';
 
 export type PlaneView = {
   callsign: string;
@@ -76,7 +73,6 @@ const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'S
 const compass = (deg: number) => POINTS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
 
 const int = (n: number) => Math.round(n).toLocaleString('en-US');
-const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
 function ago(s: number): string {
   if (s < 90) return `${Math.round(s)} s`;
@@ -84,18 +80,60 @@ function ago(s: number): string {
   return `${Math.round(s / 3600)} h`;
 }
 
-/** The same airliner outline the map draws, nose up, in a 100-unit box. */
-const GLYPH =
-  'M0,-42 C 3.8,-40 4.6,-34 4.6,-26 L 4.6,-14 L 32,4 L 34,6 L 34,10 L 31.4,9.2 L 4.6,2.4 ' +
-  'L 4.2,20 L 14,28 L 14,32 L 0,28.6 L -14,32 L -14,28 L -4.2,20 ' +
-  'L -4.6,2.4 L -31.4,9.2 L -34,10 L -34,6 L -32,4 L -4.6,-14 L -4.6,-26 C -4.6,-34 -3.8,-40 0,-42 Z';
+const SHELL =
+  'M18,2 L116,2 L126,11 L334,11 L344,2 L442,2 L458,18 L458,84 L452,90 L452,194 L458,200 ' +
+  'L458,266 L442,282 L344,282 L334,273 L126,273 L116,282 L18,282 L2,266 L2,200 L8,194 L8,90 L2,84 L2,18 Z';
 
-function clock(ms: number | null): string {
-  if (ms === null || !Number.isFinite(ms)) return '—';
-  return new Date(ms).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' });
-}
+const FRAME = `
+  <svg class="pl-frame" viewBox="0 0 460 284" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${SHELL}" fill="#101010"/>
+    <path d="${SHELL} M22,12 L12,22 L12,262 L22,272 L110,272 L120,263 L340,263 L350,272 L438,272 L448,262 L448,22 L438,12 L350,12 L340,21 L120,21 L110,12 Z" fill="#151515" fill-rule="evenodd"/>
+    <path d="${SHELL}" fill="none" stroke="#3a3a3a" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <path d="M22,12 L110,12 L120,21 L340,21 L350,12 L438,12 L448,22 L448,262 L438,272 L350,272 L340,263 L120,263 L110,272 L22,272 L12,262 L12,22 Z" fill="none" stroke="#242424" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <g fill="none" stroke="#E04F26" stroke-width="1.5" vector-effect="non-scaling-stroke">
+      <polyline points="2,34 2,18 18,2 34,2"/>
+      <polyline points="426,2 442,2 458,18 458,34"/>
+      <polyline points="2,250 2,266 18,282 34,282"/>
+      <polyline points="426,282 442,282 458,266 458,250"/>
+      <line x1="186" y1="11" x2="274" y2="11"/>
+      <line x1="186" y1="273" x2="274" y2="273"/>
+      <line x1="8" y1="126" x2="8" y2="158"/>
+      <line x1="452" y1="126" x2="452" y2="158"/>
+    </g>
+    <g stroke="#555555" stroke-width="1" vector-effect="non-scaling-stroke" fill="none">
+      <path d="M19,26 H27 M23,22 V30"/>
+      <path d="M433,26 H441 M437,22 V30"/>
+      <path d="M20,256 V264 H28"/>
+      <path d="M440,256 V264 H432"/>
+    </g>
+  </svg>`;
 
-const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>';
+const KEY_FRAME = `
+  <svg class="pl-key-frame" viewBox="0 0 200 62" preserveAspectRatio="none" aria-hidden="true">
+    <polygon class="pl-key-border" points="8,1 192,1 199,8 199,54 192,61 8,61 1,54 1,8" fill="none" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <g class="pl-key-tick" stroke-width="1.2" vector-effect="non-scaling-stroke">
+      <line x1="14" y1="1" x2="24" y2="1"/>
+      <line x1="176" y1="61" x2="186" y2="61"/>
+      <line x1="1" y1="14" x2="1" y2="22"/>
+      <line x1="199" y1="40" x2="199" y2="48"/>
+    </g>
+  </svg>`;
+
+const toggleKey = (act: string, label: string, icon: string) => `
+  <button type="button" class="pl-key" data-act="${act}" aria-pressed="false">
+    ${KEY_FRAME}
+    <span class="pl-key-top"><span class="pl-led" aria-hidden="true"></span><span class="pl-key-status" data-k="${act}status">OFF</span></span>
+    <span class="pl-key-bottom">
+      <svg class="pl-key-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
+      <span class="pl-key-label">${label}</span>
+    </span>
+  </button>`;
+
+const TRACK_ICON =
+  '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>' +
+  '<line x1="12" y1="2" x2="12" y2="5.5"/><line x1="12" y1="18.5" x2="12" y2="22"/>' +
+  '<line x1="2" y1="12" x2="5.5" y2="12"/><line x1="18.5" y1="12" x2="22" y2="12"/>';
+const VIEW3D_ICON = '<path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/><path d="M3 7l9 5 9-5"/><path d="M12 12v10"/>';
 
 export function createPlanePanel(handlers: { close: () => void; track: (on: boolean) => void; view3d: (on: boolean) => void }) {
   const el = document.createElement('aside');
@@ -103,107 +141,46 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   el.hidden = true;
   el.setAttribute('role', 'dialog');
   el.innerHTML = `
-    <div class="pl-fill"><div class="pl-frame"><div class="pl-body">
-    <p class="pl-tab" aria-hidden="true">FLIGHT // 02</p>
-    <div class="pl-emerg" role="alert" hidden><b data-k="emcode"></b><span data-k="emtext"></span></div>
-    <header class="pl-head">
-      <svg class="pl-glyph" viewBox="-50 -50 100 100" aria-hidden="true"><path d="${GLYPH}"/></svg>
-      <div class="pl-title">
-        <h2 data-k="call"></h2>
-        <p data-k="model"></p>
+    ${FRAME}
+    <div class="pl-content">
+      <div class="pl-micro">
+        <span>FLIGHT // 02</span>
+        <span class="pl-live"><span class="pl-dot" aria-hidden="true"></span><span data-k="fresh">LIVE</span></span>
       </div>
-      <button type="button" data-act="min" aria-label="Minimize panel" aria-expanded="true" title="Minimize" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-      <button type="button" data-act="close" aria-label="Close aircraft" title="Close (Esc)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </header>
-    <figure class="pl-photo" hidden>
-      <a target="_blank" rel="noopener"><img alt="Photo of this aircraft" /></a>
-      <figcaption></figcaption>
-    </figure>
-    <div class="pl-tags">
-      <span class="pl-chip"><i aria-hidden="true"></i><span data-k="cat"></span></span>
-      <span class="pl-chip pl-phase" data-k="phase"></span>
-      <span class="pl-fresh" data-k="fresh"></span>
-    </div>
-    <section class="pl-route" aria-label="Route" hidden>
-      <div class="pl-ends">
-        <div>
-          <span class="pl-lbl">From</span>
-          <b data-k="from"></b>
-          <small data-k="fromcity"></small>
+      <div class="pl-emerg" role="alert" hidden><b data-k="emcode"></b><span data-k="emtext"></span></div>
+      <header class="pl-head">
+        <div class="pl-identity">
+          <div class="pl-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" transform="rotate(45 12 12)"/></svg>
+          </div>
+          <div class="pl-title">
+            <h2 data-k="call"></h2>
+            <p data-k="model"></p>
+          </div>
         </div>
-        <svg class="pl-leg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 6l6 6-6 6"/></svg>
-        <div class="pl-to">
-          <span class="pl-lbl">To</span>
-          <b data-k="to"></b>
-          <small data-k="tocity"></small>
-        </div>
-      </div>
-      <span class="pl-bar"><i data-k="routebar"></i></span>
-      <div class="pl-times">
-        <span data-k="dep"></span>
-        <span data-k="routepct"></span>
-        <span data-k="arr"></span>
-      </div>
-      <p class="pl-routenote" data-k="routenote"></p>
-    </section>
-    <section class="pl-main" aria-label="Flight data">
-      <div class="pl-stat">
-        <span class="pl-lbl">Altitude</span>
-        <b data-k="alt"></b>
-        <small data-k="alt2"></small>
-        <span class="pl-bar"><i data-k="altbar"></i></span>
-      </div>
-      <div class="pl-stat">
-        <span class="pl-lbl">Ground speed</span>
-        <b data-k="spd"></b>
-        <small data-k="spd2"></small>
-        <span class="pl-bar"><i data-k="spdbar"></i></span>
-      </div>
-      <div class="pl-stat">
-        <span class="pl-lbl">Heading</span>
-        <b data-k="hdg"></b>
-        <small data-k="hdg2"></small>
-        <span class="pl-bar pl-ticks" aria-hidden="true"><i data-k="hdgbar"></i></span>
-      </div>
-    </section>
-    <dl class="pl-grid">
-      <div><dt>Registration</dt><dd data-k="reg"></dd></div>
-      <div><dt>Type code</dt><dd data-k="type"></dd></div>
-      <div><dt>Squawk</dt><dd data-k="sq"></dd></div>
-      <div><dt>Operator code</dt><dd data-k="op"></dd></div>
-      <div class="pl-hex">
-        <dt>ICAO24 address</dt>
-        <dd><span data-k="hex"></span>
-          <button type="button" data-act="copy" aria-label="Copy ICAO24 address" title="Copy">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>
+        <div class="pl-controls">
+          <button type="button" class="pl-btn" data-act="min" aria-label="Collapse or expand telemetry" aria-expanded="true" title="Collapse / Expand">
+            <svg class="pl-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
           </button>
-        </dd>
+          <button type="button" class="pl-btn" data-act="close" aria-label="Close aircraft" title="Close (Esc)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+          </button>
+        </div>
+      </header>
+      <div class="pl-collapse">
+        <div class="pl-collapse-inner">
+          <div class="pl-telemetry">
+            <div class="pl-cell"><span class="pl-lbl">Altitude</span><span class="pl-value" data-k="alt"></span><span class="pl-sub" data-k="alt2"></span></div>
+            <div class="pl-cell"><span class="pl-lbl">Ground speed</span><span class="pl-value" data-k="spd"></span><span class="pl-sub" data-k="spd2"></span></div>
+            <div class="pl-cell"><span class="pl-lbl">Heading</span><span class="pl-value" data-k="hdg"></span><span class="pl-sub" data-k="hdg2"></span></div>
+          </div>
+          <div class="pl-actions">
+            ${toggleKey('track', 'Track aircraft', TRACK_ICON)}
+            ${toggleKey('view3d', 'In 3D view', VIEW3D_ICON)}
+          </div>
+        </div>
       </div>
-      <div class="pl-wide"><dt>Position</dt><dd data-k="pos"></dd></div>
-    </dl>
-    <div class="pl-actions">
-      <div class="pl-modes">
-        <button type="button" class="pl-track" data-act="track" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
-          <span data-k="tracklabel">Track aircraft</span>
-        </button>
-        <button type="button" class="pl-track" data-act="view3d" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
-          <span data-k="view3dlabel">3D view</span>
-        </button>
-      </div>
-      <p class="pl-hint" data-k="hint3d" hidden>Drag to turn, pinch or scroll to zoom. Esc leaves.</p>
-      <nav class="pl-links" aria-label="Open elsewhere">
-        <a data-link="fa" target="_blank" rel="noopener noreferrer">FlightAware ${ARROW}</a>
-        <a data-link="adsb" target="_blank" rel="noopener noreferrer">ADS-B Exchange ${ARROW}</a>
-        <a data-link="ps" target="_blank" rel="noopener noreferrer">Planespotters ${ARROW}</a>
-      </nav>
-    </div>
-    </div></div></div>`;
+    </div>`;
   document.body.append(el);
 
   const node = (k: string) => el.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
@@ -211,42 +188,11 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     const n = node(k);
     if (n.textContent !== v) n.textContent = v;
   };
-  const glyph = el.querySelector<SVGElement>('.pl-glyph')!;
   const emerg = el.querySelector<HTMLElement>('.pl-emerg')!;
-  const routeBox = el.querySelector<HTMLElement>('.pl-route')!;
   const track = el.querySelector<HTMLButtonElement>('[data-act="track"]')!;
   const view3d = el.querySelector<HTMLButtonElement>('[data-act="view3d"]')!;
   const minimize = el.querySelector<HTMLButtonElement>('[data-act="min"]')!;
-  const copy = el.querySelector<HTMLButtonElement>('[data-act="copy"]')!;
-  const link = (k: string) => el.querySelector<HTMLAnchorElement>(`[data-link="${k}"]`)!;
-
-  let shown = '';
-  let hex = '';
-  let copyTimer = 0;
-
-  const photo = el.querySelector<HTMLElement>('.pl-photo')!;
-  const photoImg = photo.querySelector('img')!;
-  let photoHex = '';
-  // A picture that will not load takes its space away.
-  photoImg.addEventListener('error', () => {
-    photo.hidden = true;
-  });
-
-  /** Ask for the aircraft's photo only once the card is open: the small card has none. */
-  const loadPhoto = () => {
-    if (el.dataset.min === 'true' || !hex || hex === photoHex) return;
-    const mine = (photoHex = hex);
-    photo.hidden = true;
-    photoImg.removeAttribute('src');
-    void findPhoto(mine).then(found => {
-      // Not found, or another plane has been chosen since.
-      if (!found || mine !== photoHex) return;
-      photoImg.src = found.src;
-      photo.querySelector('a')!.href = found.link;
-      photo.querySelector('figcaption')!.textContent = `© ${found.photographer} · Planespotters.net`;
-      photo.hidden = false;
-    });
-  };
+  const collapse = el.querySelector<HTMLElement>('.pl-collapse')!;
 
   el.querySelector('[data-act="close"]')!.addEventListener('click', () => handlers.close());
   track.addEventListener('click', () => {
@@ -260,60 +206,43 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     handlers.view3d(on);
   });
   minimize.addEventListener('click', () => setMinimized(el.dataset.min !== 'true'));
-  copy.addEventListener('click', () => {
-    if (!hex) return;
-    void navigator.clipboard?.writeText(hex).then(() => {
-      el.dataset.copied = 'true';
-      window.clearTimeout(copyTimer);
-      copyTimer = window.setTimeout(() => delete el.dataset.copied, 1400);
-    }).catch(() => {});
-  });
 
   function setTrack(on: boolean): void {
     track.setAttribute('aria-pressed', String(on));
-    text('tracklabel', on ? 'Tracking' : 'Track aircraft');
+    text('trackstatus', on ? 'LOCKED' : 'OFF');
   }
 
-  /** Shrink the panel to its name and mode buttons, or open it up again. */
+  /** Fold the card down to its name, or open it up again. */
   function setMinimized(min: boolean): void {
     el.dataset.min = String(min);
+    // Folded keys must not take focus.
+    collapse.inert = min;
     minimize.setAttribute('aria-expanded', String(!min));
-    minimize.setAttribute('aria-label', min ? 'Expand panel' : 'Minimize panel');
-    minimize.title = min ? 'Expand' : 'Minimize';
-    loadPhoto();
   }
 
   function setView3d(on: boolean): void {
     view3d.setAttribute('aria-pressed', String(on));
-    text('view3dlabel', on ? 'In 3D view' : '3D view');
-    node('hint3d').hidden = !on;
-    // The 3D view needs the screen, so the panel starts out small; the chevron opens it again.
-    el.dataset.in3d = String(on);
-    minimize.hidden = !on;
+    text('view3dstatus', on ? '3D ON' : 'OFF');
+    // The 3D view needs the screen, so the card starts folded; the chevron opens it again.
     setMinimized(on);
   }
 
   function update(v: PlaneView): void {
-    hex = v.icao24.toUpperCase();
-    loadPhoto();
-    el.style.setProperty('--accent', v.color);
+    const hex = v.icao24.toUpperCase();
     const title = v.callsign || v.registration || hex || 'Unknown aircraft';
     el.setAttribute('aria-label', `Aircraft ${title}`);
     el.dataset.state = v.lost ? 'lost' : v.onGround ? 'ground' : 'air';
-    glyph.style.transform = `rotate(${v.heading ?? 0}deg)`;
 
     text('call', title);
     const name = TYPES[v.type.toUpperCase()] ?? v.type;
     const model = [name, v.registration && v.registration !== title ? v.registration : ''].filter(Boolean).join(' · ');
     text('model', model || 'Aircraft type not reported');
-    text('cat', v.category);
-    text('phase', v.lost ? 'Signal lost' : v.onGround ? 'On ground' : 'In flight');
-    text('fresh', v.lost ? 'No recent report' : v.ageS < 20 ? 'Live' : `Reported ${ago(v.ageS)} ago · position estimated`);
+    text('fresh', v.lost ? 'SIGNAL LOST' : v.ageS < 20 ? 'LIVE' : `EST · ${ago(v.ageS).toUpperCase()} AGO`);
 
     // Altitude, with the flight level a pilot would say above 18,000 ft.
     if (v.onGround) {
       text('alt', 'Ground');
-      text('alt2', 'At or near the surface');
+      text('alt2', 'At surface');
     } else if (v.altFt === null) {
       text('alt', '—');
       text('alt2', '');
@@ -322,7 +251,6 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       const fl = v.altFt >= 18000 ? `FL${String(Math.round(v.altFt / 100)).padStart(3, '0')} · ` : '';
       text('alt2', `${fl}${int(v.altFt * 0.3048)} m`);
     }
-    node('altbar').style.width = `${Math.round(clamp((v.altFt ?? 0) / 45000) * 100)}%`;
 
     if (v.speedKt === null) {
       text('spd', '—');
@@ -331,7 +259,6 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       text('spd', `${int(v.speedKt)} kt`);
       text('spd2', `${int(v.speedKt * 1.852)} km/h`);
     }
-    node('spdbar').style.width = `${Math.round(clamp((v.speedKt ?? 0) / 600) * 100)}%`;
 
     if (v.heading === null) {
       text('hdg', '—');
@@ -340,60 +267,12 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       text('hdg', `${String(Math.round(v.heading) % 360).padStart(3, '0')}°`);
       text('hdg2', compass(v.heading));
     }
-    node('hdgbar').style.left = `${Math.round(((v.heading ?? 0) % 360) / 3.6)}%`;
-
-    text('reg', v.registration || '—');
-    text('type', v.type || '—');
-    text('op', v.airline || '—');
-    text('hex', hex || '—');
-    text('pos', `${v.lat.toFixed(4)}°, ${v.lng.toFixed(4)}°`);
 
     const em = EMERGENCY[v.squawk];
-    text('sq', v.squawk || '—');
     emerg.hidden = !em;
     if (em) {
       text('emcode', `Squawk ${v.squawk}`);
       text('emtext', em);
-    }
-
-    // The route: the destination is what most people want to know about a plane.
-    const r = v.route;
-    routeBox.hidden = r === null;
-    routeBox.dataset.state = r === null ? '' : typeof r === 'string' ? r : 'ready';
-    if (r && typeof r === 'object') {
-      text('from', r.from.code);
-      text('fromcity', r.from.city || r.from.name);
-      text('to', r.to.code);
-      text('tocity', r.to.city || r.to.name);
-      const pct = Math.round(clamp(r.progress) * 100);
-      node('routebar').style.width = `${pct}%`;
-      text('dep', `Dep ${clock(r.departure)}`);
-      text('routepct', `${pct}% · ${int(r.km)} km`);
-      text('arr', `Arr ${clock(r.arrival)}`);
-      text('routenote', '');
-    } else if (r) {
-      text('from', '—');
-      text('fromcity', '');
-      text('to', '—');
-      text('tocity', '');
-      node('routebar').style.width = '0%';
-      text('dep', '');
-      text('routepct', '');
-      text('arr', '');
-      text('routenote', r === 'loading' ? 'Looking up the route…' : 'Route not available for this flight');
-    }
-
-    // Links only change when the aircraft does.
-    const key = `${v.callsign}|${hex}`;
-    if (key !== shown) {
-      shown = key;
-      const fa = link('fa');
-      fa.hidden = !v.callsign;
-      fa.href = `https://www.flightaware.com/live/flight/${encodeURIComponent(v.callsign)}`;
-      link('adsb').href = `https://globe.adsbexchange.com/?icao=${encodeURIComponent(hex.toLowerCase())}`;
-      const ps = link('ps');
-      ps.hidden = !hex;
-      ps.href = `https://www.planespotters.net/hex/${encodeURIComponent(hex)}`;
     }
   }
 
@@ -401,7 +280,6 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     open(v: PlaneView): void {
       setTrack(false);
       setView3d(false);
-      shown = '';
       update(v);
       el.hidden = false;
     },
@@ -411,7 +289,6 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     hide(): void {
       setView3d(false);
       el.hidden = true;
-      shown = '';
     },
   };
 }

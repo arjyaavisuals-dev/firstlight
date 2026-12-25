@@ -1,8 +1,0 @@
-/* The minimised aircraft panel (it starts this way in the 3D view): name, route with city names and
-   times, the three flight figures and the two mode buttons. Loaded after plane-panel.css. */
-#plane[data-in3d='true'] .pl-head { grid-template-columns: auto 1fr auto auto; gap: 8px; }
-
-#plane[data-min='true'] .pl-head > button[data-act='min'] svg { transform: rotate(180deg); }
-
-#plane[data-min='true'] :is(.pl-tags, .pl-grid, .pl-links, .pl-hint),
-#plane[data-min='true'] .pl-route:not([data-state='ready']) { display: none !important; }
