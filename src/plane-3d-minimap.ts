@@ -11,11 +11,12 @@ import type { Pose } from './plane-3d-camera';
 import { createFollower, type Fix } from './plane-3d-flight';
 
 const UPDATE_MS = 125;
-const ZOOM_AIR = 8.5;
-const ZOOM_GROUND = 12.5;
+const ZOOM_AIR = 10;
+const ZOOM_GROUND = 13;
 
 const STYLE: StyleSpecification = {
   version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: { omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
   layers: [
     { id: 'land', type: 'background', paint: { 'background-color': '#050505' } },
@@ -33,6 +34,18 @@ const STYLE: StyleSpecification = {
     {
       id: 'runway', type: 'line', source: 'omt', 'source-layer': 'aeroway', minzoom: 10,
       paint: { 'line-color': '#d0d0d0', 'line-width': 2 },
+    },
+    {
+      id: 'place', type: 'symbol', source: 'omt', 'source-layer': 'place',
+      filter: ['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]],
+      layout: {
+        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': ['match', ['get', 'class'], 'city', 13, 'town', 11, 10],
+        // Where names would collide, the more important place is kept.
+        'symbol-sort-key': ['coalesce', ['get', 'rank'], 20],
+      },
+      paint: { 'text-color': '#e8e8e8', 'text-halo-color': '#000000', 'text-halo-width': 1.4 },
     },
   ],
 };
