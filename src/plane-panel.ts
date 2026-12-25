@@ -5,6 +5,7 @@
 import './plane-panel.css';
 import './plane-panel-min.css';
 import { createBanner } from './plane-3d-banner';
+import { findPhoto } from './plane-photo';
 
 export type PlaneView = {
   callsign: string;
@@ -103,7 +104,8 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   el.hidden = true;
   el.setAttribute('role', 'dialog');
   el.innerHTML = `
-    <div class="pl-rule" aria-hidden="true"></div>
+    <div class="pl-fill"><div class="pl-frame"><div class="pl-body">
+    <p class="pl-tab" aria-hidden="true">FLIGHT // 02</p>
     <div class="pl-emerg" role="alert" hidden><b data-k="emcode"></b><span data-k="emtext"></span></div>
     <header class="pl-head">
       <svg class="pl-glyph" viewBox="-50 -50 100 100" aria-hidden="true"><path d="${GLYPH}"/></svg>
@@ -118,6 +120,10 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
+    <figure class="pl-photo" hidden>
+      <a target="_blank" rel="noopener"><img alt="Photo of this aircraft" /></a>
+      <figcaption></figcaption>
+    </figure>
     <div class="pl-tags">
       <span class="pl-chip"><i aria-hidden="true"></i><span data-k="cat"></span></span>
       <span class="pl-chip pl-phase" data-k="phase"></span>
@@ -191,13 +197,14 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
           <span data-k="view3dlabel">3D view</span>
         </button>
       </div>
-      <p class="pl-hint" data-k="hint3d" hidden>Drag to turn the view round the plane, scroll or pinch to move closer or further. Arrow keys turn it too. Press Esc or the 3D view button to leave.</p>
+      <p class="pl-hint" data-k="hint3d" hidden>Drag to turn, pinch or scroll to zoom. Esc leaves.</p>
       <nav class="pl-links" aria-label="Open elsewhere">
         <a data-link="fa" target="_blank" rel="noopener noreferrer">FlightAware ${ARROW}</a>
         <a data-link="adsb" target="_blank" rel="noopener noreferrer">ADS-B Exchange ${ARROW}</a>
         <a data-link="ps" target="_blank" rel="noopener noreferrer">Planespotters ${ARROW}</a>
       </nav>
-    </div>`;
+    </div>
+    </div></div></div>`;
   document.body.append(el);
 
   const node = (k: string) => el.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
@@ -217,6 +224,30 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   let shown = '';
   let hex = '';
   let copyTimer = 0;
+
+  const photo = el.querySelector<HTMLElement>('.pl-photo')!;
+  const photoImg = photo.querySelector('img')!;
+  let photoHex = '';
+  // A picture that will not load takes its space away.
+  photoImg.addEventListener('error', () => {
+    photo.hidden = true;
+  });
+
+  /** Ask for the aircraft's photo only once the card is open: the small card has none. */
+  const loadPhoto = () => {
+    if (el.dataset.min === 'true' || !hex || hex === photoHex) return;
+    const mine = (photoHex = hex);
+    photo.hidden = true;
+    photoImg.removeAttribute('src');
+    void findPhoto(mine).then(found => {
+      // Not found, or another plane has been chosen since.
+      if (!found || mine !== photoHex) return;
+      photoImg.src = found.src;
+      photo.querySelector('a')!.href = found.link;
+      photo.querySelector('figcaption')!.textContent = `© ${found.photographer} · Planespotters.net`;
+      photo.hidden = false;
+    });
+  };
 
   el.querySelector('[data-act="close"]')!.addEventListener('click', () => handlers.close());
   track.addEventListener('click', () => {
@@ -250,6 +281,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     minimize.setAttribute('aria-expanded', String(!min));
     minimize.setAttribute('aria-label', min ? 'Expand panel' : 'Minimize panel');
     minimize.title = min ? 'Expand' : 'Minimize';
+    loadPhoto();
   }
 
   const banner = createBanner();
@@ -267,6 +299,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
 
   function update(v: PlaneView): void {
     hex = v.icao24.toUpperCase();
+    loadPhoto();
     el.style.setProperty('--accent', v.color);
     const title = v.callsign || v.registration || hex || 'Unknown aircraft';
     el.setAttribute('aria-label', `Aircraft ${title}`);
@@ -356,7 +389,6 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
 
     const way = r && typeof r === 'object' ? r : null;
     banner.update({
-      hex,
       flight: title,
       aircraft: name,
       route: way && {

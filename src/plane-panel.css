@@ -1,63 +1,67 @@
-/* The aircraft panel, a flight card in the bottom bar's glass and lettering. Its corners match the
-   3D view console: wide picked-out shoulders, small cuts at the foot. --accent is the plane's own
-   colour on the map, set from script. */
+/* The aircraft card, built like the bottom bar (control-bar.css): an eight-cornered glass plate, a
+   second hairline frame inside it, lit strips on the top and foot, and small tracked lettering.
+   --accent is the plane's own colour on the map, set from script. */
 #plane {
-  --edge: rgba(78, 164, 190, 0.45);
+  --edge: rgba(78, 164, 190, 0.55);
   --line: rgba(78, 164, 190, 0.22);
   --cyan: #58d5e8;
   --ink: #eef8fb;
   --dim: #b7d7e2;
-  --faint: #84a9b9;
+  --faint: #84b4c4;
   --accent: #58d5e8;
   --amber: #f2a93b;
-  --a: 22px;
-  --b: 10px;
-  --top: transparent 50%, rgba(88, 213, 232, 0.85) 50% calc(50% + 1.6px), transparent 0;
-  --foot: transparent 50%, rgba(88, 213, 232, 0.5) 50% calc(50% + 1px), transparent 0;
+  --c: 18px;
+  --octagon: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+  --glass: linear-gradient(180deg, rgba(34, 67, 84, 0.96), rgba(18, 38, 49, 0.96) 50%, rgba(27, 55, 70, 0.96));
   position: fixed;
   z-index: 5;
   right: calc(16px + env(safe-area-inset-right, 0px));
   bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
-  width: min(340px, calc(100vw - 32px));
+  width: min(288px, calc(100vw - 32px));
   max-height: calc(100dvh - 120px);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--edge);
-  background:
-    linear-gradient(135deg, var(--top)) left top / var(--a) var(--a) no-repeat border-box,
-    linear-gradient(225deg, var(--top)) right top / var(--a) var(--a) no-repeat border-box,
-    linear-gradient(315deg, var(--foot)) right bottom / var(--b) var(--b) no-repeat border-box,
-    linear-gradient(45deg, var(--foot)) left bottom / var(--b) var(--b) no-repeat border-box,
-    rgba(21, 45, 58, 0.95);
-  clip-path: polygon(var(--a) 0, calc(100% - var(--a)) 0, 100% var(--a), 100% calc(100% - var(--b)), calc(100% - var(--b)) 100%, var(--b) 100%, 0 calc(100% - var(--b)), 0 var(--a));
+  padding: 1.5px;
+  background: linear-gradient(135deg, rgba(108, 228, 245, 0.9), var(--edge) 45%, rgba(108, 228, 245, 0.8));
+  clip-path: var(--octagon);
   color: var(--dim);
-  font: 500 14px/1.35 'Rajdhani', system-ui, sans-serif;
+  font: 500 13px/1.3 'Rajdhani', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
   animation: pl-in 0.35s ease-out;
 }
+#plane::before, #plane::after { content: ''; position: absolute; z-index: 1; height: 2.5px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); pointer-events: none; }
+#plane::before { top: 0; left: 30px; width: 70px; }
+#plane::after { bottom: 0; right: 30px; width: 90px; opacity: 0.7; }
+#plane .pl-fill, #plane .pl-frame { display: flex; flex-direction: column; min-height: 0; clip-path: var(--octagon); }
+#plane .pl-fill { --c: 17.4px; padding: 4px; background: var(--glass); }
+#plane .pl-frame { --c: 15px; padding: 1px; background: rgba(78, 164, 190, 0.28); }
+#plane .pl-body { --c: 14.6px; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--glass); clip-path: var(--octagon); }
+#plane .pl-tab { padding: 6px 20px 0; color: var(--faint); font: 500 8px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 1.4px; }
+
+#plane .pl-photo { margin: 0; padding: 0 10px 6px; text-align: center; }
+#plane .pl-photo a { display: block; }
+#plane .pl-photo img { display: block; width: 100%; max-height: 132px; object-fit: contain; }
+#plane .pl-photo figcaption { margin-top: 2px; color: var(--faint); font-size: 10.5px; }
+#plane[data-min='true'] .pl-photo { display: none; }
 
 #plane[hidden], #plane [hidden] { display: none !important; }
 #plane h2, #plane p, #plane dl, #plane dd { margin: 0; }
 /* A short tab on the top edge. */
-#plane .pl-rule { width: 56px; height: 3px; margin: 0 auto; background: var(--cyan); clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 4px 100%); }
-#plane .pl-emerg { display: flex; gap: 10px; padding: 8px 20px; background: #6d1d16; color: #fff; }
+#plane .pl-emerg { display: flex; gap: 10px; padding: 6px 14px; background: #6d1d16; color: #fff; }
 
-#plane .pl-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 20px; }
+#plane .pl-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 2px 6px 4px 14px; }
 #plane .pl-title { min-width: 0; }
 #plane h2, #plane .pl-title p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#plane h2 { color: var(--ink); font-size: 26px; font-weight: 700; line-height: 1.05; letter-spacing: 1.5px; }
+#plane h2 { color: var(--ink); font-size: 19px; font-weight: 700; line-height: 1.05; letter-spacing: 1.5px; }
 #plane button { font: inherit; color: var(--ink); cursor: pointer; border: 0; background: transparent; -webkit-tap-highlight-color: transparent; }
 #plane button:focus-visible, #plane a:focus-visible { outline: 1px solid #bff6ff; outline-offset: -3px; }
 #plane svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#plane svg.pl-glyph { width: 26px; height: 26px; fill: var(--accent); stroke: none; transition: transform 0.6s ease; }
-#plane .pl-head > button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--faint); }
+#plane svg.pl-glyph { width: 18px; height: 18px; fill: var(--accent); stroke: none; transition: transform 0.6s ease; }
+#plane .pl-head > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--faint); }
 #plane .pl-head > button svg { width: 16px; height: 16px; }
 
-#plane .pl-tags { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 0 20px 8px; }
+#plane .pl-tags { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 14px 6px; }
 #plane .pl-chip { display: inline-flex; align-items: center; gap: 7px; }
 #plane .pl-chip i { width: 6px; height: 6px; background: var(--accent); }
 #plane[data-state='air'] .pl-phase { color: #8fe3a8; }
@@ -65,51 +69,51 @@
 #plane[data-state='lost'] .pl-phase, #plane[data-state='lost'] .pl-fresh { color: var(--amber); }
 
 /* Route: the two airports with the flight's track drawn between them. */
-#plane .pl-route { position: relative; padding: 10px 20px; border-top: 1px solid var(--line); }
+#plane .pl-route { position: relative; padding: 6px 14px; border-top: 1px solid var(--line); }
 #plane .pl-ends { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
 #plane .pl-ends > div { display: flex; flex-direction: column; min-width: 0; }
-#plane .pl-ends b { color: var(--ink); font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: 1px; }
-#plane .pl-ends small { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+#plane .pl-ends b { color: var(--ink); font-size: 21px; font-weight: 700; line-height: 1; letter-spacing: 1px; }
+#plane .pl-ends small { overflow: hidden; font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 #plane .pl-to { text-align: right; }
 #plane .pl-leg { display: none; }
-#plane .pl-route .pl-bar { position: absolute; top: 25px; left: 96px; right: 96px; height: 2px; background: repeating-linear-gradient(90deg, var(--edge) 0 4px, transparent 4px 8px); }
+#plane .pl-route .pl-bar { position: absolute; top: 16px; left: 74px; right: 74px; height: 2px; background: repeating-linear-gradient(90deg, var(--edge) 0 4px, transparent 4px 8px); }
 #plane .pl-route .pl-lbl + b { margin-top: 2px; }
 #plane .pl-ends .pl-lbl { display: none; }
 #plane .pl-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--cyan); }
 #plane .pl-route .pl-bar i::after { content: ''; position: absolute; right: -6px; top: -5px; width: 12px; height: 12px; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%); }
-#plane .pl-times { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; color: var(--faint); font-size: 12.5px; white-space: nowrap; }
+#plane .pl-times { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; margin-top: 4px; color: var(--faint); font-size: 10.5px; white-space: nowrap; }
 #plane .pl-routenote { color: var(--faint); }
 #plane .pl-route:not([data-state='ready']) :is(.pl-ends, .pl-bar, .pl-times) { display: none; }
 #plane .pl-route[data-state='ready'] .pl-routenote { display: none; }
 
 /* The three flight figures on one recessed band. */
-#plane .pl-main { display: grid; grid-template-columns: 1.2fr 1fr 0.8fr; gap: 10px; padding: 9px 20px; background: rgba(3, 14, 22, 0.5); }
+#plane .pl-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.6fr); gap: 6px; padding: 5px 12px; background: rgba(3, 14, 22, 0.45); }
 #plane .pl-stat { display: flex; flex-direction: column; min-width: 0; }
 #plane .pl-stat .pl-bar { display: none; }
-#plane .pl-lbl, #plane dt { color: var(--faint); font-size: 13px; font-weight: 500; white-space: nowrap; }
-#plane .pl-stat b { color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
-#plane .pl-stat small { overflow: hidden; color: var(--cyan); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+#plane .pl-lbl, #plane dt { color: var(--faint); font-size: 11px; font-weight: 500; white-space: nowrap; }
+#plane .pl-stat b { color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+#plane .pl-stat small { overflow: hidden; color: var(--cyan); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 #plane[data-state='lost'] .pl-stat b { color: var(--dim); }
 
-#plane .pl-grid { padding: 4px 20px; }
-#plane .pl-grid > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+#plane .pl-grid { padding: 2px 14px; }
+#plane .pl-grid > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 23px; }
 #plane .pl-grid > div + div { border-top: 1px solid rgba(78, 164, 190, 0.12); }
-#plane dd { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 15px; font-weight: 600; white-space: nowrap; }
+#plane dd { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; }
 #plane .pl-hex dd button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--faint); }
 #plane .pl-hex dd button svg { width: 14px; height: 14px; }
 #plane[data-copied='true'] .pl-hex dd button { color: #8fe3a8; }
 #plane[data-copied='true'] .pl-hex dt::after { content: ' (copied)'; color: #8fe3a8; }
 
 /* Two cut-corner buttons; the one that is on is filled. */
-#plane .pl-actions { display: grid; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
-#plane .pl-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#plane .pl-track { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; background: rgba(78, 164, 190, 0.16); font-size: 16px; font-weight: 600; letter-spacing: 0.6px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-#plane .pl-track svg { width: 16px; height: 16px; }
+#plane .pl-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 10px 8px; border-top: 1px solid var(--line); }
+#plane .pl-modes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+#plane .pl-track { display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; background: rgba(78, 164, 190, 0.16); font-size: 13px; font-weight: 600; letter-spacing: 0.6px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+#plane .pl-track svg { width: 13px; height: 13px; }
 #plane .pl-track:hover { background: rgba(78, 164, 190, 0.28); }
 #plane .pl-track[aria-pressed='true'] { background: #4ea4be; color: #06151d; }
-#plane .pl-hint { color: var(--faint); font-size: 13px; }
+#plane .pl-hint { color: var(--faint); font-size: 11.5px; }
 #plane .pl-links { display: flex; justify-content: space-between; }
-#plane .pl-links a { display: flex; align-items: center; gap: 3px; min-height: 32px; color: var(--dim); font-size: 13px; text-decoration: none; white-space: nowrap; }
+#plane .pl-links a { display: flex; align-items: center; gap: 3px; min-height: 28px; color: var(--dim); font-size: 11.5px; text-decoration: none; white-space: nowrap; }
 #plane .pl-links a:hover { color: var(--ink); }
 #plane .pl-links svg { width: 11px; height: 11px; }
 
@@ -126,10 +130,10 @@
   }
 }
 @media (pointer: coarse) {
-  #plane .pl-head > button { width: 44px; height: 44px; }
+  #plane .pl-head > button { width: 36px; height: 36px; }
   #plane .pl-hex dd button { width: 34px; height: 34px; }
-  #plane .pl-links a { min-height: 44px; }
-  #plane .pl-track { height: 46px; }
+  #plane .pl-links a { min-height: 36px; }
+  #plane .pl-track { height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #plane, #plane * { animation: none !important; transition: none !important; }
