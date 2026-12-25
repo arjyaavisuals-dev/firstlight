@@ -158,7 +158,7 @@
 .hud-foot {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--views-bottom) + 56px * var(--views-scale) + 12px);
+  bottom: calc(var(--views-bottom) + 84px * var(--views-scale) + 12px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -174,80 +174,103 @@
   color: var(--amber);
 }
 
-/* View buttons: a console with sloped shoulders and a notched top and foot. The edge is thin and
-   quiet; only the shoulders are picked out. No glow. Drawn 400 by 56 and scaled down. */
+/* View buttons: a cap for the bar's voice core. The plate is an SVG (plane-3d-hud.ts) drawn 440 by
+   84 and scaled down with the rest. The chosen camera sits on a lit, cut-corner key. */
 .p3d-views {
   position: absolute;
   bottom: var(--views-bottom);
   left: 50%;
   box-sizing: border-box;
-  width: 400px;
-  height: 56px;
-  padding: 5px 18px 3px;
+  width: 440px;
+  height: 84px;
+  padding: 23px 20px 19px;
   transform: translateX(-50%) scale(var(--views-scale));
   transform-origin: 50% 100%;
   display: flex;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='56' fill='none'%3E%3Cpath d='M24 5H118L126 11H274L282 5H376L398 27V39L386 51H278L270 45H130L122 51H14L2 39V27Z' fill='%23152d3a' fill-opacity='.88' stroke='%234ea4be' stroke-opacity='.45' stroke-width='1.2'/%3E%3Cpath d='M2 27L24 5H44M398 27L376 5H356' stroke='%2358d5e8' stroke-opacity='.85' stroke-width='1.6'/%3E%3Cpath d='M2 34V39L14 51H24M398 34V39L386 51H376' stroke='%2358d5e8' stroke-opacity='.5'/%3E%3Cpath d='M180 7H192M196 7H202M206 7H220' stroke='%234ea4be' stroke-width='2'/%3E%3Cpath d='M140 49H260' stroke='%234ea4be' stroke-opacity='.4'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+  gap: 4px;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.6));
+  text-shadow: none;
   pointer-events: auto;
 }
+.p3d-plate { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.p3d-lit { filter: drop-shadow(0 0 3px #58d5e8); }
+.p3d-views-tab {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 500 9px/1 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 1.6px;
+  color: #b7d7e2;
+  pointer-events: none;
+}
 .p3d-views button {
+  --cut: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
   appearance: none;
   position: relative;
-  flex: 1 1 auto;
-  padding: 0 0 2px;
+  z-index: 0;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
   border: 0;
   background: none;
-  font: 600 18px/1 'Rajdhani', system-ui, sans-serif;
-  letter-spacing: 2px;
+  font: 600 14px/1 'Rajdhani', system-ui, sans-serif;
+  letter-spacing: 1.4px;
   text-transform: uppercase;
-  text-shadow: none;
   color: #9ec0ce;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: color 0.2s ease;
 }
-.p3d-views button[data-view] + button[data-view]::before {
+/* The key: an edge colour with the face laid 1px inside it. */
+.p3d-views button::before, .p3d-views button::after {
   content: '';
   position: absolute;
-  left: 0;
-  top: 15px;
-  width: 1px;
-  height: 16px;
-  background: rgba(78, 164, 190, 0.3);
-  transform: skewX(-30deg);
+  z-index: -1;
+  clip-path: var(--cut);
 }
-.p3d-views button::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  width: 26px;
-  height: 2px;
-  margin-left: -13px;
-  background: #58d5e8;
-  opacity: 0;
+.p3d-views button::before { inset: 0; background: rgba(78, 164, 190, 0.28); }
+.p3d-views button::after { inset: 1px; background: rgba(8, 24, 33, 0.9); }
+.p3d-views button svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.p3d-views button[data-act] { flex: 0 0 72px; margin-left: 14px; }
-.p3d-views button[data-act]::before {
-  content: '';
-  position: absolute;
-  left: -9px;
-  top: 12px;
-  width: 2px;
-  height: 22px;
-  background: #4ea4be;
-}
+.p3d-views button[data-view][aria-pressed='true'] { color: #f0feff; text-shadow: 0 0 8px rgba(88, 213, 232, 0.7); }
+.p3d-views button[data-view][aria-pressed='true']::before { background: #7ef0ff; }
+.p3d-views button[data-view][aria-pressed='true']::after { background: linear-gradient(180deg, #14404f, #1f6478); box-shadow: inset 0 -3px 0 #7ef0ff; }
+/* The display switch: set apart, with a lamp that is lit while the display is on. */
+.p3d-views button[data-act] { flex: 0 0 62px; margin-left: 10px; gap: 8px; }
+.p3d-views button[data-act] i { width: 8px; height: 8px; margin-top: 4px; transform: rotate(45deg); background: rgba(78, 164, 190, 0.3); }
+.p3d-views button[data-act][aria-pressed='true'] { color: #eef8fb; }
+.p3d-views button[data-act][aria-pressed='true'] i { background: #7ef0ff; box-shadow: 0 0 8px #58d5e8; }
 @media (hover: hover) {
   .p3d-views button:hover { color: #eef8fb; }
+  .p3d-views button:hover::before { background: #58d5e8; }
 }
-.p3d-views button[aria-pressed='true'] { color: #eef8fb; }
-.p3d-views button[aria-pressed='true']::after { opacity: 1; }
 .p3d-views button:active { color: #7ef0ff; }
-.p3d-views button:focus-visible { outline: 1px solid #bff6ff; outline-offset: -4px; }
+.p3d-views button:focus-visible { outline: 1px solid #bff6ff; outline-offset: 2px; }
 /* The bar's own messages make room for the buttons while the 3D view is open. */
 body:has(#p3d:not([hidden])) #hud-toast {
-  bottom: calc(220px * var(--hud-scale, 1) + 70px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(210px * var(--hud-scale, 1) + 84px * clamp(0.66, calc(var(--hud-scale, 1) * 1.35), 0.8) + 28px + env(safe-area-inset-bottom, 0px));
+}
+/* Where the aircraft card in its corner would run into the view console, it moves to the top. */
+@media (min-width: 768px) and (max-width: 1339px) {
+  body:has(#p3d:not([hidden])) #plane {
+    top: calc(64px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
 }
 .p3d-toast {
   position: absolute;

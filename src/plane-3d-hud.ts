@@ -84,6 +84,47 @@ const rail = (side: 'l' | 'r', name: string, key: string, sub: string) => `
     <div class="hud-read"><span>${name}</span><b data-k="${key}">—</b><small data-k="${sub}"></small></div>
   </div>`;
 
+/** Line icons for the camera buttons, on a 24-unit grid. */
+const VIEW_ICONS: Record<ViewId, string> = {
+  cockpit: '<path d="M3 17l3-9h12l3 9zM12 8v9M7 20h10"/>',
+  wing: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M7 16l10-5"/>',
+  drone: '<circle cx="6" cy="7" r="3"/><circle cx="18" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M8 9l8 6M16 9l-8 6"/>',
+  chase: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 7l4 10-4-2.5-4 2.5z"/>',
+};
+
+// The console's plate, drawn 440 by 84. Its foot is notched to seat over the top of the bar's
+// voice core (index.html), and it uses the same glass, edges and lit strips.
+const SHELL =
+  'M2 30L22 12H142L154 2H286L298 12H418L438 30V40L432 46V56L438 62V66L422 82H300L290 74H150L140 82H18L2 66V62L8 56V46L2 40Z';
+
+const PLATE = `
+  <svg class="p3d-plate" viewBox="0 0 440 84" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="p3d-glass" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#224354" stop-opacity="0.94"/>
+        <stop offset="0.5" stop-color="#122631" stop-opacity="0.92"/>
+        <stop offset="1" stop-color="#1b3746" stop-opacity="0.95"/>
+      </linearGradient>
+      <linearGradient id="p3d-edge" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#6ce4f5" stop-opacity="0.9"/>
+        <stop offset="0.5" stop-color="#4ea4be" stop-opacity="0.55"/>
+        <stop offset="1" stop-color="#6ce4f5" stop-opacity="0.9"/>
+      </linearGradient>
+    </defs>
+    <path d="${SHELL}" fill="url(#p3d-glass)" stroke="url(#p3d-edge)" stroke-width="1.6"/>
+    <path d="M8 33L25 18H415L432 33V64L419 76H303L293 68H147L137 76H21L8 64Z" stroke="#58d5e8" stroke-opacity="0.26"/>
+    <g class="p3d-lit" stroke="#58d5e8" stroke-width="2">
+      <path d="M180 2H260M36 82H112M328 82H404"/>
+      <path d="M2 40V30L22 12H40M438 40V30L418 12H400"/>
+      <path d="M8 46V56M432 46V56"/>
+    </g>
+    <g stroke="#58d5e8" stroke-opacity="0.6" stroke-width="1.2">
+      <path d="M22 26H30M26 22V30M410 26H418M414 22V30"/>
+      <path d="M14 58V64L20 70H28M426 58V64L420 70H412"/>
+      <path d="M166 79H274" stroke-dasharray="14 5"/>
+    </g>
+  </svg>`;
+
 export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane3DHud {
   if (!document.getElementById('p3d-font')) {
     const font = document.createElement('link');
@@ -111,8 +152,10 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
       <div class="hud-foot"><span data-k="agl"></span><strong data-k="warn" hidden>Low altitude</strong></div>
     </div>
     <nav class="p3d-views" aria-label="Camera view">
-      ${VIEWS.map(v => `<button type="button" data-view="${v.id}" aria-pressed="false">${v.label}</button>`).join('')}
-      <button type="button" data-act="instruments" aria-pressed="true" title="Show or hide the display (H)">HUD</button>
+      ${PLATE}
+      <span class="p3d-views-tab" aria-hidden="true">VIEW // 04</span>
+      ${VIEWS.map(v => `<button type="button" data-view="${v.id}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">${VIEW_ICONS[v.id]}</svg><span>${v.label}</span></button>`).join('')}
+      <button type="button" data-act="instruments" aria-pressed="true" title="Show or hide the display (H)"><i aria-hidden="true"></i><span>HUD</span></button>
     </nav>
     <p class="p3d-toast" data-k="toast" role="status"></p>`;
   document.body.append(root);

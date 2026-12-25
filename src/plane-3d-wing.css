@@ -124,4 +124,3 @@ body.p3d-wing #p3d-minimap { display: none; }
 /* With the bottom bar away, the view buttons sit at the foot of the screen. */
 body.p3d-wing #p3d { --views-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 /* Room for the fourth view on the console. */
-.p3d-views button { font-size: 17px; letter-spacing: 1.2px; }
