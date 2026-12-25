@@ -1,13 +1,14 @@
-// Pure helpers for the 3D view's extras: the camera views (chase, cockpit, drone), the plane's
+// Pure helpers for the 3D view's extras: the camera views (chase, cockpit, wing, drone), the plane's
 // banking and pitching, where the sun is on the screen, and how high MapLibre really put the
 // camera. Nothing here touches the map, so it can be tested.
 import { planCamera, travel, type CameraPlan, type Look, type Pose } from './plane-3d-camera';
 
-export type ViewId = 'chase' | 'cockpit' | 'drone';
+export type ViewId = 'chase' | 'cockpit' | 'wing' | 'drone';
 
 export const VIEWS = [
   { id: 'chase', label: 'Chase' },
   { id: 'cockpit', label: 'Cockpit' },
+  { id: 'wing', label: 'Wing' },
   { id: 'drone', label: 'Drone' },
 ] as const;
 

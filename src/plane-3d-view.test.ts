@@ -6,9 +6,10 @@ import {
 } from './plane-3d-view';
 
 describe('nextView', () => {
-  it('goes round chase, cockpit, drone', () => {
+  it('goes round chase, cockpit, wing, drone', () => {
     expect(nextView('chase')).toBe('cockpit');
-    expect(nextView('cockpit')).toBe('drone');
+    expect(nextView('cockpit')).toBe('wing');
+    expect(nextView('wing')).toBe('drone');
     expect(nextView('drone')).toBe('chase');
   });
 });

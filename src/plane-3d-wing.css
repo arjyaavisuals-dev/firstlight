@@ -1,0 +1,27 @@
+/* The cabin window round the wing view. It sits under the panels and the bottom bar, so they
+   stay usable. */
+.p3d-window {
+  position: fixed;
+  z-index: 0;
+  left: 50%;
+  top: 46%;
+  width: min(92vw, 150vh);
+  height: 86vh;
+  transform: translate(-50%, -50%);
+  border-radius: 30% / 42%;
+  pointer-events: none;
+  /* A pale reveal, a dark seal, then the cabin wall. */
+  box-shadow:
+    0 0 0 3px rgba(10, 14, 18, 0.9),
+    0 0 0 14px #8f969c,
+    0 0 0 18px #4a5157,
+    0 0 0 100vmax #171b1f,
+    inset 0 0 0 2px rgba(255, 255, 255, 0.18),
+    inset 0 0 50px rgba(4, 10, 16, 0.6);
+  /* A faint reflection across the acrylic. */
+  background: linear-gradient(118deg, transparent 18%, rgba(255, 255, 255, 0.07) 27%, transparent 36%, transparent 64%, rgba(255, 255, 255, 0.035) 72%, transparent 80%);
+}
+/* Flight instruments do not belong at a passenger's window. */
+body.p3d-wing #p3d .hud { display: none; }
+/* Room for the fourth view on the console. */
+.p3d-views button { font-size: 17px; letter-spacing: 1.2px; }

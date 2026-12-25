@@ -1,6 +1,6 @@
 // The 3D view of the chosen plane: the map's camera flies behind and above it while a 3D model
 // of the plane is drawn at its real position. Ported from Aegis Martin (src/lib/aircraft-follow.ts,
-// MIT License), chase view only at first; now with terrain, cockpit and drone views.
+// MIT License), chase view only at first; now with terrain, cockpit, wing and drone views.
 //
 // planes.ts publishes where the plane is once a second; every frame this carries that on at the
 // plane's own speed, moves the camera to match and tells the layer where to draw the model.
@@ -15,7 +15,7 @@
 //  - the plane banks into turns and pitches to climb and descend;
 //  - the view is free: dragging turns the camera round the plane, scrolling or pinching moves it
 //    closer or further, and the arrow keys turn it in steps. The map's own pan and zoom are off,
-//    so the plane stays in the middle; V changes between the chase, cockpit and drone views,
+//    so the plane stays in the middle; V changes between the chase, cockpit, wing and drone views,
 //    H hides the instruments, and the 3D view button or Esc leaves.
 import type { Map as MapLibreMap, SkySpecification } from 'maplibre-gl';
 import {
@@ -30,6 +30,7 @@ import {
   cameraAltOf, cockpitPlan, COCKPIT_EYE_FRAC, DRONE_DISTANCE, DRONE_YAW_DEG_S, LEVEL, nextView, stepAttitude,
   type AttitudeState, type ViewId,
 } from './plane-3d-view';
+import { createWingView, WING_MAX_TURN_DEG } from './plane-3d-wing';
 import { lookForElevation, sunPosition, type SunLook } from './sun';
 import { creditHtml, entryFor, loadManifest, PLACEHOLDER_LENGTH_M, type Manifest, type ModelEntry } from './plane-3d-models';
 import { slotTargets, toEastNorth, type FormationId, type Stack } from './formation';
@@ -244,6 +245,7 @@ export type Plane3D = {
 export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): Plane3D {
   const layer = createPlaneLayer(LAYER_ID);
   const hud = createPlane3DHud({ onView: id => setView(id) });
+  const wing = createWingView(map);
   let on = false;
   let state: Plane3DState | null = null;
   let manifest: Manifest | null = null;
@@ -299,11 +301,14 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
 
   /** Change the camera view. */
   function setView(next: ViewId, announce = true): void {
+    // Asking for the wing again moves to the window on the other side.
+    if (next === 'wing' && view === 'wing') wing.flip();
+    if (next !== 'wing') wing.stop();
     view = next;
     lookTarget = LOOK_REST;
     shownLook = LOOK_REST;
     distance = next === 'drone' ? DRONE_DISTANCE * baseDistance : baseDistance;
-    layer.setVisible(next !== 'cockpit');
+    layer.setVisible(next !== 'cockpit' && next !== 'wing');
     hud.setView(next, announce);
   }
 
@@ -526,10 +531,22 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
         layer.setAttitude({ rollDeg: attitude.bankDeg, pitchDeg: attitude.pitchDeg, groundM });
 
         let plan: CameraPlan;
+        const eyeAbove = COCKPIT_EYE_FRAC * lengthM;
+        const eye = onGround ? groundM + eyeAbove : Math.max(shown.altM, groundM + eyeAbove);
         if (view === 'cockpit') {
-          const eyeAbove = COCKPIT_EYE_FRAC * lengthM;
-          const eye = onGround ? groundM + eyeAbove : Math.max(shown.altM, groundM + eyeAbove);
           plan = cockpitPlan(drawn, eye + camLift, lengthM, height, shownLook);
+        } else if (view === 'wing') {
+          plan = wing.frame({
+            pose: drawn,
+            eyeAltM: eye + camLift,
+            viewportH: height,
+            look: shownLook,
+            bankDeg: attitude.bankDeg,
+            model,
+            ready: manifest !== null || leadOverride !== null,
+            sun: sunLook && sunNow ? { ...sunNow, color: sunLook.light, power: sunLook.sunPower, ambient: sunLook.ambient } : null,
+            still,
+          });
         } else {
           // The camera keeps a number of model lengths back, so scaling the length moves it in or out.
           plan = chasePlan({ ...drawn, altM: drawn.altM + camLift }, lengthM * MODEL_SCALE * distance, height, shownLook);
@@ -637,8 +654,11 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     const dy = e.clientY - last.y;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     // Dragging right turns the plane toward you, which is the camera going left round it.
+    let yawDeg = wrapLookYaw(lookTarget.yawDeg - dx * DRAG_YAW_PER_PX);
+    // At a window the head only turns so far.
+    if (view === 'wing') yawDeg = Math.min(WING_MAX_TURN_DEG, Math.max(-WING_MAX_TURN_DEG, yawDeg));
     lookTarget = {
-      yawDeg: wrapLookYaw(lookTarget.yawDeg - dx * DRAG_YAW_PER_PX),
+      yawDeg,
       pitchDeg: clampLookPitch(lookTarget.pitchDeg - dy * DRAG_PITCH_PER_PX),
     };
   };
@@ -742,6 +762,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     window.removeEventListener('pointerup', onPointerEnd);
     window.removeEventListener('pointercancel', onPointerEnd);
     hud.hide();
+    wing.stop();
     drive = null;
     layer.setEffects(false);
     leadOverride = null;
