@@ -5,7 +5,7 @@ import { plane3DIsFlat } from '../plane-3d';
 
 const RAD = Math.PI / 180;
 const EARTH_KM = 6371;
-/** The most tags on screen at once: the nearest satellites get them, the rest are dots. */
+/** The most tags on screen at once: the nearest satellites get them, the rest are icons alone. */
 const MAX_TAGS = 20;
 const FONT = '"JetBrains Mono", ui-monospace, monospace';
 
@@ -25,6 +25,48 @@ export function addSatelliteSky(map: MapLibreMap): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   let drawn = false;
+
+  /** The satellite icon, 22 px wide: two solar panels, a body and a dish, tilted as in flight. */
+  const icon = (x: number, y: number, color: string) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-35 * RAD);
+    // A dark edge keeps it clear against a bright sky.
+    ctx.shadowColor = '#02101a';
+    ctx.shadowBlur = 3;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#e4eef1';
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(4, 0);
+    ctx.stroke();
+    for (const left of [-11, 4.5]) {
+      ctx.fillStyle = '#123a63';
+      ctx.fillRect(left, -3.5, 6.5, 7);
+      ctx.strokeStyle = color;
+      ctx.strokeRect(left, -3.5, 6.5, 7);
+      ctx.beginPath();
+      ctx.moveTo(left + 3.25, -3.5);
+      ctx.lineTo(left + 3.25, 3.5);
+      ctx.moveTo(left, 0);
+      ctx.lineTo(left + 6.5, 0);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#e4eef1';
+    ctx.fillRect(-2.5, -3.5, 5, 7);
+    ctx.fillStyle = color;
+    ctx.fillRect(-2.5, -1, 5, 2);
+    // The dish, below the body.
+    ctx.strokeStyle = '#e4eef1';
+    ctx.beginPath();
+    ctx.moveTo(0, 3.5);
+    ctx.lineTo(0, 6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 9, 3, 1.15 * Math.PI, 1.85 * Math.PI);
+    ctx.stroke();
+    ctx.restore();
+  };
 
   /** The satellites above the horizon that fall inside the picture, nearest first. */
   const look = (data: Data, width: number, height: number): Seen[] => {
@@ -68,11 +110,11 @@ export function addSatelliteSky(map: MapLibreMap): void {
     ctx.font = `500 8.5px ${FONT}`;
     const w = Math.ceil(8 + nameWidth + 5 + ctx.measureText(far).width + 5);
     const h = 17;
-    const half = 9;
+    const half = 14;
     const left = s.x - half - 10 - w;
     const top = s.y - half - 14 - h;
-    // A tag that would cover another is left out: the dot still shows.
-    if (taken.some(([l, t, tw]) => left < l + tw && left + w > l && top < t + h && top + h > t)) return false;
+    // A tag that would cover another is left out: the icon still shows.
+    if (taken.some(([l, t, tw]) => left < l + tw && left + w > l && top < t + h && top + h > t)) return;
     taken.push([left, top, w]);
 
     ctx.fillStyle = 'rgba(12, 22, 28, 0.82)';
@@ -95,12 +137,11 @@ export function addSatelliteSky(map: MapLibreMap): void {
     for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       const x = s.x + dx * half;
       const y = s.y + dy * half;
-      ctx.moveTo(x - dx * 4, y);
+      ctx.moveTo(x - dx * 5, y);
       ctx.lineTo(x, y);
-      ctx.lineTo(x, y - dy * 4);
+      ctx.lineTo(x, y - dy * 5);
     }
     ctx.stroke();
-    return true;
   };
 
   map.on('render', () => {
@@ -123,13 +164,7 @@ export function addSatelliteSky(map: MapLibreMap): void {
     ctx.clearRect(0, 0, width, height);
     const taken: number[][] = [];
     for (const s of look(data, width, height)) {
-      ctx.fillStyle = s.color;
-      ctx.strokeStyle = '#02020a';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, 2.5, 0, 2 * Math.PI);
-      ctx.fill();
-      ctx.stroke();
+      icon(s.x, s.y, s.color);
       if (taken.length < MAX_TAGS) tag(s, taken);
     }
     drawn = true;
