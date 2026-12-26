@@ -40,12 +40,12 @@ export const SHADERS: Record<Exclude<FilterId, 'normal'>, FilterShader> = {
 };
 
 export const FILTER_LABELS: Record<FilterId, string> = {
-  normal: 'Normal',
-  thermal: 'Thermal',
+  normal: 'EO',
+  thermal: 'FLIR',
   surveillance: 'NVG',
-  retro: 'CRT',
-  noir: 'Noir',
-  anime: 'Anime',
+  retro: 'Scope',
+  noir: 'Recon',
+  anime: 'Synthetic',
 };
 
 export const FILTER_TITLES: Record<FilterId, string> = {
