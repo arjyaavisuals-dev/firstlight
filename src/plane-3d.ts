@@ -182,7 +182,7 @@ const DEM_SOURCE = 'plane-3d-dem';
 // Elevation detail stops here: seen from the air the hills look much the same, for far fewer tiles.
 const DEM_MAX_ZOOM = 12;
 // Heights are drawn a little taller than life so that far ranges still read as mountains. Costs nothing.
-const TERRAIN_EXAGGERATION = 1.2;
+const TERRAIN_EXAGGERATION = 1.5;
 const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 /** The drawn ground height closes on the measured one with this time constant, s. */
 const GROUND_TAU_S = 0.35;
