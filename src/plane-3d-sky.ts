@@ -4,7 +4,6 @@
 //  - the horizon colour wherever nothing is drawn, so the universe picture never shows through.
 import type { CustomLayerInterface, Map as MapLibreMap } from 'maplibre-gl';
 import { plane3DIsFlat } from './plane-3d';
-import { addNearby } from './plane-3d-nearby';
 import { lookForElevation, sunPosition } from './sun';
 
 const STARS = 'plane-sky-stars';
@@ -100,7 +99,6 @@ function createProgram(gl: WebGLRenderingContext, vertex: string, fragment: stri
 }
 
 export function addPlaneSky(map: MapLibreMap): void {
-  addNearby(map);
   const space = document.getElementById('space');
   const ink = document.createElement('canvas').getContext('2d');
   const stars = makeStars();
