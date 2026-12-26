@@ -8,6 +8,8 @@ const EARTH_KM = 6371;
 /** The most tags on screen at once: the nearest satellites get them, the rest are dots. */
 const MAX_TAGS = 20;
 const FONT = '"JetBrains Mono", ui-monospace, monospace';
+/** A satellite this far under the horizon cannot rise above it before its next position, km. */
+const BELOW_KM = 100;
 
 type Data = { features: { geometry: { coordinates: [number, number] }; properties: { n: number; name: string; km: number; c: string } }[] };
 type Seen = { id: number; x: number; y: number; range: number; name: string; color: string };
@@ -34,6 +36,22 @@ export function addSatelliteSky(map: MapLibreMap): void {
   const tracks = new Map<number, Track>();
   /** Who had a tag in the last frame: they keep it, so tags do not jump between neighbours. */
   let tagged = new Set<number>();
+  /** Positions in space, worked out once for each batch that arrives, not every frame. */
+  const placed = new WeakMap<Data['features'], number[][]>();
+  /** Measuring text is slow, and the same words come back every frame. */
+  const widths = new Map<string, number>();
+
+  const measure = (text: string) => {
+    const key = `${ctx.font}|${text}`;
+    let w = widths.get(key);
+    if (w === undefined) {
+      w = ctx.measureText(text).width;
+      if (widths.size > 4000) widths.clear();
+      // Until the font has loaded the width is only a stand-in, so it is not kept.
+      if (document.fonts.status === 'loaded') widths.set(key, w);
+    }
+    return w;
+  };
 
   /** Where a satellite is drawn now. Positions arrive in steps; this moves evenly from one to the next. */
   const glide = (id: number, to: number[], now: number): number[] => {
@@ -43,7 +61,7 @@ export function addSatelliteSky(map: MapLibreMap): void {
       tracks.set(id, { from: to, to, start: now, ms: 1000 });
       return to;
     }
-    if (to.some((v, i) => v !== t.to[i])) {
+    if (to !== t.to && to.some((v, i) => v !== t.to[i])) {
       // Take as long as the last step took to arrive.
       const next = { from: between(t, now), to, start: now, ms: Math.min(5000, Math.max(200, now - t.start)) };
       tracks.set(id, next);
@@ -69,11 +87,18 @@ export function addSatelliteSky(map: MapLibreMap): void {
     const tanY = Math.tan((fov * RAD) / 2);
     const tanX = (tanY * width) / height;
 
+    let targets = placed.get(data.features);
+    if (!targets) {
+      targets = data.features.map(f => earthFixed(f.geometry.coordinates[0], f.geometry.coordinates[1], f.properties.km));
+      placed.set(data.features, targets);
+    }
+
     const seen: Seen[] = [];
-    for (const f of data.features) {
-      const [sLng, sLat] = f.geometry.coordinates;
-      const { n: id, km, name, c } = f.properties;
-      const at = glide(id, earthFixed(sLng, sLat, km), now);
+    for (let i = 0; i < targets.length; i++) {
+      // Well under the horizon: nothing more to work out.
+      if (dot(targets[i], zenith) < EARTH_KM - BELOW_KM) continue;
+      const { n: id, name, c } = data.features[i].properties;
+      const at = glide(id, targets[i], now);
       const away = [at[0] - me[0], at[1] - me[1], at[2] - me[2]];
       // East, north and up, as the viewer has them.
       const local = [dot(away, east), dot(away, north), dot(away, zenith)];
@@ -92,9 +117,9 @@ export function addSatelliteSky(map: MapLibreMap): void {
     const name = s.name.slice(0, 18);
     const far = `${Math.round(s.range).toLocaleString('en-US')} km`;
     ctx.font = `600 10px ${FONT}`;
-    const nameWidth = ctx.measureText(name).width;
+    const nameWidth = measure(name);
     ctx.font = `500 8.5px ${FONT}`;
-    const w = Math.ceil(8 + nameWidth + 5 + ctx.measureText(far).width + 5);
+    const w = Math.ceil(8 + nameWidth + 5 + measure(far) + 5);
     const h = 17;
     const half = 9;
     const left = s.x - half - 10 - w;
