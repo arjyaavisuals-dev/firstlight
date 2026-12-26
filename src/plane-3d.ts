@@ -71,11 +71,12 @@ const PLANE_SKY: SkySpecification = {
   'sky-color': '#2f7fe8',
   'horizon-color': '#a6c8ee',
   'fog-color': DAY_FOG,
-  'sky-horizon-blend': 0.3,
-  'horizon-fog-blend': 0.5,
+  // A wide, soft band from the horizon into the blue above, and from the haze into the horizon.
+  'sky-horizon-blend': 0.5,
+  'horizon-fog-blend': 0.75,
   // Aerial perspective: 0 is the ground under the plane and 1 the horizon. The haze is kept to the
   // far distance, so the ground below and nearby stays clear.
-  'fog-ground-blend': 0.8,
+  'fog-ground-blend': 0.7,
   'atmosphere-blend': 1,
 };
 
