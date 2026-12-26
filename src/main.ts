@@ -20,6 +20,7 @@ import { addMinimap } from './plane-3d-minimap';
 import { addPressure } from './pressure';
 import { addRadar } from './radar';
 import { plane3DIsFlat } from './plane-3d';
+import { addPlaneSky } from './plane-3d-sky';
 import { addRain } from './rain';
 import { addShips } from './ships';
 import { addSolar } from './solar';
@@ -84,6 +85,8 @@ addHud(map);
 // Live ships. Before the planes, so planes are drawn above them.
 addShips(map);
 const planes3d = addPlanes(map);
+// Stars and horizon haze for the 3D view. After the planes, so its style handler runs after theirs.
+addPlaneSky(map);
 // The minimap in the 3D view. Before anything can open the view.
 addMinimap(planes3d);
 addWind(map);
