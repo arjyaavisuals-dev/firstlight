@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { createFilterEngine } from './filters/engine';
 import { mountControlBar } from './control-bar';
+import { addLoadingScreen, addVoice } from './loading';
 import { addHud } from './hud';
 import { addHumidity } from './humidity';
 import { addHudCorner } from './hud-corner';
@@ -68,6 +69,8 @@ const map = new maplibregl.Map({
   maxTileCacheSize: memoryGB >= 8 ? 600 : memoryGB >= 4 ? 300 : undefined,
 });
 map.touchZoomRotate.disableRotation();
+// The black loading screen, up until the viewer presses Enter.
+addLoadingScreen(map);
 // The visual filters (FLIR, NVG, CRT, Noir, Anime) draw over the map's own canvas, after every map frame.
 const filters = createFilterEngine({
   source: map.getCanvas(),
@@ -75,6 +78,8 @@ const filters = createFilterEngine({
   background: '/milkman.jpg',
 });
 map.on('render', () => filters.draw());
+// Voice lines for the filters. Before the control bar, which switches them.
+addVoice(filters);
 // The control bar at the bottom (Location, voice, Visual Presets). It switches the filters for now.
 // The old filter pill (src/filter-pill.ts, src/pill.css) is no longer mounted but is kept.
 mountControlBar(map, filters);
