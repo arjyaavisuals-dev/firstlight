@@ -1,6 +1,10 @@
 /* The data layers button and panel in the 3D view, on phones only. */
 #p3d-layers-btn { display: none; }
 
+/* The satellites panel stays out of the 3D view on every screen. The satellites are still drawn,
+   and the panel comes back when the view closes. */
+body:has(#p3d:not([hidden])) #sat-panel { display: none !important; }
+
 @media (max-width: 767px), (pointer: coarse) and (max-height: 520px) {
   body:has(#p3d:not([hidden])):not(.p3d-wing) #p3d-layers-btn {
     position: fixed;
