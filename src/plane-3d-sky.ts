@@ -10,6 +10,8 @@ const STARS = 'plane-sky-stars';
 const HAZE = 'plane-sky-haze';
 const COUNT = 7000;
 const RAD = Math.PI / 180;
+/** How often the light of the hour is worked out again, ms. The sun moves very slowly. */
+const LIGHT_EVERY_MS = 1000;
 
 const CAMERA = `
   uniform vec3 uRight, uUp, uForward;
@@ -103,13 +105,11 @@ export function addPlaneSky(map: MapLibreMap): void {
   const ink = document.createElement('canvas').getContext('2d');
   const stars = makeStars();
 
-  /** The camera's directions (east, north, up) and the light of the hour where it looks. */
-  const scene = () => {
-    const bearing = map.getBearing() * RAD;
-    const tilt = (map.getPitch() - 90) * RAD;
-    const fov = (map as unknown as { transform: { fov?: number } }).transform.fov ?? 36.87;
-    const tanY = Math.tan((fov * RAD) / 2);
-    const canvas = map.getCanvas();
+  /** The light of the hour where the camera looks. Both layers share it. */
+  let light: { at: number; night: number; horizon: string; color: number[] } | null = null;
+  const lightNow = () => {
+    const now = performance.now();
+    if (light && now - light.at < LIGHT_EVERY_MS) return light;
     const { lat, lng } = map.getCenter();
     const elevation = sunPosition(new Date(), lat, lng).elevationDeg;
     const horizon = lookForElevation(elevation).horizon;
@@ -119,16 +119,39 @@ export function addPlaneSky(map: MapLibreMap): void {
       const hex = String(ink.fillStyle);
       if (hex.startsWith('#')) color = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
     }
+    light = { at: now, night: Math.min(1, Math.max(0, (-elevation - 4) / 8)), horizon, color };
+    return light;
+  };
+
+  /** The camera's directions (east, north, up) this frame, with the light. */
+  const scene = () => {
+    const bearing = map.getBearing() * RAD;
+    const tilt = (map.getPitch() - 90) * RAD;
+    const fov = (map as unknown as { transform: { fov?: number } }).transform.fov ?? 36.87;
+    const tanY = Math.tan((fov * RAD) / 2);
+    const canvas = map.getCanvas();
+    const { night, horizon, color } = lightNow();
     return {
       right: [Math.cos(bearing), -Math.sin(bearing), 0],
       up: [-Math.sin(tilt) * Math.sin(bearing), -Math.sin(tilt) * Math.cos(bearing), Math.cos(tilt)],
       forward: [Math.cos(tilt) * Math.sin(bearing), Math.cos(tilt) * Math.cos(bearing), Math.sin(tilt)],
       tan: [(tanY * canvas.width) / canvas.height, tanY],
       ratio: canvas.width / Math.max(1, canvas.clientWidth),
-      night: Math.min(1, Math.max(0, (-elevation - 4) / 8)),
+      night,
       horizon,
       color,
     };
+  };
+
+  /** Where each program keeps its inputs: asked for once, as asking the graphics card is slow. */
+  const uniforms = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+  const attributes = new WeakMap<WebGLProgram, Map<string, number>>();
+  const uniform = (gl: WebGLRenderingContext, program: WebGLProgram, name: string) => {
+    let known = uniforms.get(program);
+    if (!known) uniforms.set(program, (known = new Map()));
+    let at = known.get(name);
+    if (at === undefined) known.set(name, (at = gl.getUniformLocation(program, name)));
+    return at;
   };
 
   const layer = (id: string): CustomLayerInterface => {
@@ -141,13 +164,16 @@ export function addPlaneSky(map: MapLibreMap): void {
       return { program: createProgram(gl, vertex, fragment), buffer };
     };
     const attribute = (gl: WebGLRenderingContext, program: WebGLProgram, name: string, size: number, stride: number, offset: number) => {
-      const at = gl.getAttribLocation(program, name);
+      let known = attributes.get(program);
+      if (!known) attributes.set(program, (known = new Map()));
+      let at = known.get(name);
+      if (at === undefined) known.set(name, (at = gl.getAttribLocation(program, name)));
       gl.enableVertexAttribArray(at);
       gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, offset);
     };
     const use = (gl: WebGLRenderingContext, program: WebGLProgram, s: ReturnType<typeof scene>) => {
       gl.useProgram(program);
-      const at = (name: string) => gl.getUniformLocation(program, name);
+      const at = (name: string) => uniform(gl, program, name);
       gl.uniform3fv(at('uRight'), s.right);
       gl.uniform3fv(at('uUp'), s.up);
       gl.uniform3fv(at('uForward'), s.forward);
@@ -218,6 +244,8 @@ export function addPlaneSky(map: MapLibreMap): void {
   };
 
   window.addEventListener('plane-3d-look', event => {
+    // The next opening may be somewhere else: work the light out afresh.
+    light = null;
     if ((event as CustomEvent<{ open: boolean }>).detail.open) add();
     else remove();
   });
