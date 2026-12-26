@@ -1,0 +1,20 @@
+/* The speed and altitude tick marks, drawn on their own layer and slid with a transform, so the
+   browser does not repaint them every frame. The pattern is the one .hud-ticks had. */
+#p3d .hud-ticks { overflow: hidden; background: none; }
+#p3d .hud-ticks::before {
+  content: '';
+  position: absolute;
+  top: -50px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-image:
+    repeating-linear-gradient(to bottom, var(--hud) 0 1px, transparent 1px 50px),
+    repeating-linear-gradient(to bottom, var(--hud) 0 1px, transparent 1px 10px);
+  background-size: 14px 50px, 7px 50px;
+  background-repeat: repeat-y;
+  transform: translateY(var(--run, 0px));
+  will-change: transform;
+}
+#p3d .hud-l .hud-ticks::before { background-position-x: right; }
+#p3d .hud-r .hud-ticks::before { background-position-x: left; }

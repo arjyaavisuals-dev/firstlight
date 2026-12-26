@@ -2,9 +2,10 @@
 // sides, a pitch ladder and flight-path marker round the plane, camera view buttons and the glare
 // of the sun.
 //
-// plane-3d.ts hands it the numbers every frame; it only draws them. Moving parts move by transform
-// or background position, with no blur, to stay cheap.
+// plane-3d.ts hands it the numbers every frame; it only draws them. Moving parts move by transform,
+// with no blur, to stay cheap.
 import './plane-3d-hud.css';
+import './plane-3d-hud-ticks.css';
 import { sunScreenPos, VIEWS, type ViewId } from './plane-3d-view';
 
 export type HudData = {
@@ -46,10 +47,22 @@ const TEXT_EVERY_MS = 70;
 const TOAST_MS = 1800;
 /** Descending below this height above the ground raises the warning, ft. */
 const LOW_FT = 1000;
+/** The tick pattern repeats every this many pixels. */
+const TICK_PERIOD = 50;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const int = (n: number) => Math.round(n).toLocaleString('en-US');
 const NAMES: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+
+/** Slide a rail's ticks to where the value puts them, on whole screen pixels so the lines stay sharp. */
+function runTicks(el: HTMLElement | SVGElement, px: number): void {
+  const ratio = window.devicePixelRatio || 1;
+  const within = ((px % TICK_PERIOD) + TICK_PERIOD) % TICK_PERIOD;
+  const value = `${(Math.round(within * ratio) / ratio).toFixed(3)}px`;
+  if (el.dataset.run === value) return;
+  el.dataset.run = value;
+  el.style.setProperty('--run', value);
+}
 
 function compass(): string {
   let out = '';
@@ -245,8 +258,8 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
       const path = speed > 30 ? (Math.atan2(d.vsMs, speed) * 180) / Math.PI : d.pitchDeg;
       q.fpm.setAttribute('transform', `translate(0 ${(clamp(d.pitchDeg - path, -15, 15) * LADDER).toFixed(1)})`);
       // The rail ticks run with the value: 10 px for each 5 kt or 100 ft.
-      q.spdTicks.style.backgroundPositionY = `${((d.speedKt ?? 0) * 2).toFixed(1)}px`;
-      q.altTicks.style.backgroundPositionY = `${(d.altM * FT_PER_M * 0.1).toFixed(1)}px`;
+      runTicks(q.spdTicks, (d.speedKt ?? 0) * 2);
+      runTicks(q.altTicks, d.altM * FT_PER_M * 0.1);
 
       const now = performance.now();
       if (now - lastText < TEXT_EVERY_MS) return;
