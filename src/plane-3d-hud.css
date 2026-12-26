@@ -1,10 +1,10 @@
 /* The 3D view's head-up display. Only the buttons take the pointer; everything else lets drags
    and scrolls through to the map. */
 #p3d {
-  --ice: #8ff4ff;
-  --white: #f0feff;
+  /* One phosphor colour, as on a real head-up display. */
+  --hud: #6dff9c;
   --amber: #ffb347;
-  --ink: rgba(2, 14, 24, 0.55);
+  --ink: rgba(0, 12, 6, 0.28);
   /* Just above the bottom bar's centre core, which tops out 210px up at full size (control-bar.css). */
   --views-bottom: calc(18px + 210px * var(--hud-scale, 1) + env(safe-area-inset-bottom, 0px));
   /* The view console grows and shrinks with the bar, within limits that keep it easy to tap. */
@@ -14,11 +14,11 @@
   z-index: 4;
   pointer-events: none;
   overflow: hidden;
-  font-family: 'Chakra Petch', 'Segoe UI', system-ui, sans-serif;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
-  color: var(--ice);
-  /* A dark edge keeps the cyan readable over bright sky and snow. */
-  text-shadow: 0 0 2px #00131f, 0 1px 3px #00131f;
+  color: var(--hud);
+  /* A dark edge keeps the green readable over bright sky and snow. */
+  text-shadow: 0 0 1px #001a09, 0 1px 2px #001a09;
 }
 #p3d[hidden], #p3d [hidden], #p3d[data-instruments='off'] .hud { display: none; }
 .p3d-vignette {
@@ -39,33 +39,45 @@
     radial-gradient(circle, rgba(255, 255, 255, 0.95) 0, rgba(255, 255, 255, 0.55) 1.4%, rgba(255, 255, 255, 0) 5%),
     radial-gradient(circle, currentColor 0, rgba(255, 220, 160, 0.16) 22%, transparent 60%);
 }
-.hud { position: absolute; inset: 0; animation: hud-on 0.6s ease-out; }
+.hud { position: absolute; inset: 0; animation: hud-on 0.4s ease-out; }
 @keyframes hud-on {
-  from { opacity: 0; transform: scale(1.04); }
+  from { opacity: 0; }
+}
+/* The fixed aircraft reference: the pitch ladder moves against it. */
+.hud::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 90px;
+  height: 18px;
+  transform: translate(-50%, -2px);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 18' fill='none' stroke='%236dff9c' stroke-width='1.5'%3E%3Cpath d='M0 2H28L36 14L45 4L54 14L62 2H90'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* Compass */
+/* Heading tape */
 .hud-compass {
   position: absolute;
-  top: 10px;
+  top: 14px;
   left: 50%;
   width: min(480px, 80vw);
-  height: 34px;
+  height: 30px;
   transform: translateX(-50%);
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+  border-bottom: 1px solid var(--hud);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
 }
-.hud-strip { position: absolute; left: 50%; top: 0; }
+.hud-strip { position: absolute; left: 50%; top: 0; height: 100%; }
 .hud-strip i {
   position: absolute;
-  top: 0;
+  bottom: 0;
   width: 40px;
   margin-left: -20px;
-  padding-top: 13px;
+  padding-bottom: 12px;
   text-align: center;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1.2;
   font-style: normal;
 }
@@ -73,23 +85,33 @@
   content: '';
   position: absolute;
   left: 19.5px;
-  top: 0;
+  bottom: 0;
   width: 1px;
-  height: 6px;
+  height: 5px;
   background: currentColor;
 }
-.hud-strip i[data-major='true']::before { height: 11px; }
+.hud-strip i[data-major='true']::before { height: 9px; }
 .hud-hdg {
   position: absolute;
-  top: 46px;
+  top: 50px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 1px 12px;
-  border-top: 2px solid var(--ice);
+  padding: 2px 10px;
+  border: 1px solid var(--hud);
   background: var(--ink);
-  color: var(--white);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
+}
+/* Index mark between the tape and the heading box. */
+.hud-hdg::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top: 0;
+  border-bottom: 6px solid var(--hud);
 }
 
 /* Pitch ladder and flight-path marker */
@@ -101,59 +123,63 @@
   transform: translate(-50%, -50%);
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.25;
+  filter: drop-shadow(0 0 1px #001a09);
   -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
   mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
 }
-.hud-ladder { opacity: 0.6; }
-.hud-ladder text { fill: currentColor; stroke: none; font: 400 12px 'Chakra Petch', sans-serif; }
-.hud-fpm { stroke: var(--white); stroke-width: 2; }
+.hud-ladder { opacity: 0.8; }
+.hud-ladder text { fill: currentColor; stroke: none; font: 500 11px 'JetBrains Mono', monospace; }
+.hud-fpm { stroke-width: 1.75; }
 
-/* Speed and altitude rails */
+/* Speed and altitude tapes */
 .hud-rail {
   position: absolute;
   top: 50%;
-  height: min(300px, 44vh);
+  height: min(340px, 48vh);
   width: 140px;
   transform: translateY(-50%);
 }
-.hud-l { left: max(16px, 12vw); }
-.hud-r { right: max(16px, 12vw); }
+.hud-l { left: max(16px, 14vw); }
+.hud-r { right: max(16px, 14vw); }
 .hud-ticks {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 14px;
-  background: repeating-linear-gradient(to bottom, var(--ice) 0 1px, transparent 1px 10px);
-  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
-  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  /* A long mark every fifth one. The pattern is 50px tall, five steps of 10px. */
+  background-image:
+    repeating-linear-gradient(to bottom, var(--hud) 0 1px, transparent 1px 50px),
+    repeating-linear-gradient(to bottom, var(--hud) 0 1px, transparent 1px 10px);
+  background-size: 14px 50px, 7px 50px;
+  background-repeat: repeat-y;
+  -webkit-mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+  mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
 }
-.hud-l .hud-ticks { right: 0; }
-.hud-r .hud-ticks { left: 0; }
+.hud-l .hud-ticks { right: 0; background-position-x: right; border-right: 1px solid var(--hud); }
+.hud-r .hud-ticks { left: 0; background-position-x: left; border-left: 1px solid var(--hud); }
 .hud-read {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  width: 118px;
-  padding: 6px 10px;
+  width: 112px;
+  height: 36px;
   box-sizing: border-box;
-  background: var(--ink);
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--hud);
+  background: rgba(0, 12, 6, 0.55);
 }
-.hud-l .hud-read {
-  left: 0;
-  text-align: right;
-  border-right: 3px solid var(--ice);
-  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px);
-}
-.hud-r .hud-read {
-  right: 0;
-  border-left: 3px solid var(--ice);
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
-}
-.hud-read span, .hud-read small { font-size: 11px; min-height: 14px; }
-.hud-read b { font-size: 30px; font-weight: 600; line-height: 1.1; color: var(--white); }
+.hud-l .hud-read { left: 0; justify-content: flex-end; }
+.hud-r .hud-read { right: 0; justify-content: flex-start; }
+/* The label sits above the box and the second value below it. */
+.hud-read span, .hud-read small { position: absolute; left: 0; right: 0; font-size: 11px; white-space: nowrap; }
+.hud-read span { bottom: calc(100% + 6px); text-transform: uppercase; }
+.hud-read small { top: calc(100% + 6px); }
+.hud-l .hud-read span, .hud-l .hud-read small { text-align: right; }
+.hud-r .hud-read span, .hud-r .hud-read small { text-align: left; }
+.hud-read b { font-size: 22px; font-weight: 600; line-height: 1; }
 
 .hud-foot {
   position: absolute;
@@ -164,7 +190,8 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: 13px;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 .hud-foot strong {
@@ -279,7 +306,8 @@ body:has(#p3d:not([hidden])) #hud-toast {
   top: 84px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 14px;
+  font-size: 13px;
+  text-transform: uppercase;
   white-space: nowrap;
   opacity: 0;
   transition: opacity 0.35s ease;
@@ -288,6 +316,8 @@ body:has(#p3d:not([hidden])) #hud-toast {
 
 /* No readout in the top left while the 3D view is open; the title above it stays. */
 body:has(#p3d:not([hidden])) #hud .intel { display: none; }
+/* Nor the three map look buttons at the top: the heading tape has that space. Keys 1 to 3 still work. */
+body:has(#p3d:not([hidden])) #looks { display: none; }
 
 /* On a narrow screen the buttons also have to clear the minimap. */
 @media (max-width: 700px) {
@@ -296,12 +326,13 @@ body:has(#p3d:not([hidden])) #hud .intel { display: none; }
   }
 }
 @media (max-width: 640px) {
-  .hud-att { display: none; }
-  .hud-rail { width: 96px; }
+  .hud-att, .hud::after { display: none; }
+  .hud-rail { width: 92px; }
   .hud-l { left: 6px; }
   .hud-r { right: 6px; }
-  .hud-read { width: 90px; }
-  .hud-read b { font-size: 22px; }
+  .hud-read { width: 84px; }
+  .hud-read span { white-space: normal; }
+  .hud-read b { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hud { animation: none; }
