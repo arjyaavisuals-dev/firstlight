@@ -5,18 +5,24 @@ import { plane3DIsFlat } from '../plane-3d';
 
 const RAD = Math.PI / 180;
 const EARTH_KM = 6371;
-/** The most tags on screen at once: the nearest satellites get them, the rest are icons alone. */
+/** The most tags on screen at once: the nearest satellites get them, the rest are dots. */
 const MAX_TAGS = 20;
 const FONT = '"JetBrains Mono", ui-monospace, monospace';
 
-type Data = { features: { geometry: { coordinates: [number, number] }; properties: { name: string; km: number; c: string } }[] };
-type Seen = { x: number; y: number; range: number; name: string; color: string };
+type Data = { features: { geometry: { coordinates: [number, number] }; properties: { n: number; name: string; km: number; c: string } }[] };
+type Seen = { id: number; x: number; y: number; range: number; name: string; color: string };
+/** A satellite gliding from where it was drawn to the newest position it was given. */
+type Track = { from: number[]; to: number[]; start: number; ms: number };
 
 const earthFixed = (lng: number, lat: number, km: number) => {
   const r = EARTH_KM + km;
   return [r * Math.cos(lat * RAD) * Math.cos(lng * RAD), r * Math.cos(lat * RAD) * Math.sin(lng * RAD), r * Math.sin(lat * RAD)];
 };
 const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const between = (t: Track, now: number) => {
+  const k = Math.min(1, (now - t.start) / t.ms);
+  return t.from.map((v, i) => v + (t.to[i] - v) * k);
+};
 
 export function addSatelliteSky(map: MapLibreMap): void {
   const canvas = document.createElement('canvas');
@@ -25,51 +31,30 @@ export function addSatelliteSky(map: MapLibreMap): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   let drawn = false;
+  const tracks = new Map<number, Track>();
+  /** Who had a tag in the last frame: they keep it, so tags do not jump between neighbours. */
+  let tagged = new Set<number>();
 
-  /** The satellite icon, 22 px wide: two solar panels, a body and a dish, tilted as in flight. */
-  const icon = (x: number, y: number, color: string) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(-35 * RAD);
-    // A dark edge keeps it clear against a bright sky.
-    ctx.shadowColor = '#02101a';
-    ctx.shadowBlur = 3;
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#e4eef1';
-    ctx.beginPath();
-    ctx.moveTo(-4, 0);
-    ctx.lineTo(4, 0);
-    ctx.stroke();
-    for (const left of [-11, 4.5]) {
-      ctx.fillStyle = '#123a63';
-      ctx.fillRect(left, -3.5, 6.5, 7);
-      ctx.strokeStyle = color;
-      ctx.strokeRect(left, -3.5, 6.5, 7);
-      ctx.beginPath();
-      ctx.moveTo(left + 3.25, -3.5);
-      ctx.lineTo(left + 3.25, 3.5);
-      ctx.moveTo(left, 0);
-      ctx.lineTo(left + 6.5, 0);
-      ctx.stroke();
+  /** Where a satellite is drawn now. Positions arrive in steps; this moves evenly from one to the next. */
+  const glide = (id: number, to: number[], now: number): number[] => {
+    const t = tracks.get(id);
+    // New, or not drawn for a long while: start where it is.
+    if (!t || now - t.start > 10_000) {
+      tracks.set(id, { from: to, to, start: now, ms: 1000 });
+      return to;
     }
-    ctx.fillStyle = '#e4eef1';
-    ctx.fillRect(-2.5, -3.5, 5, 7);
-    ctx.fillStyle = color;
-    ctx.fillRect(-2.5, -1, 5, 2);
-    // The dish, below the body.
-    ctx.strokeStyle = '#e4eef1';
-    ctx.beginPath();
-    ctx.moveTo(0, 3.5);
-    ctx.lineTo(0, 6);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 9, 3, 1.15 * Math.PI, 1.85 * Math.PI);
-    ctx.stroke();
-    ctx.restore();
+    if (to.some((v, i) => v !== t.to[i])) {
+      // Take as long as the last step took to arrive.
+      const next = { from: between(t, now), to, start: now, ms: Math.min(5000, Math.max(200, now - t.start)) };
+      tracks.set(id, next);
+      return next.from;
+    }
+    return between(t, now);
   };
 
   /** The satellites above the horizon that fall inside the picture, nearest first. */
   const look = (data: Data, width: number, height: number): Seen[] => {
+    const now = performance.now();
     const { lng, lat } = map.getCenter();
     const me = earthFixed(lng, lat, 0);
     const east = [-Math.sin(lng * RAD), Math.cos(lng * RAD), 0];
@@ -87,7 +72,8 @@ export function addSatelliteSky(map: MapLibreMap): void {
     const seen: Seen[] = [];
     for (const f of data.features) {
       const [sLng, sLat] = f.geometry.coordinates;
-      const at = earthFixed(sLng, sLat, f.properties.km);
+      const { n: id, km, name, c } = f.properties;
+      const at = glide(id, earthFixed(sLng, sLat, km), now);
       const away = [at[0] - me[0], at[1] - me[1], at[2] - me[2]];
       // East, north and up, as the viewer has them.
       const local = [dot(away, east), dot(away, north), dot(away, zenith)];
@@ -96,9 +82,9 @@ export function addSatelliteSky(map: MapLibreMap): void {
       const x = ((dot(local, right) / (depth * tanX) + 1) / 2) * width;
       const y = ((1 - dot(local, up) / (depth * tanY)) / 2) * height;
       if (x < 0 || x > width || y < 0 || y > height) continue;
-      seen.push({ x, y, range: Math.hypot(...away), name: f.properties.name, color: f.properties.c });
+      seen.push({ id, x, y, range: Math.hypot(...away), name, color: c });
     }
-    return seen.sort((a, b) => a.range - b.range);
+    return seen.sort((a, b) => Number(tagged.has(b.id)) - Number(tagged.has(a.id)) || a.range - b.range);
   };
 
   /** The four corners, a leader line and the tag, as on the cameras. */
@@ -110,11 +96,11 @@ export function addSatelliteSky(map: MapLibreMap): void {
     ctx.font = `500 8.5px ${FONT}`;
     const w = Math.ceil(8 + nameWidth + 5 + ctx.measureText(far).width + 5);
     const h = 17;
-    const half = 14;
+    const half = 9;
     const left = s.x - half - 10 - w;
     const top = s.y - half - 14 - h;
-    // A tag that would cover another is left out: the icon still shows.
-    if (taken.some(([l, t, tw]) => left < l + tw && left + w > l && top < t + h && top + h > t)) return;
+    // A tag that would cover another is left out: the dot still shows.
+    if (taken.some(([l, t, tw]) => left < l + tw && left + w > l && top < t + h && top + h > t)) return false;
     taken.push([left, top, w]);
 
     ctx.fillStyle = 'rgba(12, 22, 28, 0.82)';
@@ -137,11 +123,12 @@ export function addSatelliteSky(map: MapLibreMap): void {
     for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       const x = s.x + dx * half;
       const y = s.y + dy * half;
-      ctx.moveTo(x - dx * 5, y);
+      ctx.moveTo(x - dx * 4, y);
       ctx.lineTo(x, y);
-      ctx.lineTo(x, y - dy * 5);
+      ctx.lineTo(x, y - dy * 4);
     }
     ctx.stroke();
+    return true;
   };
 
   map.on('render', () => {
@@ -163,10 +150,18 @@ export function addSatelliteSky(map: MapLibreMap): void {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const taken: number[][] = [];
+    const now = new Set<number>();
     for (const s of look(data, width, height)) {
-      icon(s.x, s.y, s.color);
-      if (taken.length < MAX_TAGS) tag(s, taken);
+      ctx.fillStyle = s.color;
+      ctx.strokeStyle = '#02020a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 2.5, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      if (taken.length < MAX_TAGS && tag(s, taken)) now.add(s.id);
     }
+    tagged = now;
     drawn = true;
   });
 }
