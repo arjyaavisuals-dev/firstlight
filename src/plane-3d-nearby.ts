@@ -1,6 +1,6 @@
 // Life around the chosen plane in the 3D view: other aircraft where they would really be seen,
 // and the names of towns, airports and peaks on the ground.
-import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { Map as MapLibreMap, MapSourceDataEvent } from 'maplibre-gl';
 import { plane3DIsFlat } from './plane-3d';
 import { travel } from './plane-3d-camera';
 import { cameraAltOf } from './plane-3d-view';
@@ -16,6 +16,10 @@ const PLACE_RANGE_M = 90_000;
 const MAX_PLANE_TAGS = 8;
 const MAX_PLACES = 12;
 const KEYS = ['commercial_flights', 'private_flights', 'private_jets', 'military_flights'];
+/** Aircraft reported further than this from the camera cannot have flown into range, degrees of latitude. */
+const NEAR_DEG = 3;
+/** How often things that change slowly (who is near, the sun, the chosen plane) are looked up again, ms. */
+const SLOW_MS = 1000;
 
 type Flight = {
   lat: number; lng: number; alt?: number; heading?: number; speed_knots?: number | null;
@@ -36,6 +40,16 @@ export function addNearby(map: MapLibreMap): void {
   let open = false;
   let loadTimer = 0;
   let placeTimer = 0;
+  /** New place tiles have arrived since they were last read. */
+  let placesStale = true;
+  /** Looked up once a second, not every frame. */
+  let nearby: Flight[] = [];
+  let slowAt = 0;
+  let night = false;
+  let own: string | undefined;
+  let ownCall: string | null | undefined;
+  /** Measuring text is slow, and the same labels come back every frame. */
+  const widths = new Map<string, number>();
 
   async function load(): Promise<void> {
     try {
@@ -50,23 +64,30 @@ export function addNearby(map: MapLibreMap): void {
         }
       }
       for (const [id, f] of flights) if (Date.now() - f.at > 360_000) flights.delete(id);
+      slowAt = 0;
     } catch (err) {
       console.warn('[nearby] no traffic', err);
     }
   }
 
-  /** Read place names from vector tiles. The circle layers are invisible: they only make the tiles load. */
+  /** Read place names from vector tiles. The layers draw nothing: they only make the tiles load. */
   function readPlaces(): void {
     try {
       if (!map.getSource(SOURCE)) {
         map.addSource(SOURCE, { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '&copy; OpenStreetMap contributors, OpenFreeMap' });
+        placesStale = true;
       }
-      const found = new Map<string, Place>();
       for (const layer of ['place', 'aerodrome_label', 'mountain_peak']) {
         const id = `${SOURCE}-${layer}`;
         if (!map.getLayer(id)) {
-          map.addLayer({ id, type: 'circle', source: SOURCE, 'source-layer': layer, paint: { 'circle-opacity': 0, 'circle-radius': 0 } });
+          // A filter that matches nothing: no shapes are built or drawn.
+          map.addLayer({ id, type: 'circle', source: SOURCE, 'source-layer': layer, filter: ['literal', false] });
         }
+      }
+      if (!placesStale) return;
+      placesStale = false;
+      const found = new Map<string, Place>();
+      for (const layer of ['place', 'aerodrome_label', 'mountain_peak']) {
         for (const f of map.querySourceFeatures(SOURCE, { sourceLayer: layer })) {
           if (f.geometry.type !== 'Point') continue;
           const p = f.properties as Record<string, string | number | undefined>;
@@ -139,7 +160,13 @@ export function addNearby(map: MapLibreMap): void {
     const taken: Box[] = [];
     const label = (text: string, x: number, y: number, color: string) => {
       ctx.font = `600 10px ${FONT}`;
-      const w = ctx.measureText(text).width + 10;
+      let w = widths.get(text);
+      if (w === undefined) {
+        if (widths.size > 500) widths.clear();
+        w = ctx.measureText(text).width + 10;
+        // Until the font has loaded the width is only a stand-in, so it is not kept.
+        if (document.fonts.status === 'loaded') widths.set(text, w);
+      }
       const box: Box = [x - w / 2, y - 8, w, 16];
       if (taken.some(([l, t, tw, th]) => box[0] < l + tw && box[0] + w > l && box[1] < t + th && box[1] + 16 > t)) return false;
       taken.push(box);
@@ -152,11 +179,22 @@ export function addNearby(map: MapLibreMap): void {
       return true;
     };
 
+    const now = Date.now();
+    if (now - slowAt > SLOW_MS) {
+      slowAt = now;
+      night = sunPosition(new Date(), c.lat, c.lng).elevationDeg < -4;
+      own = document.querySelector('#plane [data-k="hex"]')?.textContent?.toLowerCase();
+      ownCall = document.querySelector('#plane [data-k="call"]')?.textContent;
+      const lngDeg = NEAR_DEG / Math.max(0.05, Math.cos(cam.lat * RAD));
+      nearby = [...flights.values()].filter(f => Math.abs(f.lat - cam.lat) < NEAR_DEG && Math.abs(((f.lng - cam.lng + 540) % 360) - 180) < lngDeg);
+    }
+
     // Ground names.
     let shown = 0;
     const near = places
       .map(p => ({ p, s: see(p.lng, p.lat, 0, PLACE_RANGE_M) }))
-      .filter(v => v.s !== null)
+      // Height moves a point up or down, hardly sideways, so one far off to a side can be left out early.
+      .filter(v => v.s !== null && v.s.x > -width / 2 && v.s.x < width * 1.5)
       .sort((a, z) => a.p.rank - z.p.rank || a.s!.range - z.s!.range);
     for (const { p, s } of near) {
       if (shown >= MAX_PLACES) break;
@@ -180,12 +218,8 @@ export function addNearby(map: MapLibreMap): void {
     }
 
     // Other aircraft. The chosen one is already drawn as the model.
-    const own = document.querySelector('#plane [data-k="hex"]')?.textContent?.toLowerCase();
-    const ownCall = document.querySelector('#plane [data-k="call"]')?.textContent;
-    const now = Date.now();
-    const night = sunPosition(new Date(), c.lat, c.lng).elevationDeg < -4;
     const traffic = [];
-    for (const f of flights.values()) {
+    for (const f of nearby) {
       if (f.grounded || !f.alt || (own && f.icao24?.toLowerCase() === own) || (ownCall && f.callsign === ownCall)) continue;
       const metres = (f.speed_knots ?? 0) * 0.514444 * Math.min(600, (now - f.at) / 1000);
       const heading = f.heading ?? 0;
@@ -253,11 +287,17 @@ export function addNearby(map: MapLibreMap): void {
     ctx.globalAlpha = 1;
   }
 
+  map.on('sourcedata', (e: MapSourceDataEvent) => {
+    if (e.sourceId === SOURCE && e.tile) placesStale = true;
+  });
+
   window.addEventListener('plane-3d-look', event => {
     open = (event as CustomEvent<{ open: boolean }>).detail.open;
     window.clearInterval(loadTimer);
     window.clearInterval(placeTimer);
     if (open) {
+      placesStale = true;
+      slowAt = 0;
       void load();
       loadTimer = window.setInterval(() => void load(), 120_000);
       placeTimer = window.setInterval(readPlaces, 2000);
@@ -265,6 +305,7 @@ export function addNearby(map: MapLibreMap): void {
     }
     canvas.remove();
     places = [];
+    nearby = [];
     try {
       for (const layer of ['place', 'aerodrome_label', 'mountain_peak']) {
         if (map.getLayer(`${SOURCE}-${layer}`)) map.removeLayer(`${SOURCE}-${layer}`);
