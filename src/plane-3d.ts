@@ -26,6 +26,7 @@ import {
 import { createFollower } from './plane-3d-flight';
 import { createPlane3DHud } from './plane-3d-hud';
 import { createPlaneLayer } from './plane-3d-layer';
+import { createChaseRig } from './plane-3d-rig';
 import {
   cameraAltOf, cockpitPlan, COCKPIT_EYE_FRAC, DRONE_DISTANCE, DRONE_YAW_DEG_S, LEVEL, nextView, stepAttitude,
   type AttitudeState, type ViewId,
@@ -40,6 +41,8 @@ const LAYER_ID = 'plane-3d';
 /** An empty source whose only job is to put the aircraft model's credit on the map while it is drawn. */
 const MODEL_CREDIT = 'plane-model-credit';
 const FLY_IN_MS = 1400;
+/** How long the camera takes to sweep from one view to another. */
+const VIEW_BLEND_MS = 600;
 /** The map's own tilt when it is at rest (see main.ts). */
 const REST_PITCH = 20;
 const REST_EASE_MS = 800;
@@ -252,8 +255,10 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
   /** The credit line now on the map, if any. */
   let creditNow: string | null = null;
   let raf = 0;
-  let entry: { at: number; from: CameraPlan } | null = null;
+  let entry: { at: number; from: CameraPlan; ms: number } | null = null;
   const follower = createFollower();
+  /** Smooths the chase and drone cameras' heading and distance. */
+  const rig = createChaseRig();
   let shown: Pose | null = null;
   let lastFrame = 0;
   let lastSun = 0;
@@ -301,6 +306,9 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
 
   /** Change the camera view. */
   function setView(next: ViewId, announce = true): void {
+    // Sweep to the new view from where the camera is. The window seat has its own frame, so it cuts.
+    if (announce && next !== 'wing' && view !== 'wing') entry = { at: performance.now(), from: readCamera(), ms: VIEW_BLEND_MS };
+    else if (announce) entry = null;
     // Asking for the wing again moves to the window on the other side.
     if (next === 'wing' && view === 'wing') wing.flip();
     if (next !== 'wing') wing.stop();
@@ -308,6 +316,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     lookTarget = LOOK_REST;
     shownLook = LOOK_REST;
     distance = next === 'drone' ? DRONE_DISTANCE * baseDistance : baseDistance;
+    rig.reset();
     layer.setVisible(next !== 'cockpit' && next !== 'wing');
     hud.setView(next, announce);
   }
@@ -548,12 +557,14 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
             still,
           });
         } else {
+          // The camera trails the plane's turns a little, and eases in and out.
+          const eased = rig.step({ headingDeg: drawn.headingDeg, distance }, dt, still);
           // The camera keeps a number of model lengths back, so scaling the length moves it in or out.
-          plan = chasePlan({ ...drawn, altM: drawn.altM + camLift }, lengthM * MODEL_SCALE * distance, height, shownLook);
+          plan = chasePlan({ ...drawn, headingDeg: eased.headingDeg, altM: drawn.altM + camLift }, lengthM * MODEL_SCALE * eased.distance, height, shownLook);
         }
 
-        const t = entry && !still ? Math.min(1, (now - entry.at) / FLY_IN_MS) : 1;
-        const cam = entry && t < 1 ? blendPlans(entry.from, plan, smoothstep(t)) : plan;
+        const t = entry && !still ? Math.min(1, (now - entry.at) / entry.ms) : 1;
+        const cam = entry && t < 1 ? blendPlans(entry.from, plan, smoothstep(Math.max(0, t))) : plan;
         map.jumpTo({ center: [cam.center.lng, cam.center.lat], zoom: cam.zoom, bearing: cam.bearing, pitch: cam.pitch });
         keepClear(cam, height, dt);
 
@@ -739,7 +750,7 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
     addTerrain();
     setView('chase', false);
     hud.show();
-    entry = { at: performance.now(), from: readCamera() };
+    entry = { at: performance.now(), from: readCamera(), ms: FLY_IN_MS };
     void loadManifest().then(m => {
       manifest = m;
     });
