@@ -1,10 +1,10 @@
 /* The 3D view's head-up display. Only the buttons take the pointer; everything else lets drags
    and scrolls through to the map. */
 #p3d {
-  /* One phosphor colour, as on a real head-up display. */
-  --hud: #6dff9c;
+  /* One display colour, as on a real head-up display. The same blue is in the .hud::after picture. */
+  --hud: #6fd3ff;
   --amber: #ffb347;
-  --ink: rgba(0, 12, 6, 0.28);
+  --ink: rgba(0, 10, 22, 0.28);
   /* Just above the bottom bar's centre core, which tops out 210px up at full size (control-bar.css). */
   --views-bottom: calc(18px + 210px * var(--hud-scale, 1) + env(safe-area-inset-bottom, 0px));
   /* The view console grows and shrinks with the bar, within limits that keep it easy to tap. */
@@ -17,8 +17,8 @@
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
   color: var(--hud);
-  /* A dark edge keeps the green readable over bright sky and snow. */
-  text-shadow: 0 0 1px #001a09, 0 1px 2px #001a09;
+  /* A dark edge keeps the blue readable over bright sky and snow. */
+  text-shadow: 0 0 1px #00101f, 0 1px 2px #00101f, 0 0 4px rgba(0, 16, 31, 0.7);
 }
 #p3d[hidden], #p3d [hidden], #p3d[data-instruments='off'] .hud { display: none; }
 .p3d-vignette {
@@ -52,7 +52,7 @@
   width: 90px;
   height: 18px;
   transform: translate(-50%, -2px);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 18' fill='none' stroke='%236dff9c' stroke-width='1.5'%3E%3Cpath d='M0 2H28L36 14L45 4L54 14L62 2H90'/%3E%3C/svg%3E") center / contain no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 18' fill='none' stroke='%236fd3ff' stroke-width='1.5'%3E%3Cpath d='M0 2H28L36 14L45 4L54 14L62 2H90'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* Heading tape */
@@ -124,7 +124,7 @@
   fill: none;
   stroke: currentColor;
   stroke-width: 1.25;
-  filter: drop-shadow(0 0 1px #001a09);
+  filter: drop-shadow(0 0 1px #00101f);
   -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
   mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
 }
@@ -169,7 +169,7 @@
   display: flex;
   align-items: center;
   border: 1px solid var(--hud);
-  background: rgba(0, 12, 6, 0.55);
+  background: rgba(0, 10, 22, 0.55);
 }
 .hud-l .hud-read { left: 0; justify-content: flex-end; }
 .hud-r .hud-read { right: 0; justify-content: flex-start; }
