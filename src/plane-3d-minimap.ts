@@ -6,6 +6,8 @@
 // second to keep its cost low.
 import maplibregl, { type StyleSpecification } from 'maplibre-gl';
 import './plane-3d-minimap.css';
+// The phone's data layers button, loaded here with the 3D view's other extras.
+import './plane-3d-layers';
 import type { Plane3D } from './plane-3d';
 import type { Pose } from './plane-3d-camera';
 import { createFollower, type Fix } from './plane-3d-flight';
