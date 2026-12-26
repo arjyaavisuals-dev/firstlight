@@ -1,0 +1,56 @@
+/* The 3D view on phones, upright or on their side. Desktop and tablets are not touched. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 520px) {
+  /* Only the flying belongs on a small screen: the home screen's title, panels, bottom bar and
+     side fade go while the 3D view is open. */
+  body:has(#p3d:not([hidden])) :is(#brand, #hud, #hud-bar, #hud-toast, #style-indicator, #fade, #planes, #wind) {
+    display: none !important;
+  }
+  /* The Escort button stays only while a mission is flying, below the heading tape. */
+  body:has(#p3d:not([hidden])):not(:has(#mission[data-mode='flying'])) #mission-open { display: none; }
+  body:has(#p3d:not([hidden])) #mission-open { top: calc(84px + env(safe-area-inset-top, 0px)); }
+
+  /* With the bar gone, the view buttons sit at the foot of the screen. */
+  body #p3d { --views-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Clear of the notch and status bar. */
+  body #p3d .hud-compass { top: calc(14px + env(safe-area-inset-top, 0px)); }
+  body #p3d .hud-hdg { top: calc(50px + env(safe-area-inset-top, 0px)); }
+  body #p3d .p3d-toast { top: calc(84px + env(safe-area-inset-top, 0px)); }
+  body #p3d .hud-foot { font-size: 11px; }
+
+  /* A smaller minimap. z-index 4 keeps it under the aircraft card when the card is opened. */
+  body #p3d-minimap {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    z-index: 4;
+    width: 88px;
+    height: 64px;
+    border-width: 2px;
+    border-radius: 10px;
+  }
+  body #p3d-minimap .mm-north {
+    left: calc(50% - 28px);
+    top: calc(50% - 28px);
+    width: 56px;
+    height: 56px;
+  }
+  body #p3d-minimap .mm-north span { font-size: 9px; }
+  body #p3d-minimap .mm-plane { width: 16px; height: 16px; }
+  body #p3d-minimap small { right: 3px; bottom: 1px; font-size: 6px; }
+}
+
+/* Upright, from the foot of the screen up: aircraft card, view buttons, minimap. */
+@media (max-width: 767px) {
+  body #p3d .hud-rail { height: min(260px, 36vh); }
+  body #p3d-minimap { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+
+  body:has(#plane:not([hidden])) #p3d { --views-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  body:has(#plane:not([hidden])):has(#p3d:not([hidden])) #p3d-minimap { bottom: calc(144px + env(safe-area-inset-bottom, 0px)); }
+
+  /* The folded card is one slim row: name, open and close. */
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] { padding: 12px 14px; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-micro { display: none; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-head { padding: 0 0 0 4px; }
+  /* The plate's corner ticks would cross the text at this height. */
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-frame g path:last-child { display: none; }
+}
