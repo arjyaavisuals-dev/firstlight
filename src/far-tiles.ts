@@ -6,12 +6,15 @@
 //    sharp as the middle;
 //  - imagery further out is left blurrier, down to one level coarser than MapLibre's own choice,
 //    so there is less to load and draw;
-//  - the elevation keeps its detail, so the far mountains keep their shape.
+//  - the elevation keeps its detail, so the far mountains keep their shape;
+//  - the level holds steady while the camera moves a little, so loaded ground is not swapped back and forth.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 
 const DETAIL = 1;
 const BLUR = 1;
 const DEG = Math.PI / 180;
+/** The middle of the view has to fall this far below the held level before a coarser one is taken. */
+const HOLD = 0.8;
 
 /** MapLibre 5.1's own choice of zoom for a tile. */
 function ownZoom(centreZoom: number, distance2d: number, height: number, toCentre: number, fovDeg: number): number {
@@ -38,16 +41,38 @@ export function blurFarTileZoom(centreZoom: number, distance2d: number, height: 
   return own + Math.max(2 * DETAIL - behind, -BLUR);
 }
 
+/**
+ * The same choice, made from a whole level for the middle of the view that goes up at once (never
+ * less sharp than before) but comes down only after the camera has clearly moved out.
+ */
+function steady(zoomFor: typeof farTileZoom): typeof farTileZoom {
+  let held: number | null = null;
+  return (centreZoom, distance2d, height, toCentre, fovDeg) => {
+    const level = Math.round(centreZoom);
+    if (held === null || level > held || centreZoom < held - HOLD) held = level;
+    return zoomFor(held, distance2d, height, toCentre, fovDeg);
+  };
+}
+
 type Source = { calculateTileZoom?: typeof farTileZoom };
 
 export function addFarTiles(map: MapLibreMap, isFlat: () => boolean): void {
+  /** One per source object, so a new source starts afresh. */
+  const choices = new WeakMap<Source, typeof farTileZoom>();
+
   const apply = () => {
     // The imagery, and the elevation the imagery is draped over.
     for (const [id, zoomFor] of [['imagery', blurFarTileZoom], ['plane-3d-dem', farTileZoom]] as const) {
       const source = map.getSource(id) as unknown as Source | undefined;
       if (!source) continue;
-      if (isFlat()) source.calculateTileZoom = zoomFor;
-      else delete source.calculateTileZoom;
+      if (!isFlat()) {
+        delete source.calculateTileZoom;
+        choices.delete(source);
+        continue;
+      }
+      let choice = choices.get(source);
+      if (!choice) choices.set(source, (choice = steady(zoomFor)));
+      source.calculateTileZoom = choice;
     }
   };
 
