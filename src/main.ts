@@ -55,8 +55,6 @@ const map = new maplibregl.Map({
   pitch: 20,
   minZoom: 0.8,
   maxZoom: 18,
-  // High-density screens are drawn at 1.5 at most, to keep the frame rate up. The 3D model shares this canvas.
-  pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
   // No attribution for now. TODO: add the tile providers' credits back before open sourcing.
   attributionControl: false,
   dragRotate: false,
