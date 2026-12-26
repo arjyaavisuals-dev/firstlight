@@ -7,6 +7,7 @@ import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './satellites.css';
 import { addGroup, CORE_GROUPS, readUcs, type Feed, type Satellite, type Ucs } from './catalog';
 import { CLASSES, type ClassId } from './classes';
+import { addSatelliteSky } from './sky';
 import type { ToWorker } from './worker';
 import type { SignalState } from '../temperature-legend';
 
@@ -96,7 +97,8 @@ export function addSatellites(map: MapLibreMap): void {
     list.forEach((s, i) => {
       if (only ? s !== only : !shown.has(s.classId)) return;
       const at = where(i);
-      if (at) features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: at }, properties: { n: s.noradId, c: CLASSES[s.classId].color } });
+      // The name and height are for the sky of the 3D view (sky.ts).
+      if (at) features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: at }, properties: { n: s.noradId, c: CLASSES[s.classId].color, name: s.name, km: positions[i * 4 + 2] } });
     });
     return { type: 'FeatureCollection' as const, features };
   }
@@ -293,4 +295,7 @@ export function addSatellites(map: MapLibreMap): void {
   toggle.id = ID;
   toggle.setAttribute('aria-pressed', 'false');
   document.body.append(toggle);
+
+  // The same satellites in the sky of the 3D view.
+  addSatelliteSky(map);
 }
