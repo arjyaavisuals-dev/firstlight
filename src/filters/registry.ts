@@ -3,6 +3,7 @@
    https://github.com/bilawalsidhu/gods-eye-view */
 import { animeShader } from './anime';
 import { retroShader } from './crt';
+import { ironbowShader } from './ironbow';
 import { nightVisionShader } from './nvg';
 import { noirShader } from './noir';
 import { thermalShader } from './thermal';
@@ -28,11 +29,12 @@ export type FilterShader = {
   fragmentShader: string;
 };
 
-export const FILTER_ORDER = ['normal', 'thermal', 'surveillance', 'retro', 'noir', 'anime'] as const;
+export const FILTER_ORDER = ['normal', 'thermal', 'whitehot', 'surveillance', 'retro', 'noir', 'anime'] as const;
 export type FilterId = (typeof FILTER_ORDER)[number];
 
 export const SHADERS: Record<Exclude<FilterId, 'normal'>, FilterShader> = {
-  thermal: thermalShader,
+  thermal: ironbowShader,
+  whitehot: thermalShader,
   surveillance: nightVisionShader,
   retro: retroShader,
   noir: noirShader,
@@ -42,6 +44,7 @@ export const SHADERS: Record<Exclude<FilterId, 'normal'>, FilterShader> = {
 export const FILTER_LABELS: Record<FilterId, string> = {
   normal: 'EO',
   thermal: 'FLIR',
+  whitehot: 'White Hot',
   surveillance: 'NVG',
   retro: 'Scope',
   noir: 'Recon',
@@ -50,7 +53,8 @@ export const FILTER_LABELS: Record<FilterId, string> = {
 
 export const FILTER_TITLES: Record<FilterId, string> = {
   normal: 'Show the globe without a filter',
-  thermal: 'Thermal camera: heat as light, with soft haze',
+  thermal: 'Thermal colour map: dark is cold, white is hot',
+  whitehot: 'Monochrome infrared with soft haze',
   surveillance: 'Night-vision goggles: green intensifier and a round tube',
   retro: 'CRT screen: RGB phosphor grille, scanlines and curved glass',
   noir: 'Black-and-white film with grain and a vignette',
