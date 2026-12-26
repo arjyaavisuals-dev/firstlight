@@ -4,14 +4,14 @@
 // While the 3D view has the map flat:
 //  - tiles near the camera, up to one level coarser than the middle of the view, are drawn as
 //    sharp as the middle;
-//  - imagery further out is left blurrier, down to two levels coarser than MapLibre's own choice,
+//  - imagery further out is left blurrier, down to one level coarser than MapLibre's own choice,
 //    so there is less to load and draw;
 //  - the elevation keeps its detail, so the far mountains keep their shape;
 //  - the level holds steady while the camera moves a little, so loaded ground is not swapped back and forth.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 
 const DETAIL = 1;
-const BLUR = 2;
+const BLUR = 1;
 const DEG = Math.PI / 180;
 /** The middle of the view has to fall this far below the held level before a coarser one is taken. */
 const HOLD = 0.8;
