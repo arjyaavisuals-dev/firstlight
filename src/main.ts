@@ -12,6 +12,7 @@ import { addMuni } from './muni';
 import { addCape } from './cape';
 import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
+import { addCity3D } from './city-3d';
 import { addClouds } from './clouds';
 import { addFarTiles } from './far-tiles';
 import { addMaritimeLines } from './maritime-lines';
@@ -92,6 +93,8 @@ addHud(map);
 addShips(map);
 // Submarine cable routes, listed under Ships.
 addMaritimeLines(map);
+// Lidar or block buildings, switched from the panel.
+addCity3D(map);
 const planes3d = addPlanes(map);
 // Stars and horizon haze for the 3D view. After the planes, so its style handler runs after theirs.
 addPlaneSky(map);
@@ -236,6 +239,21 @@ window.addEventListener('plane-3d-look', event => {
   } else if (!open && lookBeforePlane) {
     const back = lookBeforePlane;
     lookBeforePlane = null;
+    void showLook(back);
+  }
+});
+
+// The 3D Buildings switch drapes the satellite imagery over the city, and gives the viewer's own
+// look back when it is switched off.
+let lookBeforeCity: LookName | null = null;
+window.addEventListener('city-3d-look', event => {
+  const open = (event as CustomEvent<{ open: boolean }>).detail.open;
+  if (open && current !== 'satellite') {
+    lookBeforeCity = current;
+    void showLook('satellite');
+  } else if (!open && lookBeforeCity) {
+    const back = lookBeforeCity;
+    lookBeforeCity = null;
     void showLook(back);
   }
 });
