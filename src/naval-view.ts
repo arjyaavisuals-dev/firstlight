@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput } from 'maplibre-gl';
+import { createNavalWater } from './naval-water';
 
 export interface NavalViewOptions {
   longitude: number;
@@ -13,10 +14,12 @@ export interface NavalViewOptions {
 /** Decorative, unarmed 3D vessel overlay. Call map.addLayer(createNavalView(options)). */
 export function createNavalView(options: NavalViewOptions): CustomLayerInterface {
   let renderer: THREE.WebGLRenderer;
+  let map: { triggerRepaint(): void };
   let removed = false;
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
   const vessel = new THREE.Group();
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const hullMaterial = new THREE.MeshStandardMaterial({ color: 0x52646d, roughness: 0.8 });
   const deckMaterial = new THREE.MeshStandardMaterial({ color: 0x83949b, roughness: 0.75 });
@@ -45,6 +48,8 @@ export function createNavalView(options: NavalViewOptions): CustomLayerInterface
   box(2, 12, 2, 0, 13, 4, deckMaterial);
   vessel.rotation.y = -(options.heading ?? 0) * Math.PI / 180;
   scene.add(vessel);
+  const water = createNavalWater(vessel.rotation.y);
+  scene.add(water.mesh);
   scene.add(new THREE.AmbientLight(0xffffff, 1.2));
   const sun = new THREE.DirectionalLight(0xffffff, 2);
   sun.position.set(40, 100, 60);
@@ -57,8 +62,9 @@ export function createNavalView(options: NavalViewOptions): CustomLayerInterface
     id: options.id ?? 'naval-view',
     type: 'custom',
     renderingMode: '3d',
-    onAdd(map, gl) {
-      renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
+    onAdd(owner, gl) {
+      map = owner;
+      renderer = new THREE.WebGLRenderer({ canvas: owner.getCanvas(), context: gl, antialias: true });
       renderer.autoClear = false;
       const modelUrl = import.meta.env.BASE_URL + 'models/aircraft/11_low_poly_us_navy_ddg-51_uss_arleigh_burke..glb';
       new GLTFLoader().load(modelUrl, gltf => {
@@ -77,10 +83,14 @@ export function createNavalView(options: NavalViewOptions): CustomLayerInterface
           if (child instanceof THREE.Mesh) child.geometry.dispose();
         }
         vessel.add(model);
-        map.triggerRepaint();
+        owner.triggerRepaint();
       }, undefined, error => console.warn('Naval model unavailable; using fallback.', error));
     },
-    render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: CustomRenderMethodInput) {
+    prerender() {
+      renderer.resetState();
+      water.update(renderer, performance.now());
+    },
+    render(gl: WebGLRenderingContext | WebGL2RenderingContext, args: CustomRenderMethodInput) {
       const projection = new THREE.Matrix4().fromArray(args.defaultProjectionData.fallbackMatrix);
       const transform = new THREE.Matrix4()
         .makeTranslation(origin.x, origin.y, origin.z)
@@ -88,8 +98,12 @@ export function createNavalView(options: NavalViewOptions): CustomLayerInterface
       const upright = new THREE.Matrix4().makeRotationX(Math.PI / 2);
       camera.projectionMatrix = projection.multiply(transform).multiply(upright);
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      water.look(camera.projectionMatrixInverse);
       renderer.resetState();
+      renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       renderer.render(scene, camera);
+      // Keep drawing while the view is open, so the water moves.
+      if (!still) map.triggerRepaint();
     },
     onRemove() {
       removed = true;
@@ -99,6 +113,7 @@ export function createNavalView(options: NavalViewOptions): CustomLayerInterface
       hullMaterial.dispose();
       deckMaterial.dispose();
       glassMaterial.dispose();
+      water.dispose();
       renderer?.dispose();
     },
   };
