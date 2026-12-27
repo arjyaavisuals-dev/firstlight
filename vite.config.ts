@@ -1,14 +1,9 @@
 import { defineConfig, type Plugin } from 'vite';
 
-// With many thousands of cameras, drawing every icon and glow made the globe stutter. These edits
-// to src/cameras.ts hide icons that would overlap until zoomed in, and draw the glow only close up.
-// Each finds one piece of that file and fails the build if it has gone. They can be moved into
-// src/cameras.ts itself at any time, and this plugin then deleted.
+// Two small changes to src/cameras.ts, applied while building. Each finds one piece of that file
+// and fails the build if it has gone. They can be moved into src/cameras.ts itself at any time,
+// and this plugin then deleted.
 const EDITS: [find: string, replace: string][] = [
-  ["id: 'cameras-glow',", "id: 'cameras-glow',\n        minzoom: 9,"],
-  // Only the first of each, which belongs to the camera icons: the selected camera always shows.
-  ["'icon-allow-overlap': true,", "'icon-allow-overlap': false,"],
-  ["'icon-ignore-placement': true,", "'icon-ignore-placement': false,"],
   // Only fly to the US from a zoomed-out view, never away from a place already zoomed into.
   ['if (map.getZoom() < 4.5 || (!west && !newYork && !korea && !poland)) {', 'if (map.getZoom() < 4.5) {'],
   [
