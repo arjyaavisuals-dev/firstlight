@@ -39,7 +39,7 @@ export function createSantaRig(): SantaRig {
 
   const std = (color: number, o: THREE.MeshStandardMaterialParameters = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
-  const hide = std(0x8a5a35, { bumpMap: fur, bumpScale: 1.2, roughnessMap: fur, roughness: 1 });
+  const hide = std(0x6e4e37, { bumpMap: fur, bumpScale: 1.2, roughnessMap: fur, roughness: 1 });
   const pale = std(0xd9c3a0, { bumpMap: fur, bumpScale: 1 });
   const dark = std(0x2b1b12);
   const bone = std(0xc9a97a, { roughness: 0.6 });
@@ -63,6 +63,25 @@ export function createSantaRig(): SantaRig {
   };
   const ball = new THREE.SphereGeometry(1, 14, 10);
   const capsule = (radius: number, length: number) => new THREE.CapsuleGeometry(radius, length, 4, 10);
+  // Strands for beard, trim and ruffs: one instanced draw per patch.
+  const strand = new THREE.ConeGeometry(0.016, 0.1, 4);
+  const tufts = (parent: THREE.Object3D, material: THREE.Material, count: number, c: V3, r: V3, size = 1) => {
+    const mesh = new THREE.InstancedMesh(strand, material, count);
+    const o = new THREE.Object3D();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < count; i++) {
+      const y = 1 - (2 * (i + 0.5)) / count;
+      const ring = Math.sqrt(1 - y * y);
+      const n = new THREE.Vector3(Math.cos(i * 2.39996) * ring, y, Math.sin(i * 2.39996) * ring);
+      o.position.set(c[0] + n.x * r[0], c[1] + n.y * r[1], c[2] + n.z * r[2]);
+      n.y -= 1.2;
+      o.quaternion.setFromUnitVectors(up, n.normalize());
+      o.scale.setScalar(size);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+    }
+    parent.add(mesh);
+  };
   const lathe = (profile: [number, number][], segments = 16) =>
     new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments);
   const tube = (points: V3[], radius: number, segments = 32) =>
@@ -96,7 +115,7 @@ export function createSantaRig(): SantaRig {
   add(sleigh, capsule(0.19, 1), velvet, [0, 0.82, -0.3], [0, 0, Math.PI / 2], [1, 1, 1.5]);
   add(sleigh, capsule(0.13, 1), velvet, [0, 1.15, -0.66], [0, 0, Math.PI / 2]);
 
-  // The sack and the presents.
+  // The sacks and the presents.
   const sack = lathe([[0, 0], [0.42, 0.04], [0.62, 0.35], [0.55, 0.7], [0.3, 0.92], [0.13, 1], [0.24, 1.18], [0.05, 1.15]], 20);
   const at = sack.getAttribute('position');
   for (let i = 0; i < at.count; i++) {
@@ -105,6 +124,7 @@ export function createSantaRig(): SantaRig {
   }
   sack.computeVertexNormals();
   add(sleigh, sack, velvet, [-0.05, 0.55, -1.15], [0, 0, 0.1]);
+  add(sleigh, sack, std(0x9a7440, { bumpMap: fur, bumpScale: 1.5, roughness: 1 }), [0.38, 0.55, -0.7], [0, 1, -0.12], [0.65, 0.7, 0.65]);
   add(sleigh, new THREE.TorusGeometry(0.14, 0.028, 8, 16), gold, [-0.15, 1.54, -1.15], [Math.PI / 2, 0, 0]);
   const gift = (size: number, paper: THREE.Material, p: V3, turn: number) => {
     const g = new THREE.Group();
@@ -135,6 +155,9 @@ export function createSantaRig(): SantaRig {
   for (const [x, y, z, r] of [[0, 0.76, 0.19, 0.16], [-0.12, 0.83, 0.15, 0.11], [0.12, 0.83, 0.15, 0.11], [0, 0.64, 0.22, 0.1], [-0.06, 0.9, 0.21, 0.06], [0.06, 0.9, 0.21, 0.06]]) {
     add(santa, ball, white, [x, y, z], [0, 0, 0], [r, r, r * 0.7]);
   }
+  tufts(santa, white, 240, [0, 0.74, 0.2], [0.17, 0.17, 0.1], 1.2);
+  tufts(santa, white, 140, [0, 1.09, 0], [0.21, 0.04, 0.21], 0.6);
+  tufts(santa, white, 200, [0, 0.06, 0], [0.43, 0.03, 0.43], 0.6);
   add(santa, new THREE.TorusGeometry(0.19, 0.055, 8, 20), white, [0, 1.09, 0], [Math.PI / 2 - 0.15, 0, 0]);
   add(santa, tube([[0, 1.1, 0], [0, 1.38, -0.06], [0.08, 1.42, -0.27], [0.18, 1.24, -0.4]], 0.075, 16), coat);
   add(santa, ball, coat, [0, 1.14, -0.01], [0, 0, 0], [0.18, 0.17, 0.18]);
@@ -196,7 +219,16 @@ export function createSantaRig(): SantaRig {
       add(head, ball, dark, [s * 0.105, 0.05, 0.09], [0, 0, 0], [0.027, 0.027, 0.027]);
       add(head, ear, hide, [s * 0.1, 0.06, -0.05], [-0.4, 0, -s * 1.1]);
     }
-    for (const a of antlers) add(head, a, bone);
+    for (const a of antlers) add(head, a, bone, [0, -0.02, 0], [0, 0, 0], [1.25, 1.2, 1.25]);
+    // Shoulders, haunches, a shaggy chest, a pale rump and a belled harness.
+    for (const s of [-1, 1]) {
+      add(root, ball, hide, [s * 0.13, 0.02, 0.3], [0, 0, 0], [0.16, 0.23, 0.22]);
+      add(root, ball, hide, [s * 0.13, 0.03, -0.33], [0, 0, 0], [0.17, 0.25, 0.24]);
+      for (const z of [-0.2, 0.05, 0.3]) add(root, ball, gold, [s * 0.3, -0.04, z], [0, 0, 0], [0.028, 0.028, 0.028]);
+    }
+    add(root, ball, white, [0, 0.05, -0.53], [0, 0, 0], [0.16, 0.17, 0.09]);
+    add(root, new THREE.TorusGeometry(0.28, 0.025, 6, 24), leather, [0, 0, 0.12]);
+    tufts(neck, pale, 130, [0, 0.14, 0.18], [0.09, 0.19, 0.08]);
     const legs: Leg[] = [];
     for (const front of [true, false]) {
       for (const s of [-1, 1]) {
@@ -209,6 +241,8 @@ export function createSantaRig(): SantaRig {
         hip.add(knee);
         add(knee, shin, hide, [0, -0.17, 0]);
         add(knee, hoof, dark, [0, -0.42, 0.01]);
+        add(knee, ball, hide, [0, 0, 0], [0, 0, 0], [0.065, 0.075, 0.07]);
+        add(knee, ball, pale, [0, -0.31, 0.005], [0, 0, 0], [0.056, 0.085, 0.058]);
         legs.push({ hip, knee, front, offset: s * 0.35 });
       }
     }
