@@ -1,81 +1,40 @@
-// "3D Buildings" in the Data layers panel.
-//
-// In the US: USGS 3DEP lidar surface heights (buildings and trees included) become the map's
-// terrain, so the satellite picture drapes over the city. The heights come as terrarium tiles from
-// Microsoft Planetary Computer's data API, with no key. Elsewhere, or if that service does not
-// answer: plain extruded buildings from OpenFreeMap (OpenStreetMap data).
+// "3D Buildings" in the Data layers panel: real building footprints and heights (OpenStreetMap,
+// through OpenFreeMap) stood up over the satellite picture, with windows on the walls, a roof of
+// their own and a low sun.
 //
 // It steps aside while the plane 3D view is open, which has its own camera and terrain.
-import { addProtocol, type Map as MapLibreMap } from 'maplibre-gl';
+import type { ExpressionSpecification, Map as MapLibreMap } from 'maplibre-gl';
+import { FACADE_RATIO, facadeImages } from './city-3d-facades';
 import { plane3DIsFlat } from './plane-3d';
 
 const ID = 'city-3d';
-const DSM = 'city-3d-dsm';
-const BLOCKS = 'city-3d-blocks';
-const API = 'https://planetarycomputer.microsoft.com/api';
-const COLLECTION = '3dep-lidar-dsm';
+const SOURCE = 'city-3d-buildings';
+const WALLS = 'city-3d-walls';
+const ROOFS = 'city-3d-roofs';
 /** Below this zoom the buildings are a few pixels tall: draw nothing. */
 const MIN_ZOOM = 14;
 /** Lower Manhattan: where the switch takes a viewer who is zoomed out. */
 const HOME: [number, number] = [-74.011, 40.707];
 
-let template: Promise<string> | null = null;
-
-/** Asks for a mosaic of the collection and reads its tile address out of the answer. */
-async function findTiles(): Promise<string> {
-  const signal = AbortSignal.timeout(15_000);
-  const res = await fetch(`${API}/data/v1/mosaic/register`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ collections: [COLLECTION] }),
-    signal,
-  });
-  if (!res.ok) throw new Error(`register ${res.status}`);
-  const body = (await res.json()) as { links?: { rel: string; href: string }[] };
-  const link = body.links?.find(l => l.rel === 'tilejson')?.href;
-  if (!link) throw new Error('no tilejson link');
-  const url = new URL(link.replace(/%7B/gi, '{').replace(/%7D/gi, '}').replace('{tileMatrixSetId}', 'WebMercatorQuad'));
-  for (const [k, v] of Object.entries({ collection: COLLECTION, assets: 'data', algorithm: 'terrarium', tile_format: 'png' }))
-    url.searchParams.set(k, v);
-  const json = await fetch(url, { signal });
-  if (!json.ok) throw new Error(`tilejson ${json.status}`);
-  const tiles = ((await json.json()) as { tiles?: string[] }).tiles?.[0];
-  if (!tiles) throw new Error('no tiles');
-  return tiles;
-}
-
-/** Gaps in the survey come transparent, which would read as a 32 km pit: fill them with the lowest ground. */
-async function fillGaps(png: Blob): Promise<ArrayBuffer> {
-  const image = await createImageBitmap(png, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-  const canvas = new OffscreenCanvas(image.width, image.height);
-  const c = canvas.getContext('2d', { willReadFrequently: true })!;
-  c.drawImage(image, 0, 0);
-  const pixels = c.getImageData(0, 0, image.width, image.height);
-  const d = pixels.data;
-  const height = (i: number) => d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768;
-  const gap = (i: number) => d[i + 3] < 255 || height(i) < -500;
-  let low = Infinity;
-  for (let i = 0; i < d.length; i += 4) if (!gap(i)) low = Math.min(low, height(i));
-  const fill = (Number.isFinite(low) ? low : 0) + 32768;
-  for (let i = 0; i < d.length; i += 4) {
-    if (!gap(i)) continue;
-    d[i] = Math.floor(fill / 256);
-    d[i + 1] = Math.floor(fill % 256);
-    d[i + 2] = Math.floor((fill % 1) * 256);
-    d[i + 3] = 255;
-  }
-  c.putImageData(pixels, 0, 0);
-  return (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
-}
-
-const inUS = ({ lng, lat }: { lng: number; lat: number }) => lat > 24 && lat < 50 && lng > -125 && lng < -66;
+const HEIGHT: ExpressionSpecification = ['to-number', ['get', 'render_height'], 8];
+const BASE: ExpressionSpecification = ['to-number', ['get', 'render_min_height'], 0];
+/** A number that stays with a building, to give neighbours different walls and roofs. */
+const PICK: ExpressionSpecification = ['%', ['+', ['round', HEIGHT], ['to-number', ['id'], 0]], 4];
+/** Towers are glass; the rest are stone, brick or concrete. */
+const WALL: ExpressionSpecification = [
+  'step',
+  HEIGHT,
+  ['match', PICK, 0, 'facade-brick', 1, 'facade-stone', 2, 'facade-concrete', 'facade-stone'],
+  90,
+  ['match', PICK, 0, 'facade-concrete', 1, 'facade-stone', 'facade-glass'],
+];
+const ROOF: ExpressionSpecification = ['match', PICK, 0, '#6f6d69', 1, '#98938a', 2, '#56585a', '#aaa9a4'];
 
 export function addCity3D(map: MapLibreMap): void {
   let on = false;
   let planeOpen = false;
-  /** The lidar service did not answer: use blocks until the switch is turned on again. */
-  let lidarDown = false;
-  let tiles = '';
+  /** The style's own light, put back when the buildings come off. */
+  let lightBefore: ReturnType<MapLibreMap['getLight']> | null = null;
   let meta: HTMLElement | null = null;
 
   const button = document.createElement('button');
@@ -90,108 +49,69 @@ export function addCity3D(map: MapLibreMap): void {
     if (meta) meta.textContent = text;
   }
 
-  function lidarFailed(reason: unknown): void {
-    console.warn('[city-3d] lidar unavailable:', reason);
-    lidarDown = true;
-    update();
-  }
-
-  addProtocol('city3d', async (params, abort) => {
-    const [z, x, y] = params.url.slice('city3d://'.length).split('/');
-    const url = tiles.replace('{z}', z).replace('{x}', x).replace('{y}', y);
-    const res = await fetch(url, { signal: abort.signal }).catch((error: unknown) => {
-      // A blocked or unreachable service, not a tile the map gave up on.
-      if (!abort.signal.aborted) lidarFailed(error);
-      throw error;
-    });
-    if (!res.ok || res.status === 204) {
-      // 404 and 204 mean no survey there; anything else means the service is in trouble.
-      if (res.status !== 404 && res.status !== 204) lidarFailed(res.status);
-      return { data: await fillGaps(await blankTile()) };
+  function removeBuildings(): void {
+    for (const id of [ROOFS, WALLS]) if (map.getLayer(id)) map.removeLayer(id);
+    if (map.getSource(SOURCE)) map.removeSource(SOURCE);
+    if (lightBefore !== null) {
+      map.setLight(lightBefore);
+      lightBefore = null;
     }
-    return { data: await fillGaps(await res.blob()) };
-  });
-
-  async function blankTile(): Promise<Blob> {
-    const canvas = new OffscreenCanvas(256, 256);
-    canvas.getContext('2d');
-    return canvas.convertToBlob({ type: 'image/png' });
-  }
-
-  function removeLidar(): void {
-    if (map.getTerrain()?.source === DSM) map.setTerrain(null);
-    if (map.getSource(DSM)) map.removeSource(DSM);
-  }
-
-  function removeBlocks(): void {
-    if (map.getLayer(BLOCKS)) map.removeLayer(BLOCKS);
-    if (map.getSource(BLOCKS)) map.removeSource(BLOCKS);
   }
 
   /** Puts on the map what the view calls for. Safe to call at any time. */
   function update(): void {
-    // The plane view takes its own terrain: never touch it from here.
+    // The plane view has its own scene: never touch it from here.
     if (planeOpen || plane3DIsFlat()) return;
     try {
       if (!on || map.getZoom() < MIN_ZOOM) {
-        removeLidar();
-        removeBlocks();
+        removeBuildings();
         if (on) status('Zoom in to a city');
         return;
       }
-      if (!lidarDown && inUS(map.getCenter())) {
-        removeBlocks();
-        if (!tiles) {
-          status('Loading lidar heights…');
-          template ??= findTiles();
-          template.then(
-            found => {
-              tiles = found;
-              update();
-            },
-            (error: unknown) => {
-              template = null;
-              lidarFailed(error);
-            },
-          );
-          return;
-        }
-        if (!map.getSource(DSM))
-          map.addSource(DSM, {
-            type: 'raster-dem',
-            tiles: ['city3d://{z}/{x}/{y}'],
-            tileSize: 256,
-            minzoom: 12,
-            maxzoom: 17,
-            encoding: 'terrarium',
-            attribution: 'Heights: USGS 3DEP via Microsoft Planetary Computer',
-          });
-        if (map.getTerrain()?.source !== DSM) map.setTerrain({ source: DSM, exaggeration: 1 });
-        status('USGS 3DEP lidar');
-        return;
-      }
-      removeLidar();
-      if (!map.getSource(BLOCKS)) map.addSource(BLOCKS, { type: 'vector', url: 'https://tiles.openfreemap.org/planet' });
-      if (!map.getLayer(BLOCKS))
+      for (const [id, image] of facadeImages()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: FACADE_RATIO });
+      if (!map.getSource(SOURCE)) map.addSource(SOURCE, { type: 'vector', url: 'https://tiles.openfreemap.org/planet' });
+      if (map.getLayer(ROOFS)) return;
+      // With no light of its own, a style has MapLibre's default one.
+      lightBefore ??= map.getLight() ?? { anchor: 'viewport', color: '#ffffff', intensity: 0.5, position: [1.15, 210, 30] };
+      // A low sun fixed to the ground, so the sides of a building differ and stay so as the map turns.
+      map.setLight({ anchor: 'map', color: '#fff3e0', intensity: 0.45, position: [1.3, 135, 40] });
+      const before = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
+      const shared = { type: 'fill-extrusion', source: SOURCE, 'source-layer': 'building', minzoom: MIN_ZOOM } as const;
+      // Outlines that only group their parts are left out, or they would hide the parts.
+      const filter: ExpressionSpecification = ['!=', ['get', 'hide_3d'], true];
+      if (!map.getLayer(WALLS))
         map.addLayer(
           {
-            id: BLOCKS,
-            type: 'fill-extrusion',
-            source: BLOCKS,
-            'source-layer': 'building',
-            minzoom: MIN_ZOOM,
+            ...shared,
+            id: WALLS,
+            filter,
             paint: {
-              'fill-extrusion-color': '#b9b4aa',
-              'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 5],
-              'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-              'fill-extrusion-opacity': 0.9,
+              'fill-extrusion-pattern': WALL,
+              'fill-extrusion-height': HEIGHT,
+              'fill-extrusion-base': BASE,
+              'fill-extrusion-vertical-gradient': true,
             },
           },
-          map.getStyle().layers.find(layer => layer.type === 'symbol')?.id,
+          before,
         );
-      status(lidarDown ? 'Lidar unavailable · block buildings' : 'OpenStreetMap block buildings');
-    } catch {
-      // The style is between looks: 'style.load' calls this again.
+      // A thin slab on top: without it the roofs would be covered in windows.
+      map.addLayer(
+        {
+          ...shared,
+          id: ROOFS,
+          filter,
+          paint: {
+            'fill-extrusion-color': ROOF,
+            'fill-extrusion-base': HEIGHT,
+            'fill-extrusion-height': ['+', HEIGHT, 0.8],
+          },
+        },
+        before,
+      );
+      status('OpenStreetMap buildings');
+    } catch (error) {
+      // Usually the style is between looks, and 'style.load' calls this again.
+      console.warn('[city-3d]', error);
     }
   }
 
@@ -209,9 +129,8 @@ export function addCity3D(map: MapLibreMap): void {
   button.addEventListener('click', () => {
     if (planeOpen) return;
     on = !on;
-    lidarDown = false;
-    status(on ? 'Loading…' : 'USGS lidar · OpenStreetMap');
-    // The satellite picture is what drapes over the heights.
+    status(on ? 'Loading…' : 'OpenStreetMap buildings');
+    // The buildings stand on the satellite picture.
     window.dispatchEvent(new CustomEvent('city-3d-look', { detail: { open: on } }));
     tilt(on);
     window.dispatchEvent(new Event('stop-spin'));
@@ -236,8 +155,7 @@ export function addCity3D(map: MapLibreMap): void {
     button.disabled = open;
     if (open) {
       try {
-        removeLidar();
-        removeBlocks();
+        removeBuildings();
       } catch {
         /* the style is being replaced */
       }
@@ -265,6 +183,6 @@ export function addCity3D(map: MapLibreMap): void {
     row.querySelector('.data-toggle-right')!.append(button);
     meta = row.querySelector<HTMLElement>('.data-toggle-meta');
     list.append(heading, row);
-    status('USGS lidar · OpenStreetMap');
+    status('OpenStreetMap buildings');
   });
 }

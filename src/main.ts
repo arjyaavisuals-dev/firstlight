@@ -93,7 +93,7 @@ addHud(map);
 addShips(map);
 // Submarine cable routes, listed under Ships.
 addMaritimeLines(map);
-// Lidar or block buildings, switched from the panel.
+// Buildings in 3D, switched from the panel.
 addCity3D(map);
 const planes3d = addPlanes(map);
 // Stars and horizon haze for the 3D view. After the planes, so its style handler runs after theirs.
@@ -243,8 +243,8 @@ window.addEventListener('plane-3d-look', event => {
   }
 });
 
-// The 3D Buildings switch drapes the satellite imagery over the city, and gives the viewer's own
-// look back when it is switched off.
+// The 3D Buildings switch shows the satellite imagery under the buildings, and gives the viewer's
+// own look back when it is switched off.
 let lookBeforeCity: LookName | null = null;
 window.addEventListener('city-3d-look', event => {
   const open = (event as CustomEvent<{ open: boolean }>).detail.open;
