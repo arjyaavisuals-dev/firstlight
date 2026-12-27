@@ -31,7 +31,7 @@ async function polandCameras(): Promise<Camera[]> {
 }
 
 const SOURCE = 'cameras';
-const LAYERS = ['cameras-glow', 'cameras-icon', 'cameras-selected'];
+const LAYERS = ['cameras-icon', 'cameras-selected'];
 const REACH = 8;
 const RETRY_MS = 30_000;
 const SNAPSHOT_MS = 5_000;
@@ -611,18 +611,6 @@ export function addCameras(map: MapLibreMap): void {
       });
     // A new look drops the style's images along with its layers.
     for (const [id, image] of iconImages()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: ICON_RATIO });
-    if (!map.getLayer('cameras-glow'))
-      map.addLayer({
-        id: 'cameras-glow',
-        type: 'circle',
-        source: SOURCE,
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 6, 12, 26],
-          'circle-color': '#4fd8f5',
-          'circle-opacity': 0.14,
-          'circle-blur': 0.9,
-        },
-      });
     if (!map.getLayer('cameras-icon'))
       map.addLayer({
         id: 'cameras-icon',
@@ -631,7 +619,7 @@ export function addCameras(map: MapLibreMap): void {
         layout: {
           'icon-image': ICON,
           // Small while the whole state is in view, full size on a street.
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.38, 7, 0.6, 12, 1],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.45, 7, 0.7, 12, 1.1],
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
         },
@@ -645,7 +633,7 @@ export function addCameras(map: MapLibreMap): void {
         filter: ['==', ['get', 'id'], selected],
         layout: {
           'icon-image': ICON_SELECTED,
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 7, 0.85, 12, 1.25],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.75, 7, 1.05, 12, 1.5],
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
         },

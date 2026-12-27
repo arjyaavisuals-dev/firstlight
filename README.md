@@ -21,7 +21,7 @@ First Light (shown on screen as **God's Eye View**) is a full-screen 3D globe th
 | Area | What you get |
 | --- | --- |
 | Air | Live aircraft, flight routes, a 3D chase view and an escort mission |
-| Sea and space | Live ships, the International Space Station, live satellites, satellite pass times and recent satellite imagery |
+| Sea and space | Live ships, maritime lines (submarine cable routes), the International Space Station, live satellites, satellite pass times and recent satellite imagery |
 | Weather | Wind, temperature, pressure, rain, clouds, cyclones, GFS model layers and US radar |
 | Ground | Traffic cameras, military and former defense sites, world radio, San Francisco Muni |
 | Display | Dark, White and Satellite looks, plus Thermal, NVG, CRT, Noir and Anime filters |

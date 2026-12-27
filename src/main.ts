@@ -8,13 +8,13 @@ import { addHud } from './hud';
 import { addHumidity } from './humidity';
 import { addHudCorner } from './hud-corner';
 import { addCameras } from './cameras';
-import { addCameraTags } from './camera-tag';
 import { addMuni } from './muni';
 import { addCape } from './cape';
 import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
 import { addClouds } from './clouds';
 import { addFarTiles } from './far-tiles';
+import { addMaritimeLines } from './maritime-lines';
 import { addMission } from './mission';
 import { addPlanes } from './planes';
 import { addMinimap } from './plane-3d-minimap';
@@ -90,6 +90,8 @@ addHudCorner();
 addHud(map);
 // Live ships. Before the planes, so planes are drawn above them.
 addShips(map);
+// Submarine cable routes, listed under Ships.
+addMaritimeLines(map);
 const planes3d = addPlanes(map);
 // Stars and horizon haze for the 3D view. After the planes, so its style handler runs after theirs.
 addPlaneSky(map);
@@ -119,8 +121,6 @@ addCyclones(map);
 addRadio(map);
 addPasses(map);
 addCameras(map);
-// City-zoom tags beside the cameras.
-addCameraTags(map);
 // Live Muni, San Francisco only, with its own panel on the right.
 addMuni(map);
 addMission(planes3d);
