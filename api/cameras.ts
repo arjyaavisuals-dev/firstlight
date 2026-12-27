@@ -4,8 +4,8 @@
 //   - Nevada DOT, the statewide list from nvroads.com
 //   - Caltrans, the District 4 feed from its Commercial Wholesale Web Portal
 //     (https://cwwp2.dot.ca.gov), kept to San Francisco cameras with a stream
-//   - NYC DOT, the Manhattan cameras from webcams.nyctmc.org (snapshots only:
-//     the city publishes no video stream)
+//   - NYSDOT (511NY), New York State's cameras with live video, from the file
+//     the map at 511ny.org reads (as in aegismartin's cars511x.ts)
 //
 // Video and snapshots load in the browser straight from each agency's servers.
 // One source being down does not take the others with it.
@@ -17,9 +17,11 @@ const TTL_MS = 15 * 60 * 1000;
 /** How long to keep a list that is missing a source, before asking again. */
 const PARTIAL_TTL_MS = 60 * 1000;
 const PACIFIC = 'America/Los_Angeles';
-const NYC = 'https://webcams.nyctmc.org/api/cameras';
-/** NYC DOT ids are UUIDs: they are hashed into this range. */
-const NYC_ID = 100_000_000;
+const NY = 'https://api-511x-nysdot.carsprogram.org/cameras/map-features';
+/** Keeps New York ids clear of the others. */
+const NY_ID = 100_000_000;
+/** Ontario's side of the Niagara crossings, which NYSDOT republishes. */
+const NY_SKIP_ROUTES = ['QEW', 'HWY 405', 'HWY 406', 'Thorold Tunnel'];
 const CALTRANS = 'https://cwwp2.dot.ca.gov/data/d4/cctv/cctvStatusD04.json';
 /** Keeps Caltrans ids clear of NDOT's, which are small numbers. */
 const CALTRANS_ID = 10_000_000;
@@ -162,44 +164,61 @@ async function sanFrancisco(): Promise<Camera[]> {
   return out;
 }
 
-type NycRow = { id?: unknown; name?: unknown; area?: unknown; latitude?: unknown; longitude?: unknown; isOnline?: unknown };
+type NyFeature = {
+  geometry?: { coordinates?: unknown[] | null } | null;
+  properties?: {
+    id?: unknown;
+    name?: unknown;
+    route?: unknown;
+    public?: boolean | null;
+    views?: ({ type?: unknown; url?: unknown; videoPreviewUrl?: unknown; broken?: boolean | null } | null)[] | null;
+  } | null;
+};
 
-/** A stable number for a UUID (FNV-1a). */
-function hash(value: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < value.length; i++) h = Math.imul(h ^ value.charCodeAt(i), 0x01000193);
-  return h >>> 0;
-}
+const https = (value: unknown): string | undefined => {
+  const url = text(value);
+  return /^https:\/\//i.test(url) ? url : undefined;
+};
 
-async function manhattan(): Promise<Camera[]> {
-  const res = await fetch(NYC, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
-  if (!res.ok) throw new Error(`NYC DOT ${res.status}`);
+/** One pin per site, showing its first live view. Sites without video are left out. */
+async function newYork(): Promise<Camera[]> {
+  const res = await fetch(NY, {
+    signal: AbortSignal.timeout(15_000),
+    cache: 'no-store',
+    headers: { Accept: 'application/geo+json, application/json' },
+  });
+  if (!res.ok) throw new Error(`NYSDOT ${res.status}`);
   const data = await res.json();
-  const out: Camera[] = [];
-  for (const row of (Array.isArray(data) ? data : []) as NycRow[]) {
-    const uuid = text(row?.id);
-    if (!/^[0-9a-f-]{36}$/i.test(uuid)) continue;
-    if (text(row.area).toLowerCase() !== 'manhattan' || String(row.isOnline).toLowerCase() === 'false') continue;
-    const lat = Number(row.latitude);
-    const lng = Number(row.longitude);
-    if (!(lat > 40.68 && lat < 40.89 && lng > -74.05 && lng < -73.9)) continue;
-    out.push({
-      id: NYC_ID + hash(uuid),
-      agency: 'NYC DOT',
+  const byId = new Map<number, Camera>();
+  for (const f of (Array.isArray(data?.features) ? data.features : []) as NyFeature[]) {
+    const p = f?.properties;
+    if (!p || p.public === false) continue;
+    const site = Number(p.id);
+    const road = text(p.route);
+    if (!Number.isInteger(site) || site < 0 || NY_SKIP_ROUTES.includes(road)) continue;
+    const lng = Number(f.geometry?.coordinates?.[0]);
+    const lat = Number(f.geometry?.coordinates?.[1]);
+    if (!(lat > 40.4 && lat < 45.1 && lng > -79.8 && lng < -71.8)) continue;
+    const live = (p.views ?? []).find(v => v && !v.broken && v.type === 'WMP' && /\.m3u8(\?|$)/i.test(https(v.url) ?? ''));
+    if (!live) continue;
+    byId.set(site, {
+      id: NY_ID + site,
+      agency: 'NYSDOT',
       tz: 'America/New_York',
-      name: text(row.name) || 'Manhattan camera',
-      road: '',
+      name: text(p.name) || `NYSDOT camera ${site}`,
+      road,
       lat,
       lng,
-      image: `/api/camera?kind=image&id=${uuid}`,
+      image: https(live.videoPreviewUrl),
+      video: https(live.url),
     });
   }
-  if (!out.length) throw new Error('NYC DOT: no Manhattan cameras');
-  return out;
+  if (!byId.size) throw new Error('NYSDOT: no live cameras');
+  return [...byId.values()];
 }
 
 async function build(): Promise<{ body: Camera[]; ttl: number }> {
-  const results = await Promise.allSettled([nevada(), sanFrancisco(), manhattan()]);
+  const results = await Promise.allSettled([nevada(), sanFrancisco(), newYork()]);
   const body: Camera[] = [];
   for (const r of results) {
     if (r.status === 'fulfilled') body.push(...r.value);
