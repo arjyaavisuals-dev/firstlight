@@ -1,11 +1,12 @@
-// Santa's cockpit camera only. Run from the repo root: node apply-santa.mjs
+// Santa's cockpit camera only. Vercel runs this before each build (see vercel.json); it edits the
+// build's copy of src/plane-3d.ts. Running it twice does nothing.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const file = 'src/plane-3d.ts';
 let src = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-if (src.includes('// santa-v2')) throw new Error('Already applied.');
+if (src.includes('// santa-v2')) process.exit(0);
 const swap = (find, make) => {
-  if (!src.includes(find)) throw new Error(`Not found, nothing changed: ${find}`);
+  if (!src.includes(find)) throw new Error(`Santa camera: not found in ${file}: ${find}`);
   src = src.replace(find, () => make);
 };
 swap('blendPlans, chasePlan,', 'blendPlans, chasePlan, planCamera,');
@@ -25,4 +26,4 @@ swap(`if (view === 'cockpit') {`, `if (view === 'cockpit' && model?.file === 'sa
           });
         } else if (view === 'cockpit') {`);
 writeFileSync(file, `${src}// santa-v2\n`);
-console.log('Done.');
+console.log('Santa cockpit camera applied.');
