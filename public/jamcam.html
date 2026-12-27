@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>London JamCam</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  video { width: 100%; height: 100%; object-fit: contain; }
+  p { position: fixed; right: 6px; bottom: 2px; margin: 0; font: 10px sans-serif; color: #fff; text-shadow: 0 0 3px #000; }
+</style>
+<video muted autoplay loop playsinline></video>
+<p>Powered by TfL Open Data</p>
+<script>
+  // Plays one Transport for London clip on a loop, and fetches the newer one every few minutes.
+  const id = new URLSearchParams(location.search).get('id') || '';
+  if (/^\d{5}\.\d{5}$/.test(id)) {
+    const video = document.querySelector('video');
+    const url = `https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/${id}`;
+    const load = () => {
+      video.poster = `${url}.jpg?t=${Date.now()}`;
+      video.src = `${url}.mp4?t=${Date.now()}`;
+      video.play().catch(() => { video.controls = true; });
+    };
+    load();
+    setInterval(() => { if (!document.hidden) load(); }, 3 * 60 * 1000);
+  }
+</script>

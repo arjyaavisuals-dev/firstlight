@@ -1,4 +1,4 @@
-// The US traffic cameras for the Traffic cameras layer, from three public
+// The US and London traffic cameras for the Traffic cameras layer, from four public
 // sources, none of which needs a key (South Korea's are in cameras-korea.ts, so a
 // slow Korean server never holds these up):
 //   - Nevada DOT, the statewide list from nvroads.com
@@ -6,6 +6,8 @@
 //     (https://cwwp2.dot.ca.gov), kept to San Francisco cameras with a stream
 //   - NYSDOT (511NY), New York State's cameras with live video, from the file
 //     the map at 511ny.org reads (as in aegismartin's cars511x.ts)
+//   - Transport for London JamCams (as in aegismartin's tfl.ts): short video
+//     clips replaced every few minutes, played by public/jamcam.html
 //
 // Video and snapshots load in the browser straight from each agency's servers.
 // One source being down does not take the others with it.
@@ -22,11 +24,14 @@ const NY = 'https://api-511x-nysdot.carsprogram.org/cameras/map-features';
 const NY_ID = 100_000_000;
 /** Ontario's side of the Niagara crossings, which NYSDOT republishes. */
 const NY_SKIP_ROUTES = ['QEW', 'HWY 405', 'HWY 406', 'Thorold Tunnel'];
+const TFL = 'https://api.tfl.gov.uk/Place/Type/JamCam';
+/** Keeps London ids clear of the others. */
+const TFL_ID = 200_000_000;
 const CALTRANS = 'https://cwwp2.dot.ca.gov/data/d4/cctv/cctvStatusD04.json';
 /** Keeps Caltrans ids clear of NDOT's, which are small numbers. */
 const CALTRANS_ID = 10_000_000;
 
-type Camera = { id: number; agency: string; tz: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string };
+type Camera = { id: number; agency: string; tz: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string; embed?: string };
 type Row = {
   id?: unknown;
   roadway?: unknown;
@@ -217,8 +222,39 @@ async function newYork(): Promise<Camera[]> {
   return [...byId.values()];
 }
 
+type TflRow = { id?: unknown; commonName?: unknown; lat?: unknown; lon?: unknown; additionalProperties?: { key?: unknown; value?: unknown }[] | null };
+
+/** TfL's `available` flag is not used: aegismartin found flagged cameras still sending a picture. */
+async function london(): Promise<Camera[]> {
+  const res = await fetch(TFL, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
+  if (!res.ok) throw new Error(`TfL ${res.status}`);
+  const data = await res.json();
+  const out: Camera[] = [];
+  for (const row of (Array.isArray(data) ? data : []) as TflRow[]) {
+    const id = text(row?.id).match(/^JamCams_((\d{5})\.(\d{5}))$/);
+    const lat = Number(row?.lat);
+    const lng = Number(row?.lon);
+    if (!id || !(lat > 51.2 && lat < 51.8 && lng > -0.6 && lng < 0.4)) continue;
+    // Only cameras that list a video clip.
+    if (!row.additionalProperties?.some(p => p.key === 'videoUrl' && text(p.value))) continue;
+    out.push({
+      id: TFL_ID + Number(id[2]) * 100_000 + Number(id[3]),
+      agency: 'Transport for London',
+      tz: 'Europe/London',
+      name: text(row.commonName) || 'London JamCam',
+      road: '',
+      lat,
+      lng,
+      image: `https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/${id[1]}.jpg`,
+      embed: `/jamcam.html?id=${id[1]}`,
+    });
+  }
+  if (!out.length) throw new Error('TfL: no cameras');
+  return out;
+}
+
 async function build(): Promise<{ body: Camera[]; ttl: number }> {
-  const results = await Promise.allSettled([nevada(), sanFrancisco(), newYork()]);
+  const results = await Promise.allSettled([nevada(), sanFrancisco(), newYork(), london()]);
   const body: Camera[] = [];
   for (const r of results) {
     if (r.status === 'fulfilled') body.push(...r.value);
