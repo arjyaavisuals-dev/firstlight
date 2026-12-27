@@ -1,5 +1,5 @@
 // The button that sends Santa flying in the 3D view, and the flight itself: a wide circle over
-// wherever the map was looking.
+// Tokyo.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { Plane3D } from './plane-3d';
 import { travel, type Pose } from './plane-3d-camera';
@@ -9,11 +9,12 @@ import type { ModelEntry } from './plane-3d-models';
 export const SANTA_FILE = 'santa-rig';
 const SANTA: ModelEntry = { file: SANTA_FILE, lengthM: 14, spanM: 3, engines: [], nose: '+x' };
 
+const TOKYO = { lat: 35.6812, lng: 139.7671 };
 const SPEED_MS = 130;
 const RADIUS_M = 12_000;
 const ALT_M = 3000;
 
-export function addSanta(view: Plane3D, map?: MapLibreMap): void {
+export function addSanta(view: Plane3D, map: MapLibreMap): void {
   const style = document.createElement('style');
   style.textContent = `
     #santa-btn { position: fixed; right: 16px; top: 128px; z-index: 6; padding: 9px 14px; border-radius: 999px;
@@ -44,12 +45,12 @@ export function addSanta(view: Plane3D, map?: MapLibreMap): void {
       return;
     }
     window.dispatchEvent(new Event('stop-spin'));
-    // Zoomed right out there is no particular place in view, so start over London.
-    const here = map && map.getZoom() >= 4 ? map.getCenter() : { lat: 51.5, lng: -0.12 };
+    // Go to Tokyo first, so the camera does not sweep across the world to reach him.
+    map.jumpTo({ center: [TOKYO.lng, TOKYO.lat], zoom: 10 });
     const start = performance.now();
     const drive = (now: number): Pose => {
       const around = ((SPEED_MS * (now - start)) / 1000 / RADIUS_M) * (180 / Math.PI);
-      const at = travel(here.lat, here.lng, around, RADIUS_M);
+      const at = travel(TOKYO.lat, TOKYO.lng, around, RADIUS_M);
       return { lng: at.lng, lat: at.lat, altM: ALT_M, headingDeg: (around + 90) % 360 };
     };
     view.enter(
