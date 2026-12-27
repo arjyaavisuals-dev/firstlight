@@ -1,11 +1,11 @@
-// The US and London traffic cameras for the Traffic cameras layer, from four public
+// The US and London traffic cameras for the Traffic cameras layer, from public
 // sources, none of which needs a key (South Korea's are in cameras-korea.ts, so a
 // slow Korean server never holds these up):
 //   - Nevada DOT, the statewide list from nvroads.com
 //   - Caltrans, the District 4 feed from its Commercial Wholesale Web Portal
 //     (https://cwwp2.dot.ca.gov), kept to San Francisco cameras with a stream
-//   - NYSDOT (511NY), New York State's cameras with live video, from the file
-//     the map at 511ny.org reads (as in aegismartin's cars511x.ts)
+//   - New York (NYSDOT), Minnesota (MnDOT) and Colorado (CDOT) cameras with live
+//     video, from the file each state's 511 map reads (as in aegismartin's cars511x.ts)
 //   - Transport for London JamCams (as in aegismartin's tfl.ts): short video
 //     clips replaced every few minutes, played by public/jamcam.html
 //
@@ -19,11 +19,6 @@ const TTL_MS = 15 * 60 * 1000;
 /** How long to keep a list that is missing a source, before asking again. */
 const PARTIAL_TTL_MS = 60 * 1000;
 const PACIFIC = 'America/Los_Angeles';
-const NY = 'https://api-511x-nysdot.carsprogram.org/cameras/map-features';
-/** Keeps New York ids clear of the others. */
-const NY_ID = 100_000_000;
-/** Ontario's side of the Niagara crossings, which NYSDOT republishes. */
-const NY_SKIP_ROUTES = ['QEW', 'HWY 405', 'HWY 406', 'Thorold Tunnel'];
 const TFL = 'https://api.tfl.gov.uk/Place/Type/JamCam';
 /** Keeps London ids clear of the others. */
 const TFL_ID = 200_000_000;
@@ -169,7 +164,7 @@ async function sanFrancisco(): Promise<Camera[]> {
   return out;
 }
 
-type NyFeature = {
+type CarsFeature = {
   geometry?: { coordinates?: unknown[] | null } | null;
   properties?: {
     id?: unknown;
@@ -185,32 +180,51 @@ const https = (value: unknown): string | undefined => {
   return /^https:\/\//i.test(url) ? url : undefined;
 };
 
+type CarsState = {
+  /** The state's code in the API host name. */
+  code: string;
+  agency: string;
+  tz: string;
+  /** Added to the site number, to keep ids clear of other sources. */
+  idBase: number;
+  /** South, north, west, east. */
+  box: [number, number, number, number];
+  skipRoutes?: string[];
+};
+
+const CARS_STATES: CarsState[] = [
+  // The skipped routes are Ontario's side of the Niagara crossings.
+  { code: 'nysdot', agency: 'NYSDOT', tz: 'America/New_York', idBase: 100_000_000, box: [40.4, 45.1, -79.8, -71.8], skipRoutes: ['QEW', 'HWY 405', 'HWY 406', 'Thorold Tunnel'] },
+  { code: 'mn', agency: 'MnDOT', tz: 'America/Chicago', idBase: 300_000_000, box: [43.4, 49.5, -97.3, -89.4] },
+  { code: 'co', agency: 'CDOT', tz: 'America/Denver', idBase: 400_000_000, box: [36.9, 41.1, -109.1, -102.0] },
+];
+
 /** One pin per site, showing its first live view. Sites without video are left out. */
-async function newYork(): Promise<Camera[]> {
-  const res = await fetch(NY, {
+async function cars511x({ code, agency, tz, idBase, box: [south, north, west, east], skipRoutes }: CarsState): Promise<Camera[]> {
+  const res = await fetch(`https://api-511x-${code}.carsprogram.org/cameras/map-features`, {
     signal: AbortSignal.timeout(15_000),
     cache: 'no-store',
     headers: { Accept: 'application/geo+json, application/json' },
   });
-  if (!res.ok) throw new Error(`NYSDOT ${res.status}`);
+  if (!res.ok) throw new Error(`${agency} ${res.status}`);
   const data = await res.json();
   const byId = new Map<number, Camera>();
-  for (const f of (Array.isArray(data?.features) ? data.features : []) as NyFeature[]) {
+  for (const f of (Array.isArray(data?.features) ? data.features : []) as CarsFeature[]) {
     const p = f?.properties;
     if (!p || p.public === false) continue;
     const site = Number(p.id);
     const road = text(p.route);
-    if (!Number.isInteger(site) || site < 0 || NY_SKIP_ROUTES.includes(road)) continue;
+    if (!Number.isInteger(site) || site < 0 || skipRoutes?.includes(road)) continue;
     const lng = Number(f.geometry?.coordinates?.[0]);
     const lat = Number(f.geometry?.coordinates?.[1]);
-    if (!(lat > 40.4 && lat < 45.1 && lng > -79.8 && lng < -71.8)) continue;
+    if (!(lat > south && lat < north && lng > west && lng < east)) continue;
     const live = (p.views ?? []).find(v => v && !v.broken && v.type === 'WMP' && /\.m3u8(\?|$)/i.test(https(v.url) ?? ''));
     if (!live) continue;
     byId.set(site, {
-      id: NY_ID + site,
-      agency: 'NYSDOT',
-      tz: 'America/New_York',
-      name: text(p.name) || `NYSDOT camera ${site}`,
+      id: idBase + site,
+      agency,
+      tz,
+      name: text(p.name) || `${agency} camera ${site}`,
       road,
       lat,
       lng,
@@ -218,7 +232,7 @@ async function newYork(): Promise<Camera[]> {
       video: https(live.url),
     });
   }
-  if (!byId.size) throw new Error('NYSDOT: no live cameras');
+  if (!byId.size) throw new Error(`${agency}: no live cameras`);
   return [...byId.values()];
 }
 
@@ -254,7 +268,7 @@ async function london(): Promise<Camera[]> {
 }
 
 async function build(): Promise<{ body: Camera[]; ttl: number }> {
-  const results = await Promise.allSettled([nevada(), sanFrancisco(), newYork(), london()]);
+  const results = await Promise.allSettled([nevada(), sanFrancisco(), london(), ...CARS_STATES.map(cars511x)]);
   const body: Camera[] = [];
   for (const r of results) {
     if (r.status === 'fulfilled') body.push(...r.value);
