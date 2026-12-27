@@ -18,6 +18,7 @@ import { addFarTiles } from './far-tiles';
 import { addMission } from './mission';
 import { addPlanes } from './planes';
 import { addMinimap } from './plane-3d-minimap';
+import { addSanta } from './santa';
 import { addPressure } from './pressure';
 import { addRadar } from './radar';
 import { plane3DIsFlat } from './plane-3d';
@@ -123,6 +124,8 @@ addCameraTags(map);
 // Live Muni, San Francisco only, with its own panel on the right.
 addMuni(map);
 addMission(planes3d);
+// Santa's flight. After the minimap, so the minimap follows him too.
+addSanta(planes3d, map);
 // The distant ground in the 3D view: blurrier far out, to load and draw less.
 addFarTiles(map, plane3DIsFlat);
 
