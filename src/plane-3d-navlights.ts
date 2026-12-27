@@ -30,6 +30,11 @@ function glowTexture(THREE: typeof ThreeNS): ThreeNS.CanvasTexture {
  * turned yet: call this before it is first drawn.
  */
 export function createNavLights(THREE: typeof ThreeNS, model: ThreeNS.Object3D): NavLights {
+  // Santa carries no aircraft lights; what he has is a gallop, run from the same per-frame call.
+  if (model.userData.santa) {
+    const move = model.userData.update as (elapsedSeconds: number) => void;
+    return { update: nowMs => move(nowMs / 1000), dispose: () => {} };
+  }
   model.updateMatrixWorld(true);
   const toModel = model.matrixWorld.clone().invert();
   const points: ThreeNS.Vector3[] = [];

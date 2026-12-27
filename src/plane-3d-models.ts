@@ -8,6 +8,7 @@
 // Whatever the file's own axes and size, the model that comes out is in the layer's frame:
 // +X the nose, +Y up, centred on its bounding box and scaled to the length the manifest gives.
 import { parseEngines, type Engine } from './engines';
+import { SANTA_FILE } from './santa';
 import type * as ThreeNS from 'three';
 
 type Three = typeof ThreeNS;
@@ -318,6 +319,8 @@ function tinted(THREE: Three, built: Built, tint: string): Built {
 
 async function buildPlain(THREE: Three, entry: ModelEntry | null): Promise<Built> {
   if (!entry) return placeholder(THREE, PLACEHOLDER_LENGTH_M);
+  // Santa is built in code, not loaded from a file.
+  if (entry.file === SANTA_FILE) return (await import('./scene/createSantaRig')).buildSanta();
   const scene = await loadFile(entry.file);
   if (!scene) return placeholder(THREE, entry.lengthM);
 

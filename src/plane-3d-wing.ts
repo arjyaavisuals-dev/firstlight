@@ -4,11 +4,14 @@
 // it at life size from an eye just outside the fuselage. Drawing it with its own camera keeps the
 // near wing from being cut off by the map's near plane. The eye is attached to the plane, so the
 // wing stays put in the window and a bank moves the horizon instead.
+//
+// Santa has no window: for him this is a side-on view of the whole team, from far enough out to fit it.
 import type { CustomLayerInterface, Map as MapLibreMap } from 'maplibre-gl';
 import type * as ThreeNS from 'three';
 import './plane-3d-wing.css';
 import { planCamera, yawForHeading, type CameraPlan, type Look, type Pose } from './plane-3d-camera';
 import { buildModel, type Built, type ModelEntry } from './plane-3d-models';
+import { SANTA_FILE } from './santa';
 
 const LAYER_ID = 'plane-3d-wing';
 const DEG = Math.PI / 180;
@@ -162,17 +165,27 @@ export function createWingView(map: MapLibreMap) {
               sky.color.set(f.sun.color);
               sky.intensity = f.sun.ambient;
             }
+            const santa = f.model?.file === SANTA_FILE;
+            const aspect = gl.drawingBufferWidth / Math.max(1, gl.drawingBufferHeight);
+            if (santa) {
+              // Far enough to the side that the whole team fits, further on an upright screen.
+              const away = Math.max(15, 20 / aspect);
+              spot.eye.set(0, away * Math.tan(LOOK_DOWN_DEG * DEG), side * away);
+              (built.object.userData.update as (t: number) => void)(performance.now() / 1000);
+              m.triggerRepaint();
+            }
+            nav.visible = !santa;
             const yaw = yawForHeading(f.pose.headingDeg);
             built.object.rotation.set(0, yaw, 0);
             nav.position.copy(spot.tip).applyAxisAngle(up, yaw);
             strobe.position.copy(nav.position);
-            strobe.visible = performance.now() % 1300 < 70;
+            strobe.visible = !santa && performance.now() % 1300 < 70;
             camera.position.copy(spot.eye).applyAxisAngle(up, yaw);
             const d = lookDown * DEG;
             const r = yawRel * DEG;
             dir.set(Math.cos(d) * Math.cos(r), -Math.sin(d), Math.cos(d) * Math.sin(r)).applyAxisAngle(up, yaw);
             camera.lookAt(dir.add(camera.position));
-            camera.aspect = gl.drawingBufferWidth / Math.max(1, gl.drawingBufferHeight);
+            camera.aspect = aspect;
             camera.updateProjectionMatrix();
             renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
             renderer.resetState();
@@ -214,23 +227,27 @@ export function createWingView(map: MapLibreMap) {
       const t = performance.now() / 1000;
       // A light, uneven cabin shake.
       const shake = f.still ? 0 : Math.sin(t * 7.3) * 0.05 + Math.sin(t * 13.1) * 0.03;
-      yawRel = side * WINDOW_YAW_DEG + clamp(f.look.yawDeg, -WING_MAX_TURN_DEG, WING_MAX_TURN_DEG);
-      lookDown = clamp(LOOK_DOWN_DEG - f.look.pitchDeg + f.bankDeg * Math.sin(yawRel * DEG) + shake, 5, 60);
+      const santa = f.model?.file === SANTA_FILE;
+      // Santa is looked at from the side, back toward him; a window looks out and back.
+      yawRel = side * (santa ? -90 : WINDOW_YAW_DEG) + clamp(f.look.yawDeg, -WING_MAX_TURN_DEG, WING_MAX_TURN_DEG);
+      lookDown = clamp(LOOK_DOWN_DEG - f.look.pitchDeg + (santa ? 0 : f.bankDeg * Math.sin(yawRel * DEG) + shake), 5, 60);
       try {
         if (!map.getLayer(LAYER_ID)) map.addLayer(makeLayer());
       } catch {
         /* the style is being replaced: the next frame tries again */
       }
-      if (!pane) {
+      if (!pane && !santa) {
         pane = cabin();
         document.body.append(pane);
         document.body.classList.add('p3d-wing');
       }
-      // The seat in front is toward the nose: on the left at a right-hand window.
-      pane.dataset.side = side > 0 ? 'right' : 'left';
-      // The cabin is lit by the day outside, and frost forms on the glass at cruising height.
-      pane.style.setProperty('--day', clamp(((f.sun?.ambient ?? 1.5) - 0.35) / 1.15, 0, 1).toFixed(2));
-      pane.style.setProperty('--frost', clamp((f.pose.altM - 6000) / 4000, 0, 1).toFixed(2));
+      if (pane) {
+        // The seat in front is toward the nose: on the left at a right-hand window.
+        pane.dataset.side = side > 0 ? 'right' : 'left';
+        // The cabin is lit by the day outside, and frost forms on the glass at cruising height.
+        pane.style.setProperty('--day', clamp(((f.sun?.ambient ?? 1.5) - 0.35) / 1.15, 0, 1).toFixed(2));
+        pane.style.setProperty('--frost', clamp((f.pose.altM - 6000) / 4000, 0, 1).toFixed(2));
+      }
       return planCamera({
         lng: f.pose.lng,
         lat: f.pose.lat,
