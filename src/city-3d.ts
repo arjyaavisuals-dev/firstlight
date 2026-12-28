@@ -1,10 +1,12 @@
-// "3D Buildings" in the Data layers panel: real building footprints and heights (OpenStreetMap,
-// through OpenFreeMap) stood up over the satellite picture, with windows on the walls, a roof of
-// their own and a low sun.
+// "3D Buildings" in the Data layers panel. In New York City: Google's photorealistic 3D tiles (see
+// city-3d-google.ts). Elsewhere, while those load, or if they cannot be had: real building footprints
+// and heights (OpenStreetMap, through OpenFreeMap) stood up over the satellite picture, with windows
+// on the walls, a roof of their own and a low sun.
 //
 // It steps aside while the plane 3D view is open, which has its own camera and terrain.
 import type { ExpressionSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import { FACADE_RATIO, facadeImages } from './city-3d-facades';
+import { inNewYork, photorealCity } from './city-3d-google';
 import { plane3DIsFlat } from './plane-3d';
 
 const ID = 'city-3d';
@@ -41,6 +43,8 @@ export function addCity3D(map: MapLibreMap): void {
   button.id = ID;
   button.type = 'button';
 
+  const photo = photorealCity(map, () => update());
+
   function status(text: string): void {
     button.textContent = on ? 'ON' : 'OFF';
     button.className = on ? 'data-toggle-btn active feed-nominal' : 'data-toggle-btn';
@@ -64,13 +68,29 @@ export function addCity3D(map: MapLibreMap): void {
     if (planeOpen || plane3DIsFlat()) return;
     try {
       if (!on || map.getZoom() < MIN_ZOOM) {
+        photo.hide();
         removeBuildings();
         if (on) status('Zoom in to a city');
         return;
       }
+      const newYork = inNewYork(map.getCenter());
+      if (newYork) photo.show();
+      else photo.hide();
+      if (newYork && photo.state() === 'ready') {
+        removeBuildings();
+        status('Google photorealistic · New York');
+        return;
+      }
+      const note = !newYork
+        ? 'OpenStreetMap buildings'
+        : photo.state() === 'loading'
+          ? 'Loading photorealistic New York…'
+          : photo.available
+            ? 'Photorealistic unavailable · block buildings'
+            : 'No Cesium token · block buildings';
       for (const [id, image] of facadeImages()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: FACADE_RATIO });
       if (!map.getSource(SOURCE)) map.addSource(SOURCE, { type: 'vector', url: 'https://tiles.openfreemap.org/planet' });
-      if (map.getLayer(ROOFS)) return;
+      if (map.getLayer(ROOFS)) return status(note);
       // With no light of its own, a style has MapLibre's default one.
       lightBefore ??= map.getLight() ?? { anchor: 'viewport', color: '#ffffff', intensity: 0.5, position: [1.15, 210, 30] };
       // A low sun fixed to the ground, so the sides of a building differ and stay so as the map turns.
@@ -108,7 +128,7 @@ export function addCity3D(map: MapLibreMap): void {
         },
         before,
       );
-      status('OpenStreetMap buildings');
+      status(note);
     } catch (error) {
       // Usually the style is between looks, and 'style.load' calls this again.
       console.warn('[city-3d]', error);
@@ -129,6 +149,7 @@ export function addCity3D(map: MapLibreMap): void {
   button.addEventListener('click', () => {
     if (planeOpen) return;
     on = !on;
+    if (on) photo.retry();
     status(on ? 'Loading…' : 'OpenStreetMap buildings');
     // The buildings stand on the satellite picture.
     window.dispatchEvent(new CustomEvent('city-3d-look', { detail: { open: on } }));
@@ -154,6 +175,7 @@ export function addCity3D(map: MapLibreMap): void {
     planeOpen = open;
     button.disabled = open;
     if (open) {
+      photo.hide();
       try {
         removeBuildings();
       } catch {

@@ -27,6 +27,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@deck.gl/geo-layers": "9.4.2",
     "@deck.gl/maplibre": "9.4.2",
     "deck.gl": "9.4.2",
     "hls.js": "1.6.16",
