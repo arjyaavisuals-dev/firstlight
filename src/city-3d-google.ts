@@ -34,6 +34,9 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   let source: { url: string; key: string } | null = null;
   let tileset: Tileset | null = null;
   let timer = 0;
+  /** The map layer the city was last drawn beneath. */
+  let under: string | undefined;
+  const beneath = () => (map.getLayer('cameras-icon') ? 'cameras-icon' : undefined);
 
   const credit = document.createElement('div');
   credit.className = 'city-3d-credit';
@@ -68,6 +71,8 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       id: `city-3d-${loadedAt}`,
       data: source.url,
       visible,
+      // Under the camera icons, or the tiles would cover them.
+      beforeId: (under = beneath()),
       loadOptions: {
         core: { fetch: { headers: { 'X-GOOG-API-KEY': source.key } } },
         // Less detail on small screens, to keep phones smooth.
@@ -118,6 +123,11 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     url.searchParams.delete('key');
     return { url: url.href, key };
   }
+
+  // The camera layers can arrive after the city, and come back after a change of look.
+  map.on('idle', () => {
+    if (shown && source && beneath() !== under) void draw(true).catch(fail);
+  });
 
   return {
     available: Boolean(TOKEN),

@@ -95,7 +95,8 @@ export function addCity3D(map: MapLibreMap): void {
       lightBefore ??= map.getLight() ?? { anchor: 'viewport', color: '#ffffff', intensity: 0.5, position: [1.15, 210, 30] };
       // A low sun fixed to the ground, so the sides of a building differ and stay so as the map turns.
       map.setLight({ anchor: 'map', color: '#fff3e0', intensity: 0.45, position: [1.3, 135, 40] });
-      const before = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
+      // Under the camera icons and the labels.
+      const before = map.getLayer('cameras-icon') ? 'cameras-icon' : map.getStyle().layers.find(layer => layer.type === 'symbol')?.id;
       const shared = { type: 'fill-extrusion', source: SOURCE, 'source-layer': 'building', minzoom: MIN_ZOOM } as const;
       // Outlines that only group their parts are left out, or they would hide the parts.
       const filter: ExpressionSpecification = ['!=', ['get', 'hide_3d'], true];
