@@ -75,13 +75,6 @@ const VIEW_ICONS: Record<ViewId, string> = {
 };
 
 export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane3DHud {
-  if (!document.getElementById('p3d-font')) {
-    const font = document.createElement('link');
-    font.id = 'p3d-font';
-    font.rel = 'stylesheet';
-    font.href = 'https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Share+Tech+Mono&family=Rajdhani:wght@500;600;700&display=swap';
-    document.head.append(font);
-  }
   const root = document.createElement('div');
   root.id = 'p3d';
   root.hidden = true;
