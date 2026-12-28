@@ -140,7 +140,7 @@ export function addSatelliteSky(map: MapLibreMap): void {
     ctx.fillStyle = '#93a7ae';
     ctx.fillText(far, left + 8 + nameWidth + 5, top + h / 2 + 0.5);
 
-    ctx.strokeStyle = 'rgba(69, 207, 224, 0.9)';
+    ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(left + w + 1, top + h - 1);

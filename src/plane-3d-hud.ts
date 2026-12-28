@@ -1,6 +1,6 @@
 // The head-up display over the 3D view: a heading tape and bank arc at the top, a pitch ladder
-// round the middle, speed and altitude tapes at the sides, a telemetry strip and the camera view
-// switch at the foot. The middle is left open so the plane stays clear.
+// round the middle, speed and altitude tapes at the sides and the camera view switch at the foot.
+// The middle is left open so the plane stays clear.
 //
 // plane-3d.ts hands it the numbers every frame; it only draws them.
 import './plane-3d-hud.css';
@@ -24,10 +24,6 @@ export type HudData = {
   camPitchDeg: number;
   /** The colour of the air at the horizon. */
   haze: string;
-  lng: number;
-  lat: number;
-  /** ICAO type code, such as B738. */
-  typeCode: string;
 };
 
 export interface Plane3DHud {
@@ -91,8 +87,6 @@ const tape = (kind: 'spd' | 'alt', label: string, unit: string) => `
     <span class="fh-unit">${unit}</span>
   </div>`;
 
-const cell = (label: string, key: string) => `<div class="fh-cell fh-c-${key}"><dt>${label}</dt><dd data-k="${key}">---</dd></div>`;
-
 /** Line icons for the camera buttons, on a 24-unit grid. */
 const VIEW_ICONS: Record<ViewId, string> = {
   cockpit: '<path d="M3 17l3-9h12l3 9zM12 8v9M7 20h10"/>',
@@ -122,14 +116,6 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
       ${tape('spd', 'Ground speed', 'kt')}
       ${tape('alt', 'Altitude', 'ft')}
       <div class="fh-vsi"><i data-k="vsi"></i></div>
-      <dl class="fh-data">
-        ${cell('Aircraft', 'type')}
-        ${cell('Phase', 'phase')}
-        ${cell('Vertical ft/min', 'vs')}
-        ${cell('Above ground', 'agl')}
-        ${cell('Position', 'pos')}
-        ${cell('UTC', 'utc')}
-      </dl>
       <p class="fh-warn" data-k="warn" hidden>Low altitude</p>
     </div>
     <nav class="p3d-views" aria-label="Camera view">
@@ -272,13 +258,6 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
       put('spd', d.speedKt === null ? '---' : int(d.speedKt));
       put('alt', d.onGround ? 'GND' : int(feet));
       put('hdg', String(Math.round(hdg) % 360).padStart(3, '0'));
-      put('type', d.typeCode || 'Unknown');
-      put('phase', d.onGround ? 'On ground' : fpm > 500 ? 'Climbing' : fpm < -500 ? 'Descending' : 'Level');
-      const rounded = d.onGround ? 0 : Math.round(fpm / 50) * 50;
-      put('vs', `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${int(Math.abs(rounded))}`);
-      put('agl', d.onGround ? '0 ft' : d.aglM === null ? '---' : `${int(d.aglM * FT_PER_M)} ft`);
-      put('pos', `${Math.abs(d.lat).toFixed(3)}°${d.lat >= 0 ? 'N' : 'S'} ${Math.abs(d.lng).toFixed(3)}°${d.lng >= 0 ? 'E' : 'W'}`);
-      put('utc', new Date().toISOString().slice(11, 19));
       q.warn.toggleAttribute('hidden', !(d.aglM !== null && !d.onGround && d.aglM * FT_PER_M < LOW_FT && fpm < -300));
     },
   };

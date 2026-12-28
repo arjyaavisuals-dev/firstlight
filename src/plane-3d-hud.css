@@ -116,8 +116,8 @@
 .fh-vsi i { position: absolute; bottom: 50%; left: 0; width: 100%; height: 50%; transform: scaleY(0); transform-origin: 50% 100%; background: var(--hud); box-shadow: 0 0 8px var(--hud); }
 .fh-vsi::after { content: ''; position: absolute; top: 50%; left: -3px; width: 10px; height: 1px; background: var(--ink); }
 
-/* The two plates, shaped like the voice core. */
-.fh-data, .p3d-views {
+/* The view switch plate, shaped like the voice core. */
+.p3d-views {
   position: absolute;
   left: 50%;
   box-sizing: border-box;
@@ -128,14 +128,9 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 440 84' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23224354' stop-opacity='.86'/%3E%3Cstop offset='.5' stop-color='%23122631' stop-opacity='.84'/%3E%3Cstop offset='1' stop-color='%231b3746' stop-opacity='.88'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1 20L20 1H148L158 9H282L292 1H420L439 20V64L420 83H292L282 75H158L148 83H20L1 64Z' fill='url(%23g)' stroke='%2358d5e8' stroke-width='1.8'/%3E%3Cpath d='M7 23L23 7H146L156 15H284L294 7H417L433 23V61L417 77H294L284 69H156L146 77H23L7 61Z' fill='none' stroke='%2358d5e8' stroke-opacity='.28'/%3E%3Cpath d='M170 9H270M170 75H270' stroke='%2358d5e8' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.6));
 }
-.fh-data::before, .p3d-views::before { position: absolute; top: 0; left: 0; right: 0; text-align: center; font: 500 8px/9px var(--mono); letter-spacing: 1.6px; color: var(--label); }
-.fh-data::before { content: 'FLIGHT // 04'; }
+.p3d-views::before { position: absolute; top: 0; left: 0; right: 0; text-align: center; font: 500 8px/9px var(--mono); letter-spacing: 1.6px; color: var(--label); }
 .p3d-views::before { content: 'VIEW // 02'; }
 
-.fh-data { bottom: calc(var(--views-bottom) + 84px * var(--k) + 6px); display: grid; grid-template-columns: repeat(3, 1fr); align-content: center; gap: 4px 12px; height: 104px; padding: 12px 34px; white-space: nowrap; text-align: center; }
-.fh-cell dt { font: 500 9px/1.3 var(--mono); letter-spacing: 1.2px; text-transform: uppercase; color: var(--label); }
-.fh-cell dd { margin: 0; font-size: 20px; line-height: 1.1; letter-spacing: 1px; }
-.fh-c-pos dd { font-size: 14px; letter-spacing: 0; line-height: 22px; }
 .fh-warn { position: absolute; top: 61%; left: 50%; margin: 0; padding: 5px 34px; transform: translateX(-50%); font-size: 18px; letter-spacing: 3px; text-transform: uppercase; white-space: nowrap; color: var(--amber); background: repeating-linear-gradient(135deg, rgba(255, 179, 71, 0.2) 0 6px, rgba(12, 32, 42, 0.8) 6px 12px); border-block: 1.5px solid var(--amber); animation: fh-warn 1s steps(2, start) infinite; }
 @keyframes fh-warn {
   to { border-color: transparent; }
@@ -166,7 +161,7 @@ body:has(#p3d:not([hidden])) #hud-toast { top: calc(210px + env(safe-area-inset-
 /* Phones: speed, heading and altitude in a row at the top, nothing across the plane. */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 520px) {
   #p3d { --k: 0.76; }
-  .fh-shade, .fh-att, .fh-bank, .fh-bore, .fh-path, .fh-vsi, .fh-data, .fh-scale { display: none; }
+  .fh-shade, .fh-att, .fh-bank, .fh-bore, .fh-path, .fh-vsi, .fh-scale { display: none; }
   .fh-heading { width: 96px; }
   .fh-hscale { display: none; }
   .fh-hvalue { top: 14px; }
