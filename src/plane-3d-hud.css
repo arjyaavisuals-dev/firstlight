@@ -1,15 +1,22 @@
 /* The 3D view's head-up display. Only the buttons take the pointer; everything else lets drags
-   and scrolls through to the map. */
+   and scrolls through to the map. The panels are drawn like the control bar's voice core
+   (index.html, control-bar.css): the same glass, cyan edges, Rajdhani titles and mono small print. */
 #p3d {
-  --hud: #7ef0ff;
-  --line: rgba(126, 240, 255, 0.55);
-  --faint: rgba(126, 240, 255, 0.24);
+  --hud: #58d5e8;
+  --bright: #7ef0ff;
+  --line: rgba(88, 213, 232, 0.55);
+  --faint: rgba(78, 164, 190, 0.28);
   --ink: #eef8fb;
   --dim: #b7d7e2;
+  --label: #84b4c4;
   --amber: #ffb347;
-  --glass: rgba(4, 14, 22, 0.66);
+  --glass: linear-gradient(rgba(34, 67, 84, 0.86), rgba(18, 38, 49, 0.86) 50%, rgba(27, 55, 70, 0.88));
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
   --off: min(27vw, 370px);
-  --views-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  /* The panels stack on top of the bar's centre core and grow and shrink with it. */
+  --k: clamp(0.72, calc(var(--hud-scale, 1) * 1.7), 1);
+  --bar-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  --views-bottom: calc(var(--bar-bottom) + 210px * var(--hud-scale, 1) + 6px);
   position: fixed;
   inset: 0;
   z-index: 4;
@@ -41,44 +48,43 @@
   to { opacity: 1; clip-path: inset(0); }
 }
 .fh-shade { position: absolute; inset: 0; background: linear-gradient(rgba(0, 12, 22, 0.42), transparent 18%, transparent 74%, rgba(0, 12, 22, 0.55)); }
-.hud svg { fill: none; stroke: var(--hud); stroke-width: 1.5; filter: drop-shadow(0 0 2px #00101a); }
+.hud svg { fill: none; stroke: var(--hud); stroke-width: 1.5; filter: drop-shadow(0 0 3px rgba(88, 213, 232, 0.6)); }
 .hud svg .fh-fill { fill: var(--hud); stroke: none; }
 
 /* Heading */
-.fh-heading { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; width: min(460px, 36vw); height: 64px; transform: translateX(-50%); }
+.fh-heading { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; width: min(460px, 36vw); height: 70px; transform: translateX(-50%); }
 .fh-hscale { position: absolute; inset: 0 0 auto; height: 30px; overflow: hidden; border-bottom: 1px solid var(--line); -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
 .fh-hscale span { position: absolute; bottom: 0; left: 50%; width: 1px; height: 6px; background: var(--line); }
 .fh-hscale span.major { height: 10px; background: var(--hud); }
 .fh-hscale b { position: absolute; bottom: 12px; left: 0; transform: translateX(-50%); font-size: 13px; font-weight: 600; }
-.fh-hvalue { position: absolute; top: 33px; left: 50%; min-width: 84px; padding: 7px 10px 3px; transform: translateX(-50%); text-align: center; line-height: 1; background: var(--glass); clip-path: polygon(0 7px, calc(50% - 7px) 7px, 50% 0, calc(50% + 7px) 7px, 100% 7px, 100% 100%, 0 100%); box-shadow: inset 0 -2px var(--hud); }
+.fh-hvalue { position: absolute; top: 35px; left: 50%; min-width: 96px; padding: 5px 14px; transform: translateX(-50%); text-align: center; line-height: 1; background: var(--glass); border: 1.5px solid var(--hud); box-shadow: 0 0 14px rgba(88, 213, 232, 0.4); clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px); }
 .fh-hvalue strong { font-size: 24px; letter-spacing: 2px; }
 .fh-hvalue small { color: var(--hud); font-size: 16px; }
 
 /* Attitude: the bank arc, the pitch ladder and the two markers */
-.fh-bank { position: absolute; top: calc(92px + env(safe-area-inset-top, 0px)); left: 50%; width: 260px; height: 72px; overflow: visible; transform: translateX(-50%); }
-.fh-att { position: absolute; top: 50%; left: 50%; width: min(520px, 42vw); height: min(44vh, 360px); overflow: hidden; transform: translate(-50%, -50%); -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); }
+.fh-bank { position: absolute; top: calc(96px + env(safe-area-inset-top, 0px)); left: 50%; width: 260px; height: 72px; overflow: visible; transform: translateX(-50%); }
+.fh-att { position: absolute; top: 46%; left: 50%; width: min(520px, 42vw); height: min(40vh, 330px); overflow: hidden; transform: translate(-50%, -50%); -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); }
 .fh-origin { position: absolute; top: 50%; left: 50%; width: 0; height: 0; }
-.fh-rung { position: absolute; left: -175px; display: flex; align-items: center; width: 350px; height: 0; color: var(--hud); font-size: 12px; }
+.fh-rung { position: absolute; left: -175px; display: flex; align-items: center; width: 350px; height: 0; color: var(--bright); font-size: 12px; }
 .fh-rung b { width: 24px; text-align: center; }
-.fh-rung i { width: 48px; border-top: 1.5px solid var(--hud); }
+.fh-rung i { width: 48px; border-top: 1.5px solid var(--bright); }
 .fh-rung i:first-of-type { margin-right: auto; }
-.fh-up i { height: 7px; }
-.fh-up i:first-of-type { border-left: 1.5px solid var(--hud); }
-.fh-up i:last-of-type { border-right: 1.5px solid var(--hud); }
-.fh-up i { align-self: flex-start; margin-top: -1px; }
+.fh-up i { align-self: flex-start; height: 7px; margin-top: -1px; }
+.fh-up i:first-of-type { border-left: 1.5px solid var(--bright); }
+.fh-up i:last-of-type { border-right: 1.5px solid var(--bright); }
 .fh-down i { border-top-style: dashed; }
 .fh-zero { left: -240px; width: 480px; }
 .fh-zero i { width: 120px; }
 /* Outside the cockpit the plane is in the middle, so the ladder steps back. */
 #p3d:not([data-view='cockpit']) .fh-att { opacity: 0.5; }
 #p3d:not([data-view='cockpit']) :is(.fh-bore, .fh-path) { display: none; }
-.fh-bore, .fh-path { position: absolute; top: 50%; left: 50%; overflow: visible; transform: translate(-50%, -50%); }
+.fh-bore, .fh-path { position: absolute; top: 46%; left: 50%; overflow: visible; transform: translate(-50%, -50%); }
 .fh-bore { width: 80px; height: 24px; }
 .fh-path { width: 40px; height: 40px; }
 .hud svg.fh-bore { stroke: var(--amber); stroke-width: 2; }
 
 /* Speed and altitude tapes */
-.fh-tape { position: absolute; top: 50%; width: 92px; height: min(44vh, 360px); transform: translateY(-50%); }
+.fh-tape { position: absolute; top: 46%; width: 92px; height: min(40vh, 330px); transform: translateY(-50%); }
 .fh-spd { right: calc(50% + var(--off)); }
 .fh-alt { left: calc(50% + var(--off)); }
 .fh-scale { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); }
@@ -91,62 +97,75 @@
 .fh-scale b { position: absolute; top: -9px; font-size: 14px; font-weight: 600; line-height: 18px; color: var(--dim); }
 .fh-spd .fh-scale b { right: 22px; }
 .fh-alt .fh-scale b { left: 22px; }
-.fh-value { position: absolute; top: 50%; width: 104px; padding: 4px 0; transform: translateY(-50%); background: var(--hud); }
-.fh-value strong { display: block; padding: 4px 14px; background: #04101a; font-size: 28px; line-height: 1; text-shadow: none; }
-.fh-spd .fh-value { right: -1px; clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 0 100%); }
+.fh-value { position: absolute; top: 50%; width: 104px; padding: 1.5px; transform: translateY(-50%); background: var(--hud); }
+.fh-value strong { display: block; padding: 4px 14px; background: #152e3b; font-size: 28px; line-height: 1; text-shadow: none; }
+.fh-spd .fh-value { right: -1px; }
+.fh-spd .fh-value, .fh-spd .fh-value strong { clip-path: polygon(8px 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
 .fh-spd .fh-value strong { text-align: right; padding-right: 18px; }
-.fh-alt .fh-value { left: -1px; clip-path: polygon(13px 0, 100% 0, 100% 100%, 13px 100%, 0 50%); }
+.fh-alt .fh-value { left: -1px; }
+.fh-alt .fh-value, .fh-alt .fh-value strong { clip-path: polygon(13px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 13px 100%, 0 50%); }
 .fh-alt .fh-value strong { padding-left: 18px; }
-.fh-name, .fh-unit { position: absolute; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; color: var(--hud); }
+.fh-name, .fh-unit { position: absolute; font: 500 9px/1.4 var(--mono); letter-spacing: 1.4px; text-transform: uppercase; white-space: nowrap; color: var(--label); }
 .fh-name { bottom: calc(100% + 6px); }
 .fh-unit { top: calc(100% + 6px); }
 .fh-spd :is(.fh-name, .fh-unit) { right: 0; }
 .fh-alt :is(.fh-name, .fh-unit) { left: 0; }
 
 /* Vertical speed, grown up or down from the middle. */
-.fh-vsi { position: absolute; top: 50%; left: calc(50% + var(--off) + 100px); width: 4px; height: min(30vh, 240px); transform: translateY(-50%); background: var(--faint); }
-.fh-vsi i { position: absolute; bottom: 50%; left: 0; width: 100%; height: 50%; transform: scaleY(0); transform-origin: 50% 100%; background: var(--hud); box-shadow: 0 0 6px var(--hud); }
+.fh-vsi { position: absolute; top: 46%; left: calc(50% + var(--off) + 100px); width: 4px; height: min(30vh, 240px); transform: translateY(-50%); background: var(--faint); }
+.fh-vsi i { position: absolute; bottom: 50%; left: 0; width: 100%; height: 50%; transform: scaleY(0); transform-origin: 50% 100%; background: var(--hud); box-shadow: 0 0 8px var(--hud); }
 .fh-vsi::after { content: ''; position: absolute; top: 50%; left: -3px; width: 10px; height: 1px; background: var(--ink); }
 
-/* Telemetry strip over the view switch */
-.fh-data { position: absolute; bottom: calc(var(--views-bottom) + 54px); left: 50%; display: flex; justify-content: space-between; gap: 18px; margin: 0; padding: 7px 22px; transform: translateX(-50%); white-space: nowrap; background: var(--glass); border-top: 1px solid var(--line); clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 100%, 0 100%); }
-.fh-cell dt { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--hud); }
-.fh-cell dd { margin: 0; font-size: 17px; line-height: 1.15; }
-.fh-c-phase dd { min-width: 78px; }
-.fh-c-vs dd { min-width: 52px; }
-.fh-c-agl dd { min-width: 62px; }
-.fh-warn { position: absolute; top: 68%; left: 50%; margin: 0; padding: 5px 34px; transform: translateX(-50%); font-size: 18px; letter-spacing: 3px; text-transform: uppercase; white-space: nowrap; color: var(--amber); background: repeating-linear-gradient(135deg, rgba(255, 179, 71, 0.2) 0 6px, var(--glass) 6px 12px); border-block: 1.5px solid var(--amber); animation: fh-warn 1s steps(2, start) infinite; }
+/* The two plates, shaped like the voice core. */
+.fh-data, .p3d-views {
+  position: absolute;
+  left: 50%;
+  box-sizing: border-box;
+  width: 440px;
+  margin: 0;
+  transform: translateX(-50%) scale(var(--k));
+  transform-origin: 50% 100%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 440 84' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23224354' stop-opacity='.86'/%3E%3Cstop offset='.5' stop-color='%23122631' stop-opacity='.84'/%3E%3Cstop offset='1' stop-color='%231b3746' stop-opacity='.88'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1 20L20 1H148L158 9H282L292 1H420L439 20V64L420 83H292L282 75H158L148 83H20L1 64Z' fill='url(%23g)' stroke='%2358d5e8' stroke-width='1.8'/%3E%3Cpath d='M7 23L23 7H146L156 15H284L294 7H417L433 23V61L417 77H294L284 69H156L146 77H23L7 61Z' fill='none' stroke='%2358d5e8' stroke-opacity='.28'/%3E%3Cpath d='M170 9H270M170 75H270' stroke='%2358d5e8' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.6));
+}
+.fh-data::before, .p3d-views::before { position: absolute; top: 0; left: 0; right: 0; text-align: center; font: 500 8px/9px var(--mono); letter-spacing: 1.6px; color: var(--label); }
+.fh-data::before { content: 'FLIGHT // 04'; }
+.p3d-views::before { content: 'VIEW // 02'; }
+
+.fh-data { bottom: calc(var(--views-bottom) + 84px * var(--k) + 6px); display: grid; grid-template-columns: repeat(3, 1fr); align-content: center; gap: 4px 12px; height: 104px; padding: 12px 34px; white-space: nowrap; text-align: center; }
+.fh-cell dt { font: 500 9px/1.3 var(--mono); letter-spacing: 1.2px; text-transform: uppercase; color: var(--label); }
+.fh-cell dd { margin: 0; font-size: 20px; line-height: 1.1; letter-spacing: 1px; }
+.fh-c-pos dd { font-size: 14px; letter-spacing: 0; line-height: 22px; }
+.fh-warn { position: absolute; top: 61%; left: 50%; margin: 0; padding: 5px 34px; transform: translateX(-50%); font-size: 18px; letter-spacing: 3px; text-transform: uppercase; white-space: nowrap; color: var(--amber); background: repeating-linear-gradient(135deg, rgba(255, 179, 71, 0.2) 0 6px, rgba(12, 32, 42, 0.8) 6px 12px); border-block: 1.5px solid var(--amber); animation: fh-warn 1s steps(2, start) infinite; }
 @keyframes fh-warn {
   to { border-color: transparent; }
 }
 
 /* View switch */
-.p3d-views { position: absolute; bottom: var(--views-bottom); left: 50%; display: flex; gap: 3px; transform: translateX(-50%); pointer-events: auto; text-shadow: none; }
-.p3d-views button { appearance: none; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 92px; height: 40px; padding: 0 14px; border: 0; border-bottom: 2px solid var(--faint); background: var(--glass); color: var(--dim); font: 600 14px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); -webkit-tap-highlight-color: transparent; }
-.p3d-views button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.p3d-views button[data-view][aria-pressed='true'] { background: rgba(32, 112, 134, 0.82); border-color: var(--hud); color: #fff; }
-.p3d-views button[data-act] { min-width: 70px; margin-left: 8px; }
-.p3d-views button[data-act] i { width: 7px; height: 7px; transform: rotate(45deg); background: var(--faint); }
-.p3d-views button[data-act][aria-pressed='true'] { color: var(--ink); border-color: var(--hud); }
-.p3d-views button[data-act][aria-pressed='true'] i { background: var(--hud); box-shadow: 0 0 8px var(--hud); }
-.p3d-views button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.p3d-views { bottom: var(--views-bottom); display: flex; align-items: center; gap: 4px; height: 84px; padding: 10px 18px; text-shadow: none; pointer-events: auto; }
+.p3d-views button { appearance: none; position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 56px; padding: 0; border: 0; background: none; color: #9ec0ce; font: 600 15px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: 1.6px; text-transform: uppercase; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.p3d-views button svg { width: 22px; height: 22px; fill: none; stroke: var(--hud); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px rgba(88, 213, 232, 0.5)); }
+.p3d-views button[data-view]::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: 0; height: 2px; background: var(--faint); }
+.p3d-views button[data-view][aria-pressed='true'] { color: var(--ink); text-shadow: 0 0 10px rgba(88, 213, 232, 0.8); }
+.p3d-views button[data-view][aria-pressed='true']::after { background: var(--hud); box-shadow: 0 0 8px var(--hud); }
+/* The display switch is a ring, like the microphone. */
+.p3d-views button[data-act] { flex: 0 0 56px; margin-left: 10px; border: 2.5px solid var(--faint); border-radius: 50%; background: radial-gradient(circle, rgba(24, 62, 78, 0.72), rgba(12, 32, 42, 0.9)); }
+.p3d-views button[data-act] i { display: none; }
+.p3d-views button[data-act][aria-pressed='true'] { border-color: var(--hud); color: var(--ink); box-shadow: 0 0 18px rgba(88, 213, 232, 0.55), inset 0 0 16px rgba(88, 213, 232, 0.35); }
+.p3d-views button:focus-visible { outline: 1px solid #bff6ff; outline-offset: 1px; }
 @media (hover: hover) {
-  .p3d-views button:hover { color: #fff; }
+  .p3d-views button:hover { color: var(--ink); filter: brightness(1.18); }
 }
-.p3d-toast { position: absolute; top: calc(180px + env(safe-area-inset-top, 0px)); left: 50%; margin: 0; transform: translateX(-50%); font-size: 15px; letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; color: var(--hud); opacity: 0; transition: opacity 0.3s ease; }
+.p3d-toast { position: absolute; top: calc(182px + env(safe-area-inset-top, 0px)); left: 50%; margin: 0; transform: translateX(-50%); font-size: 15px; letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; color: var(--bright); opacity: 0; transition: opacity 0.3s ease; }
 .p3d-toast[data-on='true'] { opacity: 1; }
 
-/* The rest of the app makes room while the 3D view is open. */
-body:has(#p3d:not([hidden])) :is(#hud-bar, #hud-toast, #looks, #hud .intel) { display: none !important; }
-
-/* Narrower screens: a shorter strip. */
-@media (max-width: 1199px) {
-  .fh-c-pos, .fh-c-utc { display: none; }
-}
+/* The rest of the app makes room while the 3D view is open. The control bar stays. */
+body:has(#p3d:not([hidden])) :is(#looks, #hud .intel) { display: none !important; }
+body:has(#p3d:not([hidden])) #hud-toast { top: calc(210px + env(safe-area-inset-top, 0px)); bottom: auto; }
 
 /* Phones: speed, heading and altitude in a row at the top, nothing across the plane. */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 520px) {
-  #p3d { --views-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  #p3d { --k: 0.76; }
   .fh-shade, .fh-att, .fh-bank, .fh-bore, .fh-path, .fh-vsi, .fh-data, .fh-scale { display: none; }
   .fh-heading { width: 96px; }
   .fh-hscale { display: none; }
@@ -158,20 +177,14 @@ body:has(#p3d:not([hidden])) :is(#hud-bar, #hud-toast, #looks, #hud .intel) { di
   .fh-value strong { font-size: 21px; }
   .fh-spd .fh-value { right: 0; }
   .fh-alt .fh-value { left: 0; }
-  .fh-name { bottom: auto; top: -4px; font-size: 11px; }
+  .fh-name { bottom: auto; top: -2px; }
   .fh-unit { display: none; }
   .fh-warn { padding-inline: 16px; font-size: 15px; }
-  .p3d-views { width: calc(100% - 16px); max-width: 400px; }
-  .p3d-views button, .p3d-views button[data-act] { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; font-size: 13px; }
-  .p3d-views button :is(svg, i) { display: none; }
-  .p3d-toast { top: calc(86px + env(safe-area-inset-top, 0px)); }
 }
-/* Upright, the aircraft card is at the foot and the view switch sits above it. */
+/* Upright, the aircraft card is at the foot, so the bar and the view switch sit above it. */
 @media (max-width: 767px) {
-  body:has(#plane:not([hidden])) #p3d { --views-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
-}
-@media (pointer: coarse) and (max-height: 520px) and (min-width: 600px) {
-  .p3d-views { left: calc(8px + env(safe-area-inset-left, 0px)); max-width: 340px; transform: none; }
+  body:has(#plane:not([hidden])) #p3d { --bar-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  body:has(#p3d:not([hidden])):has(#plane:not([hidden])) #hud-bar { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   #p3d .hud, .fh-warn { animation: none; }

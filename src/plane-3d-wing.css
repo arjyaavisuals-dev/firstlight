@@ -111,16 +111,11 @@
 .p3d-window[data-side='right'] .p3d-seat { right: calc(100% + 5vh); }
 .p3d-window[data-side='left'] .p3d-seat { left: calc(100% + 5vh); }
 
-/* A passenger has no flight instruments, map controls or screens over the window. The camera view
-   buttons, the chosen plane's panel and the map credits stay. */
+/* A passenger has no flight instruments or map controls over the window. The control bar, the
+   minimap, the camera view buttons, the chosen plane's panel and the map credits stay. */
 body.p3d-wing #p3d .hud,
 body.p3d-wing #p3d .p3d-sun,
 body.p3d-wing #hud,
-body.p3d-wing #hud-bar,
 body.p3d-wing #hud-corner,
 body.p3d-wing #style-indicator,
-body.p3d-wing #looks,
-body.p3d-wing #p3d-minimap { display: none; }
-/* With the bottom bar away, the view buttons sit at the foot of the screen. */
-body.p3d-wing #p3d { --views-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
-/* Room for the fourth view on the console. */
+body.p3d-wing #looks { display: none; }
