@@ -5,8 +5,7 @@
 // plane-3d.ts hands it the numbers every frame; it only draws them. Moving parts move by transform,
 // with no blur, to stay cheap.
 import './plane-3d-hud.css';
-import './plane-3d-hud-ticks.css';
-import './plane-3d-hud-spy.css';
+import './plane-3d-hud-sim.css';
 import { sunScreenPos, VIEWS, type ViewId } from './plane-3d-view';
 
 export type HudData = {
@@ -92,9 +91,28 @@ function ladder(): string {
   return out;
 }
 
+/** The numbered scale on a rail: what one step is worth, and how many pixels a unit takes. */
+const SCALE = { spd: { step: 25, px: 2 }, alt: { step: 500, px: 0.1 } } as const;
+const MARKS = [-3, -2, -1, 0, 1, 2, 3, 4];
+
+/** The bank scale: an arc above the attitude, with marks at the usual angles. */
+function bankScale(): string {
+  const at = (deg: number, r: number) => {
+    const a = (deg * Math.PI) / 180;
+    return `${(Math.sin(a) * r).toFixed(1)} ${(-Math.cos(a) * r).toFixed(1)}`;
+  };
+  let out = `<path d="M${at(-45, 150)}A150 150 0 0 1 ${at(45, 150)}"/>`;
+  for (const d of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) out += `<path d="M${at(d, 150)}L${at(d, d % 30 === 0 ? 163 : 157)}"/>`;
+  return out;
+}
+
+/** Climb or descent that fills the vertical speed gauge, fpm. */
+const VSI_FULL = 3000;
+
 const rail = (side: 'l' | 'r', name: string, key: string, sub: string) => `
   <div class="hud-rail hud-${side}">
     <div class="hud-ticks" data-k="${key}Ticks"></div>
+    <div class="hud-marks" data-k="${key}Marks">${MARKS.map(() => '<i></i>').join('')}</div>
     <div class="hud-read"><span>${name}</span><b data-k="${key}">—</b><small data-k="${sub}"></small></div>
   </div>`;
 
@@ -111,7 +129,7 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
     const font = document.createElement('link');
     font.id = 'p3d-font';
     font.rel = 'stylesheet';
-    font.href = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&family=B612+Mono:wght@400;700&display=swap';
+    font.href = 'https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Share+Tech+Mono&family=Rajdhani:wght@500;600;700&display=swap';
     document.head.append(font);
   }
   const root = document.createElement('div');
@@ -130,9 +148,16 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
         <g data-k="roll"><g class="hud-ladder" data-k="ladder">${ladder()}</g></g>
         <g class="hud-fpm" data-k="fpm"><circle r="9"/><path d="M-9 0h-16M9 0h16M0-9v-10"/></g>
       </svg>
-      ${rail('l', 'Ground speed, kt', 'spd', 'spd2')}
-      ${rail('r', 'Altitude, ft', 'alt', 'vs')}
-      <div class="hud-foot"><span data-k="agl"></span><strong data-k="warn" hidden>Low altitude</strong></div>
+      <svg class="hud-bank" viewBox="-130 -175 260 60">${bankScale()}<path class="hud-bank-pointer" data-k="bank" d="M0 -148l-6 11h12z"/></svg>
+      ${rail('l', 'GS · KT', 'spd', 'spd2')}
+      ${rail('r', 'ALT · FT', 'alt', 'vs')}
+      <div class="hud-vsi"><span>V/S</span><div><i data-k="vsi"></i></div></div>
+      <dl class="hud-status">
+        <div><dt>Pitch</dt><dd data-k="pitch">—</dd></div>
+        <div><dt>Bank</dt><dd data-k="bankText">—</dd></div>
+        <div><dt>Radar alt</dt><dd data-k="ralt">—</dd></div>
+      </dl>
+      <div class="hud-foot"><strong data-k="warn" hidden>Low altitude</strong></div>
     </div>
     <nav class="p3d-views" aria-label="Camera view">
       ${VIEWS.map(v => `<button type="button" data-view="${v.id}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">${VIEW_ICONS[v.id]}</svg><span>${v.label}</span></button>`).join('')}
@@ -147,6 +172,18 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
   });
   const put = (k: string, v: string) => {
     if (q[k].textContent !== v) q[k].textContent = v;
+  };
+  const marks = { spd: [...q.spdMarks.children] as HTMLElement[], alt: [...q.altMarks.children] as HTMLElement[] };
+  /** Moves a rail's numbers with the value: the same speed as its ticks. */
+  const runMarks = (key: 'spd' | 'alt', value: number) => {
+    const { step, px } = SCALE[key];
+    const base = Math.floor(value / step) * step;
+    marks[key].forEach((el, i) => {
+      const n = base + MARKS[i] * step;
+      const text = n < 0 ? '' : String(n);
+      if (el.textContent !== text) el.textContent = text;
+      el.style.transform = `translate3d(0, ${((value - n) * px).toFixed(1)}px, 0)`;
+    });
   };
   const sun = q.sun as HTMLElement;
   const toast = q.toast as HTMLElement;
@@ -228,6 +265,11 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
       // The rail ticks run with the value: 10 px for each 5 kt or 100 ft.
       runTicks(q.spdTicks, (d.speedKt ?? 0) * 2);
       runTicks(q.altTicks, d.altM * FT_PER_M * 0.1);
+      runMarks('spd', d.speedKt ?? 0);
+      runMarks('alt', d.altM * FT_PER_M);
+      q.bank.setAttribute('transform', `rotate(${clamp(-d.rollDeg, -45, 45).toFixed(2)})`);
+      const climb = clamp((d.vsMs * FPM_PER_MS) / VSI_FULL, -1, 1);
+      q.vsi.style.transform = `scaleY(${(d.onGround ? 0 : -climb).toFixed(3)})`;
 
       const now = performance.now();
       if (now - lastText < TEXT_EVERY_MS) return;
@@ -241,7 +283,9 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
       put('utc', `${new Date().toISOString().slice(11, 19)}Z`);
       put('cam', `CAM ${String(Math.round((d.camBearingDeg + 360) % 360) % 360).padStart(3, '0')}/${Math.round(d.camPitchDeg)}`);
       put('sunel', d.sunElevationDeg === null ? '' : `SUN ${Math.round(d.sunElevationDeg)}°`);
-      put('agl', d.aglM === null || d.onGround ? '' : `${int(d.aglM * FT_PER_M)} ft above ground`);
+      put('pitch', `${d.pitchDeg >= 0 ? '+' : '−'}${Math.abs(d.pitchDeg).toFixed(1)}°`);
+      put('bankText', Math.abs(d.rollDeg) < 0.5 ? '0°' : `${Math.round(Math.abs(d.rollDeg))}° ${d.rollDeg > 0 ? 'R' : 'L'}`);
+      put('ralt', d.onGround ? 'GND' : d.aglM === null ? '—' : `${int(d.aglM * FT_PER_M)} FT`);
       q.warn.toggleAttribute('hidden', !(d.aglM !== null && !d.onGround && d.aglM * FT_PER_M < LOW_FT && vs < -300));
     },
   };
