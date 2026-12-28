@@ -1,31 +1,27 @@
 /* The 3D view's head-up display. Only the buttons take the pointer; everything else lets drags
    and scrolls through to the map. */
 #p3d {
-  /* One display colour, as on a real head-up display. The same blue is in the .hud::after picture. */
-  --hud: #6fd3ff;
+  --hud: #7ef0ff;
+  --line: rgba(126, 240, 255, 0.55);
+  --faint: rgba(126, 240, 255, 0.24);
+  --ink: #eef8fb;
+  --dim: #b7d7e2;
   --amber: #ffb347;
-  --ink: rgba(0, 10, 22, 0.28);
-  /* Just above the bottom bar's centre core, which tops out 210px up at full size (control-bar.css). */
-  --views-bottom: calc(18px + 210px * var(--hud-scale, 1) + env(safe-area-inset-bottom, 0px));
-  /* The view console grows and shrinks with the bar, within limits that keep it easy to tap. */
-  --views-scale: clamp(0.66, calc(var(--hud-scale, 1) * 1.35), 0.8);
+  --glass: rgba(4, 14, 22, 0.66);
+  --off: min(27vw, 370px);
+  --views-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   position: fixed;
   inset: 0;
   z-index: 4;
-  pointer-events: none;
   overflow: hidden;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  pointer-events: none;
+  font-family: 'Rajdhani', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  color: var(--hud);
-  /* A dark edge keeps the blue readable over bright sky and snow. */
-  text-shadow: 0 0 1px #00101f, 0 1px 2px #00101f, 0 0 4px rgba(0, 16, 31, 0.7);
+  font-weight: 600;
+  color: var(--ink);
+  text-shadow: 0 0 2px #00101a, 0 1px 3px #00101a;
 }
 #p3d[hidden], #p3d [hidden], #p3d[data-instruments='off'] .hud { display: none; }
-.p3d-vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 46%, transparent 55%, rgba(0, 12, 24, 0.42) 100%);
-}
 .p3d-sun {
   position: absolute;
   left: 0;
@@ -39,156 +35,145 @@
     radial-gradient(circle, rgba(255, 255, 255, 0.95) 0, rgba(255, 255, 255, 0.55) 1.4%, rgba(255, 255, 255, 0) 5%),
     radial-gradient(circle, currentColor 0, rgba(255, 220, 160, 0.16) 22%, transparent 60%);
 }
-.hud { position: absolute; inset: 0; animation: hud-on 0.4s ease-out; }
-@keyframes hud-on {
-  from { opacity: 0; }
+#p3d .hud { position: absolute; inset: 0; animation: fh-on 0.45s ease-out; }
+@keyframes fh-on {
+  from { opacity: 0; clip-path: inset(48% 0); }
+  to { opacity: 1; clip-path: inset(0); }
 }
-.hud-foot {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--views-bottom) + 84px * var(--views-scale) + 12px);
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.hud-foot strong {
-  padding: 3px 14px;
-  border: 1px solid var(--amber);
-  background: var(--ink);
-  color: var(--amber);
+.fh-shade { position: absolute; inset: 0; background: linear-gradient(rgba(0, 12, 22, 0.42), transparent 18%, transparent 74%, rgba(0, 12, 22, 0.55)); }
+.hud svg { fill: none; stroke: var(--hud); stroke-width: 1.5; filter: drop-shadow(0 0 2px #00101a); }
+.hud svg .fh-fill { fill: var(--hud); stroke: none; }
+
+/* Heading */
+.fh-heading { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; width: min(460px, 36vw); height: 64px; transform: translateX(-50%); }
+.fh-hscale { position: absolute; inset: 0 0 auto; height: 30px; overflow: hidden; border-bottom: 1px solid var(--line); -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+.fh-hscale span { position: absolute; bottom: 0; left: 50%; width: 1px; height: 6px; background: var(--line); }
+.fh-hscale span.major { height: 10px; background: var(--hud); }
+.fh-hscale b { position: absolute; bottom: 12px; left: 0; transform: translateX(-50%); font-size: 13px; font-weight: 600; }
+.fh-hvalue { position: absolute; top: 33px; left: 50%; min-width: 84px; padding: 7px 10px 3px; transform: translateX(-50%); text-align: center; line-height: 1; background: var(--glass); clip-path: polygon(0 7px, calc(50% - 7px) 7px, 50% 0, calc(50% + 7px) 7px, 100% 7px, 100% 100%, 0 100%); box-shadow: inset 0 -2px var(--hud); }
+.fh-hvalue strong { font-size: 24px; letter-spacing: 2px; }
+.fh-hvalue small { color: var(--hud); font-size: 16px; }
+
+/* Attitude: the bank arc, the pitch ladder and the two markers */
+.fh-bank { position: absolute; top: calc(92px + env(safe-area-inset-top, 0px)); left: 50%; width: 260px; height: 72px; overflow: visible; transform: translateX(-50%); }
+.fh-att { position: absolute; top: 50%; left: 50%; width: min(520px, 42vw); height: min(44vh, 360px); overflow: hidden; transform: translate(-50%, -50%); -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent); }
+.fh-origin { position: absolute; top: 50%; left: 50%; width: 0; height: 0; }
+.fh-rung { position: absolute; left: -175px; display: flex; align-items: center; width: 350px; height: 0; color: var(--hud); font-size: 12px; }
+.fh-rung b { width: 24px; text-align: center; }
+.fh-rung i { width: 48px; border-top: 1.5px solid var(--hud); }
+.fh-rung i:first-of-type { margin-right: auto; }
+.fh-up i { height: 7px; }
+.fh-up i:first-of-type { border-left: 1.5px solid var(--hud); }
+.fh-up i:last-of-type { border-right: 1.5px solid var(--hud); }
+.fh-up i { align-self: flex-start; margin-top: -1px; }
+.fh-down i { border-top-style: dashed; }
+.fh-zero { left: -240px; width: 480px; }
+.fh-zero i { width: 120px; }
+/* Outside the cockpit the plane is in the middle, so the ladder steps back. */
+#p3d:not([data-view='cockpit']) .fh-att { opacity: 0.5; }
+#p3d:not([data-view='cockpit']) :is(.fh-bore, .fh-path) { display: none; }
+.fh-bore, .fh-path { position: absolute; top: 50%; left: 50%; overflow: visible; transform: translate(-50%, -50%); }
+.fh-bore { width: 80px; height: 24px; }
+.fh-path { width: 40px; height: 40px; }
+.hud svg.fh-bore { stroke: var(--amber); stroke-width: 2; }
+
+/* Speed and altitude tapes */
+.fh-tape { position: absolute; top: 50%; width: 92px; height: min(44vh, 360px); transform: translateY(-50%); }
+.fh-spd { right: calc(50% + var(--off)); }
+.fh-alt { left: calc(50% + var(--off)); }
+.fh-scale { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); }
+.fh-spd .fh-scale { border-right: 1px solid var(--line); }
+.fh-alt .fh-scale { border-left: 1px solid var(--line); }
+.fh-scale span { position: absolute; top: 50%; width: 8px; height: 1px; background: var(--line); }
+.fh-scale span.major { width: 15px; background: var(--hud); }
+.fh-spd .fh-scale span { right: 0; }
+.fh-alt .fh-scale span { left: 0; }
+.fh-scale b { position: absolute; top: -9px; font-size: 14px; font-weight: 600; line-height: 18px; color: var(--dim); }
+.fh-spd .fh-scale b { right: 22px; }
+.fh-alt .fh-scale b { left: 22px; }
+.fh-value { position: absolute; top: 50%; width: 104px; padding: 4px 0; transform: translateY(-50%); background: var(--hud); }
+.fh-value strong { display: block; padding: 4px 14px; background: #04101a; font-size: 28px; line-height: 1; text-shadow: none; }
+.fh-spd .fh-value { right: -1px; clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 0 100%); }
+.fh-spd .fh-value strong { text-align: right; padding-right: 18px; }
+.fh-alt .fh-value { left: -1px; clip-path: polygon(13px 0, 100% 0, 100% 100%, 13px 100%, 0 50%); }
+.fh-alt .fh-value strong { padding-left: 18px; }
+.fh-name, .fh-unit { position: absolute; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; color: var(--hud); }
+.fh-name { bottom: calc(100% + 6px); }
+.fh-unit { top: calc(100% + 6px); }
+.fh-spd :is(.fh-name, .fh-unit) { right: 0; }
+.fh-alt :is(.fh-name, .fh-unit) { left: 0; }
+
+/* Vertical speed, grown up or down from the middle. */
+.fh-vsi { position: absolute; top: 50%; left: calc(50% + var(--off) + 100px); width: 4px; height: min(30vh, 240px); transform: translateY(-50%); background: var(--faint); }
+.fh-vsi i { position: absolute; bottom: 50%; left: 0; width: 100%; height: 50%; transform: scaleY(0); transform-origin: 50% 100%; background: var(--hud); box-shadow: 0 0 6px var(--hud); }
+.fh-vsi::after { content: ''; position: absolute; top: 50%; left: -3px; width: 10px; height: 1px; background: var(--ink); }
+
+/* Telemetry strip over the view switch */
+.fh-data { position: absolute; bottom: calc(var(--views-bottom) + 54px); left: 50%; display: flex; justify-content: space-between; gap: 18px; margin: 0; padding: 7px 22px; transform: translateX(-50%); white-space: nowrap; background: var(--glass); border-top: 1px solid var(--line); clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 100%, 0 100%); }
+.fh-cell dt { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--hud); }
+.fh-cell dd { margin: 0; font-size: 17px; line-height: 1.15; }
+.fh-c-phase dd { min-width: 78px; }
+.fh-c-vs dd { min-width: 52px; }
+.fh-c-agl dd { min-width: 62px; }
+.fh-warn { position: absolute; top: 68%; left: 50%; margin: 0; padding: 5px 34px; transform: translateX(-50%); font-size: 18px; letter-spacing: 3px; text-transform: uppercase; white-space: nowrap; color: var(--amber); background: repeating-linear-gradient(135deg, rgba(255, 179, 71, 0.2) 0 6px, var(--glass) 6px 12px); border-block: 1.5px solid var(--amber); animation: fh-warn 1s steps(2, start) infinite; }
+@keyframes fh-warn {
+  to { border-color: transparent; }
 }
 
-/* View buttons: a cap for the bar's voice core. The plate is an SVG (plane-3d-hud.ts) drawn 440 by
-   84 and scaled down with the rest. The choices sit flat on the plate, with no boxes of their own. */
-.p3d-views {
-  position: absolute;
-  bottom: var(--views-bottom);
-  left: 50%;
-  box-sizing: border-box;
-  width: 440px;
-  height: 84px;
-  padding: 23px 20px 19px;
-  transform: translateX(-50%) scale(var(--views-scale));
-  transform-origin: 50% 100%;
-  display: flex;
-  gap: 4px;
-  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.6));
-  text-shadow: none;
-  pointer-events: auto;
-}
-.p3d-plate { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.p3d-lit { filter: drop-shadow(0 0 3px #58d5e8); }
-.p3d-views-tab {
-  position: absolute;
-  top: 6px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font: 500 9px/1 'JetBrains Mono', ui-monospace, monospace;
-  letter-spacing: 1.6px;
-  color: #b7d7e2;
-  pointer-events: none;
-}
-.p3d-views button {
-  appearance: none;
-  position: relative;
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: 600 14px/1 'Rajdhani', system-ui, sans-serif;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  color: #9ec0ce;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 0.2s ease;
-}
-.p3d-views button svg {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-/* The chosen camera is lit, with a short strip under it like the deck's. */
-.p3d-views button[data-view][aria-pressed='true'] { color: #f0feff; text-shadow: 0 0 8px rgba(88, 213, 232, 0.8); }
-.p3d-views button[data-view][aria-pressed='true'] svg { filter: drop-shadow(0 0 4px #58d5e8); }
-.p3d-views button[data-view][aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -2px;
-  width: 26px;
-  height: 2px;
-  margin-left: -13px;
-  background: #7ef0ff;
-  box-shadow: 0 0 6px #58d5e8;
-}
-/* The display switch: set apart by a slanted rule, with a lamp that is lit while the display is on. */
-.p3d-views button[data-act]::before {
-  content: '';
-  position: absolute;
-  left: -7px;
-  top: 9px;
-  width: 1px;
-  height: 24px;
-  background: rgba(78, 164, 190, 0.45);
-  transform: skewX(-24deg);
-}
-.p3d-views button[data-act] { flex: 0 0 62px; margin-left: 10px; gap: 8px; }
-.p3d-views button[data-act] i { width: 8px; height: 8px; margin-top: 4px; transform: rotate(45deg); background: rgba(78, 164, 190, 0.3); }
-.p3d-views button[data-act][aria-pressed='true'] { color: #eef8fb; }
-.p3d-views button[data-act][aria-pressed='true'] i { background: #7ef0ff; box-shadow: 0 0 8px #58d5e8; }
+/* View switch */
+.p3d-views { position: absolute; bottom: var(--views-bottom); left: 50%; display: flex; gap: 3px; transform: translateX(-50%); pointer-events: auto; text-shadow: none; }
+.p3d-views button { appearance: none; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 92px; height: 40px; padding: 0 14px; border: 0; border-bottom: 2px solid var(--faint); background: var(--glass); color: var(--dim); font: 600 14px/1 'Rajdhani', system-ui, sans-serif; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); -webkit-tap-highlight-color: transparent; }
+.p3d-views button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.p3d-views button[data-view][aria-pressed='true'] { background: rgba(32, 112, 134, 0.82); border-color: var(--hud); color: #fff; }
+.p3d-views button[data-act] { min-width: 70px; margin-left: 8px; }
+.p3d-views button[data-act] i { width: 7px; height: 7px; transform: rotate(45deg); background: var(--faint); }
+.p3d-views button[data-act][aria-pressed='true'] { color: var(--ink); border-color: var(--hud); }
+.p3d-views button[data-act][aria-pressed='true'] i { background: var(--hud); box-shadow: 0 0 8px var(--hud); }
+.p3d-views button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 @media (hover: hover) {
-  .p3d-views button:hover { color: #eef8fb; }
+  .p3d-views button:hover { color: #fff; }
 }
-.p3d-views button:active { color: #7ef0ff; }
-.p3d-views button:focus-visible { outline: 1px solid #bff6ff; outline-offset: 2px; }
-/* The bar's own messages make room for the buttons while the 3D view is open. */
-body:has(#p3d:not([hidden])) #hud-toast {
-  bottom: calc(210px * var(--hud-scale, 1) + 84px * clamp(0.66, calc(var(--hud-scale, 1) * 1.35), 0.8) + 28px + env(safe-area-inset-bottom, 0px));
-}
-.p3d-toast {
-  position: absolute;
-  top: 84px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 13px;
-  text-transform: uppercase;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.35s ease;
-}
+.p3d-toast { position: absolute; top: calc(180px + env(safe-area-inset-top, 0px)); left: 50%; margin: 0; transform: translateX(-50%); font-size: 15px; letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; color: var(--hud); opacity: 0; transition: opacity 0.3s ease; }
 .p3d-toast[data-on='true'] { opacity: 1; }
 
-/* No readout in the top left while the 3D view is open; the title above it stays. */
-body:has(#p3d:not([hidden])) #hud .intel { display: none; }
-/* Nor the three map look buttons at the top: the heading tape has that space. Keys 1 to 3 still work. */
-body:has(#p3d:not([hidden])) #looks { display: none; }
+/* The rest of the app makes room while the 3D view is open. */
+body:has(#p3d:not([hidden])) :is(#hud-bar, #hud-toast, #looks, #hud .intel) { display: none !important; }
 
-/* On a narrow screen the buttons also have to clear the minimap. */
-@media (max-width: 700px) {
-  #p3d {
-    --views-bottom: calc(max(18px + 210px * var(--hud-scale, 1), 132px) + env(safe-area-inset-bottom, 0px));
-  }
+/* Narrower screens: a shorter strip. */
+@media (max-width: 1199px) {
+  .fh-c-pos, .fh-c-utc { display: none; }
+}
+
+/* Phones: speed, heading and altitude in a row at the top, nothing across the plane. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 520px) {
+  #p3d { --views-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .fh-shade, .fh-att, .fh-bank, .fh-bore, .fh-path, .fh-vsi, .fh-data, .fh-scale { display: none; }
+  .fh-heading { width: 96px; }
+  .fh-hscale { display: none; }
+  .fh-hvalue { top: 14px; }
+  .fh-tape { top: calc(14px + env(safe-area-inset-top, 0px)); width: 100px; height: 54px; transform: none; }
+  .fh-spd { right: auto; left: calc(8px + env(safe-area-inset-left, 0px)); }
+  .fh-alt { left: auto; right: calc(8px + env(safe-area-inset-right, 0px)); }
+  .fh-value { top: 14px; width: 100%; transform: none; }
+  .fh-value strong { font-size: 21px; }
+  .fh-spd .fh-value { right: 0; }
+  .fh-alt .fh-value { left: 0; }
+  .fh-name { bottom: auto; top: -4px; font-size: 11px; }
+  .fh-unit { display: none; }
+  .fh-warn { padding-inline: 16px; font-size: 15px; }
+  .p3d-views { width: calc(100% - 16px); max-width: 400px; }
+  .p3d-views button, .p3d-views button[data-act] { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; font-size: 13px; }
+  .p3d-views button :is(svg, i) { display: none; }
+  .p3d-toast { top: calc(86px + env(safe-area-inset-top, 0px)); }
+}
+/* Upright, the aircraft card is at the foot and the view switch sits above it. */
+@media (max-width: 767px) {
+  body:has(#plane:not([hidden])) #p3d { --views-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (pointer: coarse) and (max-height: 520px) and (min-width: 600px) {
+  .p3d-views { left: calc(8px + env(safe-area-inset-left, 0px)); max-width: 340px; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hud { animation: none; }
-  .p3d-views button { transition: none; }
+  #p3d .hud, .fh-warn { animation: none; }
   .p3d-toast { transition: none; }
 }
