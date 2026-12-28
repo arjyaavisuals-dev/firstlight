@@ -1,11 +1,11 @@
-// The head-up display over the 3D view: a compass along the top, speed and altitude rails at the
-// sides, a pitch ladder and flight-path marker round the plane, camera view buttons and the glare
-// of the sun.
+// The head-up display over the 3D view: a cockpit visor with curved speed and altitude dials, a
+// roll arc, pitch rails, a horizon guide, large readouts over an arched compass, camera view buttons
+// and the glare of the sun. The layout and styling are ported from God's Eye View by Bilawal Sidhu
+// (src/ui/views/CockpitView.vue and src/ui/styles/cockpit.css, MIT License, Copyright (c) 2026).
 //
-// plane-3d.ts hands it the numbers every frame; it only draws them. Moving parts move by transform,
-// with no blur, to stay cheap.
+// plane-3d.ts hands it the numbers every frame; it only draws them.
 import './plane-3d-hud.css';
-import './plane-3d-hud-sim.css';
+import './plane-3d-hud-cockpit.css';
 import { sunScreenPos, VIEWS, type ViewId } from './plane-3d-view';
 
 export type HudData = {
@@ -26,6 +26,10 @@ export type HudData = {
   camPitchDeg: number;
   /** The colour of the air at the horizon. */
   haze: string;
+  lng: number;
+  lat: number;
+  /** ICAO type code, such as B738. */
+  typeCode: string;
 };
 
 export interface Plane3DHud {
@@ -38,83 +42,29 @@ export interface Plane3DHud {
 
 const FT_PER_M = 3.28084;
 const FPM_PER_MS = 196.85;
-const KT_TO_MS = 1852 / 3600;
-/** Ladder units per degree of pitch. */
-const LADDER = 9;
-/** Compass pixels per degree. */
-const COMPASS = 4;
 const TEXT_EVERY_MS = 70;
 const TOAST_MS = 1800;
 /** Descending below this height above the ground raises the warning, ft. */
 const LOW_FT = 1000;
-/** The tick pattern repeats every this many pixels. */
-const TICK_PERIOD = 50;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const int = (n: number) => Math.round(n).toLocaleString('en-US');
 const NAMES: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+const SLOTS = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
 
-/** Slide a rail's ticks to where the value puts them, on whole screen pixels so the lines stay sharp. */
-function runTicks(el: HTMLElement | SVGElement, px: number): void {
-  const ratio = window.devicePixelRatio || 1;
-  const within = ((px % TICK_PERIOD) + TICK_PERIOD) % TICK_PERIOD;
-  const value = `${(Math.round(within * ratio) / ratio).toFixed(3)}px`;
-  if (el.dataset.run === value) return;
-  el.dataset.run = value;
-  el.style.setProperty('--run', value);
-}
+/** How far in from the dial's edge a mark sits, so that the marks follow the circle. */
+const curve = (slot: number) => 1 - Math.sqrt(1 - Math.min(0.92, Math.abs(slot) * 0.16) ** 2);
 
-function compass(): string {
-  let out = '';
-  // Runs past both ends of the circle so the strip never shows a gap.
-  for (let d = -60; d <= 420; d += 10) {
-    const v = (d + 360) % 360;
-    const label = d % 30 === 0 ? (NAMES[v] ?? String(v / 10).padStart(2, '0')) : '';
-    out += `<i style="left:${d * COMPASS}px" data-major="${d % 30 === 0}">${label}</i>`;
-  }
-  return out;
-}
-
-function ladder(): string {
-  let out = '';
-  for (let d = -30; d <= 30; d += 5) {
-    const y = -d * LADDER;
-    if (d === 0) {
-      out += '<path d="M-260 0H-90M90 0H260"/>';
-      continue;
-    }
-    const tip = d > 0 ? 7 : -7;
-    const dash = d < 0 ? ' stroke-dasharray="9 6"' : '';
-    out += `<path${dash} d="M-150 ${y}H-90M90 ${y}H150"/><path d="M-90 ${y}v${tip}M90 ${y}v${tip}"/>`;
-    out += `<text x="-158" y="${y + 4}" text-anchor="end">${d}</text><text x="158" y="${y + 4}">${d}</text>`;
-  }
-  return out;
-}
-
-/** The numbered scale on a rail: what one step is worth, and how many pixels a unit takes. */
-const SCALE = { spd: { step: 25, px: 2 }, alt: { step: 500, px: 0.1 } } as const;
-const MARKS = [-3, -2, -1, 0, 1, 2, 3, 4];
-
-/** The bank scale: an arc above the attitude, with marks at the usual angles. */
-function bankScale(): string {
-  const at = (deg: number, r: number) => {
-    const a = (deg * Math.PI) / 180;
-    return `${(Math.sin(a) * r).toFixed(1)} ${(-Math.cos(a) * r).toFixed(1)}`;
-  };
-  let out = `<path d="M${at(-45, 150)}A150 150 0 0 1 ${at(45, 150)}"/>`;
-  for (const d of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) out += `<path d="M${at(d, 150)}L${at(d, d % 30 === 0 ? 163 : 157)}"/>`;
-  return out;
-}
-
-/** Climb or descent that fills the vertical speed gauge, fpm. */
-const VSI_FULL = 3000;
-
-const rail = (side: 'l' | 'r', name: string, key: string, sub: string) => `
-  <div class="hud-rail hud-${side}">
-    <div class="hud-ticks" data-k="${key}Ticks"></div>
-    <div class="hud-marks" data-k="${key}Marks">${MARKS.map(() => '<i></i>').join('')}</div>
-    <div class="hud-read"><span>${name}</span><b data-k="${key}">—</b><small data-k="${sub}"></small></div>
+const rim = (kind: 'speed' | 'alt', label: string) => `
+  <div class="ck-rim ck-rim-${kind}">
+    <span class="ck-rim-label">${label}</span>
+    <div class="ck-rim-rail"></div>
+    <div class="ck-rim-scale" data-k="${kind}Scale">${SLOTS.map(() => '<span><b></b><i></i></span>').join('')}</div>
+    <div class="ck-rim-pointer"><em></em><strong data-k="${kind}Rim">—</strong></div>
   </div>`;
+
+const readout = (label: string, key: string, unit: string) =>
+  `<div class="ck-readout"><span>${label}</span><strong data-k="${key}">---</strong><small>${unit}</small></div>`;
 
 /** Line icons for the camera buttons, on a 24-unit grid. */
 const VIEW_ICONS: Record<ViewId, string> = {
@@ -139,24 +89,30 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
   root.innerHTML = `
     <div class="p3d-vignette"></div>
     <div class="p3d-sun" data-k="sun"></div>
-    <div class="hud" aria-hidden="true">
-      <div class="hud-frame"><i></i><i></i><i></i><i></i></div>
-      <div class="hud-data"><span data-k="utc"></span><span data-k="cam"></span><span data-k="sunel"></span></div>
-      <div class="hud-compass"><div class="hud-strip" data-k="strip">${compass()}</div></div>
-      <div class="hud-hdg" data-k="hdg">—</div>
-      <svg class="hud-att" viewBox="-260 -180 520 360">
-        <g data-k="roll"><g class="hud-ladder" data-k="ladder">${ladder()}</g></g>
-        <g class="hud-fpm" data-k="fpm"><circle r="9"/><path d="M-9 0h-16M9 0h16M0-9v-10"/></g>
-      </svg>
-      <svg class="hud-bank" viewBox="-130 -175 260 60">${bankScale()}<path class="hud-bank-pointer" data-k="bank" d="M0 -148l-6 11h12z"/></svg>
-      ${rail('l', 'GS · KT', 'spd', 'spd2')}
-      ${rail('r', 'ALT · FT', 'alt', 'vs')}
-      <div class="hud-vsi"><span>V/S</span><div><i data-k="vsi"></i></div></div>
-      <dl class="hud-status">
-        <div><dt>Pitch</dt><dd data-k="pitch">—</dd></div>
-        <div><dt>Bank</dt><dd data-k="bankText">—</dd></div>
-        <div><dt>Radar alt</dt><dd data-k="ralt">—</dd></div>
-      </dl>
+    <div class="hud ck" aria-hidden="true">
+      <div class="ck-visor">
+        <div class="ck-roll">${[-3, -2, -1, 0, 1, 2, 3].map(n => `<span style="--slot:${n};--depth:${Math.abs(n)}">${n > 0 ? '+' : ''}${n * 10}</span>`).join('')}<i data-k="bank"></i></div>
+        <div class="ck-pitch ck-pitch-l" data-k="pitchL">${['+20', '+10', '00', '−10', '−20'].map(v => `<span${v === '00' ? ' class="active"' : ''}>${v}</span>`).join('')}</div>
+        <div class="ck-pitch ck-pitch-r" data-k="pitchR">${['+20', '+10', '00', '−10', '−20'].map(v => `<span${v === '00' ? ' class="active"' : ''}>${v}</span>`).join('')}</div>
+        <div class="ck-horizon" data-k="horizon"><span></span><small>LEVEL</small><span></span></div>
+        <div class="ck-status ck-status-l">OPTICAL PLANE · 01</div>
+        <div class="ck-status ck-status-r">VISOR LOCK · ACTIVE</div>
+      </div>
+      ${rim('speed', 'GROUND SPEED · KTS')}
+      ${rim('alt', 'ALTITUDE · FT')}
+      <div class="ck-title"><span data-k="kicker">CHASE VIEW</span><strong data-k="type">—</strong><small data-k="meta"></small></div>
+      <svg class="ck-reticle" viewBox="0 0 48 48"><circle cx="24" cy="24" r="11"/><circle cx="24" cy="24" r="2.5"/><path d="M24 4v11M24 33v11M4 24h11M33 24h11"/></svg>
+      <div class="ck-compass">
+        <div class="ck-row">
+          ${readout('GROUND SPEED', 'spd', 'KTS')}
+          <div class="ck-heading"><b data-k="hdg">---</b><small>°</small></div>
+          ${readout('ALTITUDE', 'alt', 'FT')}
+        </div>
+        <div class="ck-caret"></div>
+        <div class="ck-tape" data-k="tape">${SLOTS.map(() => '<span></span>').join('')}</div>
+      </div>
+      <div class="ck-position"><span data-k="utc"></span><span data-k="pos"></span><span data-k="sunel"></span></div>
+      <div class="ck-help">V VIEW <span>·</span> H HUD <span>·</span> DRAG TO LOOK</div>
       <div class="hud-foot"><strong data-k="warn" hidden>Low altitude</strong></div>
     </div>
     <nav class="p3d-views" aria-label="Camera view">
@@ -173,16 +129,37 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
   const put = (k: string, v: string) => {
     if (q[k].textContent !== v) q[k].textContent = v;
   };
-  const marks = { spd: [...q.spdMarks.children] as HTMLElement[], alt: [...q.altMarks.children] as HTMLElement[] };
-  /** Moves a rail's numbers with the value: the same speed as its ticks. */
-  const runMarks = (key: 'spd' | 'alt', value: number) => {
-    const { step, px } = SCALE[key];
-    const base = Math.floor(value / step) * step;
-    marks[key].forEach((el, i) => {
-      const n = base + MARKS[i] * step;
-      const text = n < 0 ? '' : String(n);
-      if (el.textContent !== text) el.textContent = text;
-      el.style.transform = `translate3d(0, ${((value - n) * px).toFixed(1)}px, 0)`;
+  const kids = (k: string) => [...q[k].children] as HTMLElement[];
+  const scales = { speed: kids('speedScale'), alt: kids('altScale') };
+  const tape = kids('tape');
+  const text = (el: HTMLElement, v: string) => {
+    if (el.textContent !== v) el.textContent = v;
+  };
+  /** Moves a dial's marks round its edge, higher values above the pointer. */
+  const runRim = (key: 'speed' | 'alt', value: number, step: number, digits: number) => {
+    const units = Math.max(0, value) / step;
+    const anchor = Math.floor(units);
+    scales[key].forEach((el, i) => {
+      const n = anchor + SLOTS[i];
+      const slot = n - units;
+      el.hidden = n < 0;
+      el.style.setProperty('--slot', slot.toFixed(3));
+      el.style.setProperty('--curve', curve(slot).toFixed(4));
+      el.classList.toggle('major', n % 2 === 0);
+      text(el.firstElementChild as HTMLElement, String(Math.max(0, n * step)).padStart(digits, '0'));
+    });
+  };
+  /** The compass: marks every 30 degrees sliding under a fixed caret. */
+  const runTape = (heading: number) => {
+    const centre = Math.round(heading / 30) * 30;
+    tape.forEach((el, i) => {
+      const division = (centre + SLOTS[i] * 30 + 720) % 360;
+      const slot = (centre + SLOTS[i] * 30 - heading) / 30;
+      el.hidden = Math.abs(slot) > 3.5;
+      el.style.setProperty('--slot', slot.toFixed(3));
+      el.style.setProperty('--depth', Math.abs(slot).toFixed(3));
+      el.classList.toggle('active', SLOTS[i] === 0);
+      text(el, NAMES[division] ?? String(division).padStart(3, '0'));
     });
   };
   const sun = q.sun as HTMLElement;
@@ -242,6 +219,7 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
       setPanel(!panelOn);
     },
     setView(id, announce = true) {
+      put('kicker', `${(VIEWS.find(v => v.id === id)?.label ?? id).toUpperCase()} VIEW`);
       for (const b of viewButtons) b.setAttribute('aria-pressed', String(b.dataset.view === id));
       if (!announce) return;
       toast.textContent = `${VIEWS.find(v => v.id === id)?.label ?? id} view`;
@@ -254,38 +232,35 @@ export function createPlane3DHud(hooks: { onView: (id: ViewId) => void }): Plane
     update(d) {
       glare(d);
       if (!panelOn) return;
-      const hdg = ((d.headingDeg % 360) + 360) % 360;
-      q.strip.style.transform = `translateX(${(-hdg * COMPASS).toFixed(1)}px)`;
-      q.roll.setAttribute('transform', `rotate(${(-d.rollDeg).toFixed(2)})`);
-      q.ladder.setAttribute('transform', `translate(0 ${(clamp(d.pitchDeg, -30, 30) * LADDER).toFixed(1)})`);
-      // Where the plane is really going: the climb angle against where the nose points.
-      const speed = (d.speedKt ?? 0) * KT_TO_MS;
-      const path = speed > 30 ? (Math.atan2(d.vsMs, speed) * 180) / Math.PI : d.pitchDeg;
-      q.fpm.setAttribute('transform', `translate(0 ${(clamp(d.pitchDeg - path, -15, 15) * LADDER).toFixed(1)})`);
-      // The rail ticks run with the value: 10 px for each 5 kt or 100 ft.
-      runTicks(q.spdTicks, (d.speedKt ?? 0) * 2);
-      runTicks(q.altTicks, d.altM * FT_PER_M * 0.1);
-      runMarks('spd', d.speedKt ?? 0);
-      runMarks('alt', d.altM * FT_PER_M);
-      q.bank.setAttribute('transform', `rotate(${clamp(-d.rollDeg, -45, 45).toFixed(2)})`);
-      const climb = clamp((d.vsMs * FPM_PER_MS) / VSI_FULL, -1, 1);
-      q.vsi.style.transform = `scaleY(${(d.onGround ? 0 : -climb).toFixed(3)})`;
-
       const now = performance.now();
       if (now - lastText < TEXT_EVERY_MS) return;
       lastText = now;
-      put('spd', d.speedKt === null ? '—' : int(d.speedKt));
-      put('spd2', d.speedKt === null ? '' : `${int(d.speedKt * 1.852)} km/h`);
-      put('alt', d.onGround ? 'GND' : int(d.altM * FT_PER_M));
+      const hdg = ((d.headingDeg % 360) + 360) % 360;
+      const feet = d.altM * FT_PER_M;
       const vs = d.vsMs * FPM_PER_MS;
-      put('vs', d.onGround ? '' : `${vs > 50 ? '▲' : vs < -50 ? '▼' : '='} ${int(Math.abs(vs))} fpm`);
-      put('hdg', `${String(Math.round(hdg) % 360).padStart(3, '0')}°`);
+      runRim('speed', d.speedKt ?? 0, 10, 3);
+      runRim('alt', feet, feet < 5000 ? 100 : feet < 15000 ? 250 : 500, 5);
+      runTape(hdg);
+      // The arc's mark and the horizon follow the plane.
+      const bank = clamp(d.rollDeg, -30, 30) / 10;
+      q.bank.style.setProperty('--slot', bank.toFixed(3));
+      q.bank.style.setProperty('--depth', Math.abs(bank).toFixed(3));
+      q.horizon.style.transform = `translate(-50%, calc(-50% + ${(clamp(d.pitchDeg, -20, 20) * 4).toFixed(1)}px)) rotate(${(-d.rollDeg).toFixed(2)}deg)`;
+
+      const speed = d.speedKt === null ? '---' : int(d.speedKt);
+      put('spd', speed);
+      put('speedRim', speed);
+      put('alt', d.onGround ? 'GND' : int(feet));
+      put('altRim', d.onGround ? 'GND' : int(feet));
+      put('hdg', String(Math.round(hdg) % 360).padStart(3, '0'));
+      put('type', d.typeCode || 'AIRCRAFT');
+      put('meta', [
+        d.onGround ? 'ON GROUND' : `V/S ${vs > 50 ? '+' : vs < -50 ? '−' : ''}${int(Math.abs(vs))} FPM`,
+        d.aglM === null || d.onGround ? '' : `${int(d.aglM * FT_PER_M)} FT ABOVE GROUND`,
+      ].filter(Boolean).join(' · '));
       put('utc', `${new Date().toISOString().slice(11, 19)}Z`);
-      put('cam', `CAM ${String(Math.round((d.camBearingDeg + 360) % 360) % 360).padStart(3, '0')}/${Math.round(d.camPitchDeg)}`);
+      put('pos', `${Math.abs(d.lat).toFixed(3)}°${d.lat >= 0 ? 'N' : 'S'} ${Math.abs(d.lng).toFixed(3)}°${d.lng >= 0 ? 'E' : 'W'}`);
       put('sunel', d.sunElevationDeg === null ? '' : `SUN ${Math.round(d.sunElevationDeg)}°`);
-      put('pitch', `${d.pitchDeg >= 0 ? '+' : '−'}${Math.abs(d.pitchDeg).toFixed(1)}°`);
-      put('bankText', Math.abs(d.rollDeg) < 0.5 ? '0°' : `${Math.round(Math.abs(d.rollDeg))}° ${d.rollDeg > 0 ? 'R' : 'L'}`);
-      put('ralt', d.onGround ? 'GND' : d.aglM === null ? '—' : `${int(d.aglM * FT_PER_M)} FT`);
       q.warn.toggleAttribute('hidden', !(d.aglM !== null && !d.onGround && d.aglM * FT_PER_M < LOW_FT && vs < -300));
     },
   };

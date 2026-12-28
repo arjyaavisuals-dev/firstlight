@@ -624,6 +624,9 @@ export function createPlane3D(map: MapLibreMap, hooks: { onExit: () => void }): 
           camBearingDeg: cam.bearing,
           camPitchDeg: cam.pitch,
           haze: sunLook?.fog ?? DAY_FOG,
+          lng: shown.lng,
+          lat: shown.lat,
+          typeCode: state.typeCode,
         });
       }
     } catch (err) {
