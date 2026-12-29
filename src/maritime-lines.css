@@ -30,7 +30,7 @@
   text-transform: uppercase;
   color: #9b978e;
 }
-.ml-kind::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #4fc3f7; }
+.ml-kind::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #4cc3dc; }
 .ml-title { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.35; color: #f2efe8; overflow-wrap: anywhere; }
 .ml-rows { margin: 9px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.07); }
 .ml-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }

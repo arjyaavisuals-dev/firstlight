@@ -1,5 +1,5 @@
 // Maritime lines: the world's submarine cable routes, ported from Aegis Martin (MIT License) with
-// its line colour, widths, opacity and click card. The data (public/data/maritime-lines.json) is
+// its click card. The lines are thin, translucent cyan. The data (public/data/maritime-lines.json) is
 // TeleGeography's Submarine Cable Map as Aegis Martin draws it, without the pale background arcs.
 import { Popup, type Map as MapLibreMap } from 'maplibre-gl';
 import './maritime-lines.css';
@@ -68,9 +68,9 @@ export function addMaritimeLines(map: MapLibreMap): void {
           type: 'line',
           source: ID,
           paint: {
-            'line-color': '#1976D2',
-            'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.8, 5, 1.5, 10, 2.5],
-            'line-opacity': ['interpolate', ['linear'], ['zoom'], 1, 0.3, 5, 0.5, 10, 0.7],
+            'line-color': '#4cc3dc',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.7, 5, 1.1, 10, 1.8],
+            'line-opacity': ['interpolate', ['linear'], ['zoom'], 1, 0.45, 5, 0.55, 10, 0.7],
           },
         },
         before,

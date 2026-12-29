@@ -1,0 +1,65 @@
+/* Aegis Martin's view switch (MIT License): its gold-on-navy strip and sliding highlight. */
+#projection {
+  position: relative;
+  display: flex;
+  align-self: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgba(212, 175, 55, 0.15);
+  border-radius: 12px;
+  background: rgba(8, 10, 20, 0.88);
+  backdrop-filter: blur(40px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+#projection::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 9px) / 2);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 6px;
+  box-sizing: border-box;
+  background: rgba(212, 175, 55, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 14px rgba(212, 175, 55, 0.3);
+  transition: transform 0.3s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+#projection[data-value='mercator']::before { transform: translateX(calc(100% + 3px)); }
+/* #looks styles its own round buttons; these are not among them. */
+#looks #projection button,
+#looks #projection button[aria-pressed='true'] {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  min-width: 56px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: #9b978e;
+  font: 500 10px/15px 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+}
+#looks #projection button::before,
+#looks #projection button::after { content: none; }
+#looks #projection button:hover { color: #e8e6e0; }
+#looks #projection button[aria-pressed='true'] { color: #f0d060; }
+#looks #projection button:focus-visible { outline: 1px solid #f0d060; outline-offset: 1px; }
+#looks #projection button svg { width: 14px; height: 14px; filter: none; }
+@media (max-width: 767px) {
+  #looks #projection button { min-width: 38px; }
+  #projection span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #projection::before { transition: none; }
+}

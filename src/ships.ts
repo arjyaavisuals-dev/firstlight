@@ -4,6 +4,7 @@
 // on a canvas of their own, moved along their course between reports (see ships-motion.ts).
 import type { Map as MapLibreMap, VectorTileSource } from 'maplibre-gl';
 import './ships.css';
+import { chosenProjection } from './projection';
 import { plane3DIsFlat } from './plane-3d';
 import { createNavalView } from './naval-view';
 import { position, update, type Track } from './ships-motion';
@@ -168,7 +169,7 @@ export function addShips(map: MapLibreMap): void {
     if (!vesselView) return;
     vesselView = false;
     if (map.getLayer(VIEW_ID)) map.removeLayer(VIEW_ID);
-    map.setProjection({ type: 'globe' });
+    map.setProjection({ type: chosenProjection() });
     if (previousCamera) map.easeTo({ ...previousCamera, duration: 600 });
     previousCamera = null;
   }

@@ -21,6 +21,7 @@ import { addPlanes } from './planes';
 import { addMinimap } from './plane-3d-minimap';
 import { addSanta } from './santa';
 import { addPressure } from './pressure';
+import { addProjectionToggle, chosenProjection } from './projection';
 import { addRadar } from './radar';
 import { plane3DIsFlat } from './plane-3d';
 import { addPlaneSky } from './plane-3d-sky';
@@ -132,8 +133,8 @@ addSanta(planes3d, map);
 // The distant ground in the 3D view: blurrier far out, to load and draw less.
 addFarTiles(map, plane3DIsFlat);
 
-// A new style comes in flat: make it a globe again (the 3D view keeps the map flat while it is open).
-map.on('style.load', () => map.setProjection({ type: plane3DIsFlat() ? 'mercator' : 'globe' }));
+// A new style comes in flat: give it the chosen projection again (the 3D view keeps the map flat while it is open).
+map.on('style.load', () => map.setProjection({ type: plane3DIsFlat() ? 'mercator' : chosenProjection() }));
 // A tile that does not load is not worth a message.
 map.on('error', e => console.warn('[earth]', e.error?.message ?? e));
 
@@ -190,6 +191,8 @@ readout.className = 'readout';
 readout.setAttribute('aria-live', 'polite');
 toggle.append(readout);
 document.body.append(toggle);
+// The 3D / 2D switch, next to the Satellite button.
+addProjectionToggle(map, buttons[buttons.length - 1]!.button);
 
 function markCurrent(): void {
   for (const { name, button } of buttons) button.setAttribute('aria-pressed', String(name === current));
