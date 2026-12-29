@@ -22,17 +22,11 @@
   }
 }
 
-/* Upright: the aircraft card is a slim bar at the foot. */
+/* Upright: the folded aircraft card is a slim bar at the foot. */
 @media (max-width: 767px) {
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] {
-    max-width: 400px;
-    padding: 7px 8px 7px 12px;
-    border-radius: 12px;
-    background: rgba(6, 16, 24, 0.68);
-    filter: none;
-  }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] :is(.pl-frame, .pl-micro) { display: none; }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-head { padding: 0; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] { max-width: 400px; border-radius: 14px; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-head { padding: 4px 6px 4px 10px; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-badge { display: none; }
   body:has(#p3d:not([hidden])) #plane[data-min='true'] h2 { font-size: 17px; }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-title p { font-size: 11px; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-title p { font-size: 12px; }
 }

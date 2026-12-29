@@ -1,9 +1,8 @@
 // The panel for a clicked aircraft: who it is, where it is and how it is flying.
-// Dressed like the bottom bar's wings: identity, photo, route, flight figures, details and two
-// switches. It draws what planes.ts hands it (every second planes.ts calls update() with fresh
+// A dark flight-deck card: identity and status, then photo, flight path, figures and details, with
+// the two switches fixed at its foot. It draws what planes.ts hands it (every second planes.ts calls update() with fresh
 // numbers) and asks only for the aircraft's photo itself.
 import './plane-panel.css';
-import './plane-panel-info.css';
 import { findPhoto } from './plane-photo';
 
 export type PlaneView = {
@@ -90,43 +89,25 @@ function ago(s: number): string {
   return `${Math.round(s / 3600)} h`;
 }
 
-/**
- * The plate, drawn at the card's own size so its corners never stretch: the bar's wing outline with
- * a raised tab at the top left, a stepped foot at the right, an inner hairline and two lit strips.
- */
-function frame(w: number, h: number): string {
-  const shell = `M1 15L15 1H128L138 9H${w - 17}L${w - 1} 25V${h - 15}L${w - 15} ${h - 1}H${w - 128}L${w - 138} ${h - 9}H17L1 ${h - 25}Z`;
-  const inner = `M7 19L19 7H125L135 15H${w - 20}L${w - 7} 28V${h - 19}L${w - 18} ${h - 7}H${w - 125}L${w - 135} ${h - 15}H20L7 ${h - 28}Z`;
-  return `
-    <path d="${shell}" fill="url(#pl-glass)" stroke="url(#pl-edge)" stroke-width="1.4"/>
-    <path d="${inner}" stroke="#4ea4be" stroke-opacity="0.26"/>
-    <path class="pl-lit" d="M22 1H92M${w - 108} ${h - 1}H${w - 24}" stroke="#58d5e8" stroke-width="2"/>
-    <path d="M12 34V26H20M12 ${h - 40}V${h - 32}H20M${w - 12} 40V30H${w - 22}M${w - 12} ${h - 32}V${h - 22}H${w - 22}" stroke="#58d5e8" stroke-opacity="0.6" stroke-width="1.2"/>`;
+/** The flight path drawn between the two airports, in the arc's own 300 by 70 box. */
+const ARC = 'M14 60Q150 -18 286 60';
+
+/** Where the plane sits on the arc at `t` (0 to 1) and the way it points, in degrees. */
+function onArc(t: number): { x: number; y: number; turn: number } {
+  const at = (a: number, b: number, c: number) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t ** 2 * c;
+  const slope = (a: number, b: number, c: number) => 2 * (1 - t) * (b - a) + 2 * t * (c - b);
+  return { x: at(14, 150, 286), y: at(60, -18, 60), turn: (Math.atan2(slope(60, -18, 60), slope(14, 150, 286)) * 180) / Math.PI };
 }
 
-const FRAME = `
-  <svg class="pl-frame" fill="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="pl-glass" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#1e3848" stop-opacity="0.96"/>
-        <stop offset="0.5" stop-color="#12222c" stop-opacity="0.95"/>
-        <stop offset="1" stop-color="#172c38" stop-opacity="0.96"/>
-      </linearGradient>
-      <linearGradient id="pl-edge" x1="1" y1="0" x2="0" y2="0">
-        <stop offset="0" stop-color="#58d5e8" stop-opacity="0.85"/>
-        <stop offset="1" stop-color="#4ea4be" stop-opacity="0.45"/>
-      </linearGradient>
-    </defs>
-    <g></g>
-  </svg>`;
+const PLANE_PATH = 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z';
+
+const stat = (key: string, label: string) => `
+  <div class="pl-stat"><span class="pl-lbl">${label}</span><span class="pl-value" data-k="${key}"></span><span class="pl-sub" data-k="${key}2"></span></div>`;
 
 const toggleKey = (act: string, label: string, icon: string) => `
   <button type="button" class="pl-key" data-act="${act}" aria-pressed="false">
-    <span class="pl-key-face">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
-      <span data-k="${act}label">${label}</span>
-    </span>
-    <span class="pl-rule" aria-hidden="true"></span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
+    <span data-k="${act}label">${label}</span>
   </button>`;
 
 const detail = (key: string, label: string) =>
@@ -144,59 +125,52 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   el.hidden = true;
   el.setAttribute('role', 'dialog');
   el.innerHTML = `
-    ${FRAME}
-    <div class="pl-content">
-      <div class="pl-micro">
-        <span>FLIGHT // 02</span>
-        <span class="pl-live"><span class="pl-dot" aria-hidden="true"></span><span data-k="fresh">LIVE</span></span>
+    <header class="pl-head">
+      <span class="pl-badge"><svg class="pl-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${PLANE_PATH}" transform="translate(.5 0)"/></svg></span>
+      <div class="pl-title">
+        <div class="pl-name"><h2 data-k="call"></h2><span class="pl-status" data-k="fresh">Live</span></div>
+        <p data-k="model"></p>
       </div>
-      <div class="pl-emerg" role="alert" hidden><b data-k="emcode"></b><span data-k="emtext"></span></div>
-      <header class="pl-head">
-        <svg class="pl-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" transform="translate(.5 0)"/></svg>
-        <div class="pl-title">
-          <h2 data-k="call"></h2>
-          <p data-k="model"></p>
+      <button type="button" class="pl-btn" data-act="min" aria-label="Collapse or expand details" aria-expanded="true" title="Collapse / Expand">
+        <svg class="pl-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+      </button>
+      <button type="button" class="pl-btn" data-act="close" aria-label="Close aircraft" title="Close (Esc)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="pl-emerg" role="alert" hidden><b data-k="emcode"></b><span data-k="emtext"></span></div>
+    <div class="pl-collapse">
+      <div class="pl-scroll">
+        <a class="pl-photo" target="_blank" rel="noopener" hidden><img alt=""><span></span></a>
+        <section class="pl-route pl-box" aria-label="Route" hidden>
+          <div class="pl-ends">
+            <div><b data-k="from"></b><span data-k="fromcity"></span></div>
+            <div><b data-k="to"></b><span data-k="tocity"></span></div>
+          </div>
+          <svg class="pl-arc" viewBox="0 0 300 70" aria-hidden="true">
+            <path class="pl-track" d="${ARC}"/>
+            <path class="pl-flown" d="${ARC}" pathLength="100"/>
+            <circle cx="14" cy="60" r="4"/><circle cx="286" cy="60" r="4"/>
+            <g class="pl-mark"><path d="${PLANE_PATH}" transform="rotate(90) scale(.95) translate(-11.5 -12)"/></g>
+          </svg>
+          <div class="pl-times"><span data-k="dep"></span><span data-k="routepct"></span><span data-k="arr"></span></div>
+          <p class="pl-routenote" data-k="routenote"></p>
+        </section>
+        <div class="pl-stats">${stat('alt', 'Altitude ft')}${stat('spd', 'Speed kt')}${stat('hdg', 'Heading')}</div>
+        <div class="pl-info pl-box">
+          ${detail('reg', 'Registration')}
+          ${detail('typecode', 'Type')}
+          ${detail('airline', 'Airline')}
+          ${detail('hex', 'ICAO 24-bit')}
+          ${detail('squawk', 'Squawk')}
+          ${detail('category', 'Category')}
+          ${detail('lat', 'Latitude')}
+          ${detail('lng', 'Longitude')}
         </div>
-        <button type="button" class="pl-btn" data-act="min" aria-label="Collapse or expand details" aria-expanded="true" title="Collapse / Expand">
-          <svg class="pl-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
-        </button>
-        <button type="button" class="pl-btn" data-act="close" aria-label="Close aircraft" title="Close (Esc)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
-      </header>
-      <div class="pl-collapse">
-        <div class="pl-collapse-inner">
-          <a class="pl-photo" target="_blank" rel="noopener" hidden><img alt=""><span></span></a>
-          <section class="pl-route" aria-label="Route" hidden>
-            <div class="pl-ends">
-              <b data-k="from"></b>
-              <span class="pl-leg" aria-hidden="true"><i data-k="routebar"></i></span>
-              <b data-k="to"></b>
-            </div>
-            <div class="pl-cities"><span data-k="fromcity"></span><span data-k="tocity"></span></div>
-            <div class="pl-times"><span data-k="dep"></span><span data-k="routepct"></span><span data-k="arr"></span></div>
-            <p class="pl-routenote" data-k="routenote"></p>
-          </section>
-          <div class="pl-telemetry">
-            <div class="pl-cell"><span class="pl-lbl">Altitude</span><span class="pl-value" data-k="alt"></span><span class="pl-sub" data-k="alt2"></span></div>
-            <div class="pl-cell"><span class="pl-lbl">Ground speed</span><span class="pl-value" data-k="spd"></span><span class="pl-sub" data-k="spd2"></span></div>
-            <div class="pl-cell"><span class="pl-lbl">Heading</span><span class="pl-value" data-k="hdg"></span><span class="pl-sub" data-k="hdg2"></span></div>
-          </div>
-          <div class="pl-info">
-            ${detail('reg', 'Registration')}
-            ${detail('typecode', 'Type')}
-            ${detail('airline', 'Airline')}
-            ${detail('hex', 'ICAO 24-bit')}
-            ${detail('squawk', 'Squawk')}
-            ${detail('category', 'Category')}
-            ${detail('lat', 'Latitude')}
-            ${detail('lng', 'Longitude')}
-          </div>
-          <div class="pl-actions">
-            ${toggleKey('track', 'Track aircraft', TRACK_ICON)}
-            ${toggleKey('view3d', '3D view', VIEW3D_ICON)}
-          </div>
-        </div>
+      </div>
+      <div class="pl-actions">
+        ${toggleKey('track', 'Track aircraft', TRACK_ICON)}
+        ${toggleKey('view3d', '3D view', VIEW3D_ICON)}
       </div>
     </div>`;
   document.body.append(el);
@@ -206,11 +180,6 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     const n = node(k);
     if (n.textContent !== v) n.textContent = v;
   };
-  const plate = el.querySelector<SVGGElement>('.pl-frame g')!;
-  new ResizeObserver(() => {
-    const { offsetWidth: w, offsetHeight: h } = el;
-    if (w && h) plate.innerHTML = frame(w, h);
-  }).observe(el);
   const glyph = el.querySelector<SVGElement>('.pl-glyph')!;
   const routeBox = el.querySelector<HTMLElement>('.pl-route')!;
   const emerg = el.querySelector<HTMLElement>('.pl-emerg')!;
@@ -295,7 +264,9 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     const name = TYPES[v.type.toUpperCase()] ?? v.type;
     const model = [name, v.registration && v.registration !== title ? v.registration : ''].filter(Boolean).join(' · ');
     text('model', model || 'Aircraft type not reported');
-    text('fresh', v.lost ? 'SIGNAL LOST' : v.ageS < 20 ? 'LIVE' : `EST · ${ago(v.ageS).toUpperCase()} AGO`);
+    const fresh = v.lost ? 'lost' : v.ageS < 20 ? 'live' : 'estimate';
+    node('fresh').dataset.fresh = fresh;
+    text('fresh', fresh === 'lost' ? 'Signal lost' : fresh === 'live' ? 'Live' : `Est. · ${ago(v.ageS)} ago`);
 
     // Altitude, with the flight level a pilot would say above 18,000 ft.
     if (v.onGround) {
@@ -305,7 +276,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       text('alt', '—');
       text('alt2', '');
     } else {
-      text('alt', `${int(v.altFt)} ft`);
+      text('alt', int(v.altFt));
       const fl = v.altFt >= 18000 ? `FL${String(Math.round(v.altFt / 100)).padStart(3, '0')} · ` : '';
       text('alt2', `${fl}${int(v.altFt * 0.3048)} m`);
     }
@@ -314,7 +285,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       text('spd', '—');
       text('spd2', '');
     } else {
-      text('spd', `${int(v.speedKt)} kt`);
+      text('spd', int(v.speedKt));
       text('spd2', `${int(v.speedKt * 1.852)} km/h`);
     }
 
@@ -336,7 +307,9 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       text('to', r.to.code);
       text('tocity', r.to.city || r.to.name);
       const pct = Math.round(clamp(r.progress) * 100);
-      node('routebar').style.width = `${pct}%`;
+      el.querySelector<SVGPathElement>('.pl-flown')!.style.strokeDasharray = `${pct} 100`;
+      const mark = onArc(clamp(r.progress));
+      el.querySelector('.pl-mark')!.setAttribute('transform', `translate(${mark.x} ${mark.y}) rotate(${mark.turn})`);
       text('dep', `Dep ${clock(r.departure)}`);
       text('routepct', `${pct}% · ${int(r.km)} km`);
       text('arr', `Arr ${clock(r.arrival)}`);
