@@ -39,6 +39,13 @@ const LAYERS = [
   { id: 'fl-military', key: 'military_flights', color: '#ff0000', label: 'Military', every: 1 },
 ];
 
+/** The three switches in the data layers panel, and the feed lists each one shows. */
+const SWITCHES = [
+  { id: 'planes', name: 'Commercial planes', keys: ['commercial_flights'] },
+  { id: 'planes-private', name: 'Private planes', keys: ['private_flights', 'private_jets'] },
+  { id: 'planes-military', name: 'Military planes', keys: ['military_flights'] },
+];
+
 const REFRESH_MS = 120_000;
 const RETRY_MS = 20_000;
 
@@ -203,7 +210,9 @@ const ART: Partial<Record<string, () => HTMLCanvasElement>> = {
 };
 
 export function addPlanes(map: MapLibreMap): Plane3D {
-  let on = true;
+  /** The feed lists switched off. Everything is on to start with. */
+  const hidden = new Set<string>();
+  const anyOn = () => SWITCHES.some(s => !hidden.has(s.keys[0]!));
   let feed: Feed = {};
   let timer = 0;
   let loading = false;
@@ -366,13 +375,14 @@ export function addPlanes(map: MapLibreMap): Plane3D {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!on) return;
+    if (!anyOn()) return;
     // In the 3D view only the chosen plane is shown, as the model: no flat icons, not even its own.
     if (view3d.isOn()) return;
 
     const now = Date.now();
     const zoom = map.getZoom();
     for (const { id, key, every } of LAYERS) {
+      if (hidden.has(key)) continue;
       const image = art.get(id)!;
       const framed = id in ART;
       const scale = framed ? scaleAt(zoom, 0.42, 0.75) : scaleAt(zoom, 0.4, 0.7);
@@ -439,11 +449,12 @@ export function addPlanes(map: MapLibreMap): Plane3D {
   /** The plane nearest a screen point, within reach, among those that are drawn. */
   function pick(point: { x: number; y: number }): { f: Flight; key: string } | null {
     // Nothing is drawn in the 3D view, so there is nothing to pick.
-    if (!on || view3d.isOn()) return null;
+    if (!anyOn() || view3d.isOn()) return null;
     const now = Date.now();
     let best: { f: Flight; key: string } | null = null;
     let bestDistance = window.matchMedia('(pointer: coarse)').matches ? REACH_TOUCH_PX : REACH_PX;
     for (const { key, every } of LAYERS) {
+      if (hidden.has(key)) continue;
       for (const f of feed[key] ?? []) {
         if (hash(idOf(f)) % every !== 0) continue;
         const [lng, lat] = position(f, now);
@@ -635,14 +646,14 @@ export function addPlanes(map: MapLibreMap): Plane3D {
         if (Number.isFinite(lng) && Number.isFinite(lat)) map.jumpTo({ center: [lng, lat] });
       }
     }
-    if (on && !document.hidden && t - drawnAt >= IDLE_FRAME_MS) draw();
+    if (anyOn() && !document.hidden && t - drawnAt >= IDLE_FRAME_MS) draw();
     requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
 
   async function load(): Promise<void> {
     window.clearTimeout(timer);
-    if (!on || loading || document.hidden) return;
+    if (!anyOn() || loading || document.hidden) return;
     loading = true;
     let delay = RETRY_MS;
     try {
@@ -660,22 +671,30 @@ export function addPlanes(map: MapLibreMap): Plane3D {
       loading = false;
     }
     // Always schedule the next refresh, so one bad answer can never end the updates.
-    if (on && !document.hidden) timer = window.setTimeout(() => void load(), delay);
+    if (anyOn() && !document.hidden) timer = window.setTimeout(() => void load(), delay);
   }
 
-  const button = document.createElement('button');
-  button.id = 'planes';
-  button.type = 'button';
-  button.textContent = 'Planes';
-  button.setAttribute('aria-pressed', 'true');
-  button.addEventListener('click', () => {
-    on = !on;
-    button.setAttribute('aria-pressed', String(on));
-    if (!on) deselect();
-    draw();
-    void load();
-  });
-  document.body.append(button);
+  for (const { id, name, keys } of SWITCHES) {
+    const button = document.createElement('button');
+    button.id = id;
+    button.type = 'button';
+    button.textContent = name;
+    button.setAttribute('aria-pressed', 'true');
+    button.addEventListener('click', () => {
+      const show = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(show));
+      for (const key of keys) {
+        if (show) hidden.delete(key);
+        else hidden.add(key);
+      }
+      // A plane that has just been switched off is let go.
+      const chosen = selected && index.get(selected.id);
+      if (chosen && hidden.has(chosen.key)) deselect();
+      draw();
+      if (show) void load();
+    });
+    document.body.append(button);
+  }
 
   // An escort mission takes over the 3D view: let go of any plane it is following first.
   window.addEventListener('mission-start', () => {

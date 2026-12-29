@@ -10,12 +10,14 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import './hud.css';
 import { createIntel } from './intel';
 
-type Key = 'planes' | 'wind' | 'temperature' | 'pressure' | 'radar' | 'humidity' | 'solar' | 'cape' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras' | 'iss' | 'satellites' | 'imagery' | 'cyclones' | 'radio' | 'passes';
+type Key = 'planes' | 'planes-private' | 'planes-military' | 'wind' | 'temperature' | 'pressure' | 'radar' | 'humidity' | 'solar' | 'cape' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras' | 'iss' | 'satellites' | 'imagery' | 'cyclones' | 'radio' | 'passes';
 type State = 'wait' | 'load' | 'ok' | 'fail';
 
-const KEYS = ['planes', 'wind', 'temperature', 'pressure', 'radar', 'humidity', 'solar', 'cape', 'rain', 'clouds', 'bases', 'fuds', 'cameras', 'iss', 'satellites', 'imagery', 'cyclones', 'radio', 'passes'] as const;
+const KEYS = ['planes', 'planes-private', 'planes-military', 'wind', 'temperature', 'pressure', 'radar', 'humidity', 'solar', 'cape', 'rain', 'clouds', 'bases', 'fuds', 'cameras', 'iss', 'satellites', 'imagery', 'cyclones', 'radio', 'passes'] as const;
 const NAMES: Record<Key, string> = {
-  planes: 'Aircraft',
+  planes: 'Commercial planes',
+  'planes-private': 'Private planes',
+  'planes-military': 'Military planes',
   wind: 'Wind',
   temperature: 'Temperature',
   pressure: 'Pressure',
@@ -37,6 +39,8 @@ const NAMES: Record<Key, string> = {
 };
 const SOURCES: Record<Key, string> = {
   planes: 'adsb.fi / adsb.lol',
+  'planes-private': 'adsb.fi / adsb.lol',
+  'planes-military': 'adsb.fi / adsb.lol',
   wind: 'NOAA GFS 10 m',
   temperature: 'NOAA GFS 2 m',
   pressure: 'NOAA GFS sea level',
@@ -58,14 +62,20 @@ const SOURCES: Record<Key, string> = {
 };
 /** The heading that opens each group of rows, above the first layer in it. */
 const GROUPS: Partial<Record<Key, string>> = { planes: 'Air traffic', wind: 'Weather', bases: 'Defense sites', cameras: 'Cameras', iss: 'Space', cyclones: 'Hazards', radio: 'Explore' };
-const KINDS = [
-  ['commercial_flights', 'Airline', '#ffffff'],
-  ['private_flights', 'Private', '#ffd700'],
-  ['private_jets', 'Jet', '#ff9500'],
-  ['military_flights', 'Military', '#f97316'],
-] as const;
+/** The three aircraft rows share one feed; each counts and labels its own kinds. */
+const PLANE_KEYS = ['planes', 'planes-private', 'planes-military'] as const;
+type PlaneKey = (typeof PLANE_KEYS)[number];
+const isPlanes = (key: Key): key is PlaneKey => (PLANE_KEYS as readonly Key[]).includes(key);
+const KINDS: Record<PlaneKey, readonly (readonly [string, string, string])[]> = {
+  planes: [['commercial_flights', 'Airline', '#ffffff']],
+  'planes-private': [['private_flights', 'Private', '#ffd700'], ['private_jets', 'Jet', '#ff9500']],
+  'planes-military': [['military_flights', 'Military', '#f97316']],
+};
+const PLANE_ICON = '<path d="M12 2l1.5 2v5l8 5v2l-8-2.5V19l2.5 2v1L12 21l-4 1v-1l2.5-2v-5.500L2.500 16v-2l8-5V4z"/>';
 const ICONS: Record<Key, string> = {
-  planes: '<path d="M12 2l1.5 2v5l8 5v2l-8-2.5V19l2.5 2v1L12 21l-4 1v-1l2.5-2v-5.500L2.500 16v-2l8-5V4z"/>',
+  planes: PLANE_ICON,
+  'planes-private': PLANE_ICON,
+  'planes-military': PLANE_ICON,
   wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   temperature:
     '<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
@@ -222,7 +232,7 @@ export function addHud(map: MapLibreMap): void {
       button.setAttribute('aria-busy', String(on && (s === 'wait' || s === 'load')));
 
       // The count: how many the layer is drawing, or a dash.
-      const n = key === 'planes' ? (at.planes ? total : undefined) : counts[key];
+      const n = counts[key];
       count.textContent = n ? formatCount(n) : '—';
       count.classList.toggle('data-count-empty', !n);
 
@@ -242,8 +252,8 @@ export function addHud(map: MapLibreMap): void {
           ? 'Retrying'
           : !live
             ? ''
-            : key === 'planes'
-              ? `${total.toLocaleString('en-US')} tracked, ${ago}`
+            : isPlanes(key)
+              ? `${(counts[key] ?? 0).toLocaleString('en-US')} tracked, ${ago}`
               : key === 'wind'
                 ? `Peak ${peak} m/s, ${ago}`
                 : key === 'temperature'
@@ -262,10 +272,10 @@ export function addHud(map: MapLibreMap): void {
       info.textContent = text;
       info.hidden = !text;
       // A quiet row stays quiet while its layer is off.
-      controls.hidden = !on || (key !== 'planes' && !text);
+      controls.hidden = !on || (!isPlanes(key) && !text);
     }
     intel.update({
-      planesOn: active.planes,
+      planesOn: PLANE_KEYS.some(key => active[key]),
       windOn: active.wind,
       total: at.planes ? total : null,
       military,
@@ -284,12 +294,18 @@ export function addHud(map: MapLibreMap): void {
     if (key === 'planes') {
       if (!data.total) return;
       total = 0;
-      for (const [feed] of KINDS) {
-        const n = data[feed]?.length ?? 0;
-        total += n;
-        if (feed === 'military_flights') military = n;
-        const cell = hud.querySelector(`[data-k="${feed}"]`);
-        if (cell) cell.textContent = n.toLocaleString('en-US');
+      for (const row of PLANE_KEYS) {
+        counts[row] = 0;
+        for (const [feed] of KINDS[row]) {
+          const n = data[feed]?.length ?? 0;
+          total += n;
+          counts[row]! += n;
+          if (feed === 'military_flights') military = n;
+          const cell = hud.querySelector(`[data-k="${feed}"]`);
+          if (cell) cell.textContent = n.toLocaleString('en-US');
+        }
+        state[row] = 'ok';
+        at[row] = Date.now();
       }
     } else {
       if (!data.u || !data.v) return; // the frame index, not a frame
@@ -309,14 +325,16 @@ export function addHud(map: MapLibreMap): void {
     const url = typeof input === 'string' ? input : '';
     const key: Key | null = url.startsWith('/api/flights') ? 'planes' : url.startsWith('/api/wind') ? 'wind' : null;
     if (!key) return plainFetch(input, init);
-    if (!at[key]) state[key] = 'load';
+    const rows: readonly Key[] = key === 'planes' ? PLANE_KEYS : [key];
+    const mark = (next: State) => rows.forEach(row => { state[row] = next; });
+    if (!at[key]) mark('load');
     try {
       const res = await plainFetch(input, init);
       if (res.ok) void res.clone().json().then(d => read(key, d)).catch(() => {});
-      else state[key] = 'fail';
+      else mark('fail');
       return res;
     } catch (e) {
-      state[key] = 'fail';
+      mark('fail');
       throw e;
     }
   };
@@ -358,8 +376,8 @@ export function addHud(map: MapLibreMap): void {
         </div>
         <div class="data-toggle-meta"></div>
         <div class="data-toggle-controls" hidden>${
-          key === 'planes'
-            ? KINDS.map(
+          isPlanes(key)
+            ? KINDS[key].map(
                 ([feed, label, color]) =>
                   `<span class="data-toggle-legend-item"><span class="data-toggle-legend-swatch" style="background:${color}"></span><span>${label} <span data-k="${feed}">--</span></span></span>`,
               ).join('')
