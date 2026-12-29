@@ -33,14 +33,14 @@
 #plane .pl-module { position: relative; isolation: isolate; flex-shrink: 0; }
 #plane .pl-plate { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 #plane .pl-rail { filter: drop-shadow(0 0 3px var(--cyan)); }
-#plane .pl-tab { position: absolute; top: 1px; left: 34px; color: var(--faint); font: 500 8px/10px var(--mono); letter-spacing: 1.2px; white-space: nowrap; }
+#plane .pl-tab { position: absolute; top: 1px; left: 34px; color: var(--faint); font: 500 9px/10px var(--mono); letter-spacing: 0.6px; white-space: nowrap; }
 
 /* Header. */
 #plane .pl-head { display: flex; align-items: center; gap: 6px; padding: 19px 12px 14px 22px; }
 #plane .pl-title { flex: 1; min-width: 0; }
 #plane h2 { overflow: hidden; color: var(--ink); font-size: 27px; font-weight: 700; line-height: 1; letter-spacing: 2.2px; text-overflow: ellipsis; text-shadow: 0 0 12px rgba(88, 213, 232, 0.45); white-space: nowrap; }
 #plane .pl-title p { margin-top: 2px; overflow: hidden; color: var(--faint); font-size: 13px; letter-spacing: 0.4px; text-overflow: ellipsis; white-space: nowrap; }
-#plane .pl-status { position: absolute; top: 13px; right: 16px; --tone: var(--bright); padding: 1px 6px; border: 1px solid var(--tone); border-radius: 3px; background: rgba(14, 28, 36, 0.95); box-shadow: 0 0 8px rgba(88, 213, 232, 0.3); color: var(--tone); font: 600 8.5px/1.5 var(--mono); letter-spacing: 0.8px; text-transform: uppercase; }
+#plane .pl-status { position: absolute; top: 13px; right: 16px; --tone: var(--bright); padding: 1px 6px; border: 1px solid var(--tone); border-radius: 3px; background: rgba(14, 28, 36, 0.95); box-shadow: 0 0 8px rgba(88, 213, 232, 0.3); color: var(--tone); font: 600 10px/1.5 var(--mono); letter-spacing: 0.8px; text-transform: uppercase; }
 #plane .pl-status[data-fresh='estimate'] { --tone: #e9c46a; }
 #plane .pl-status[data-fresh='lost'] { --tone: #ff8a80; }
 #plane button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -72,10 +72,10 @@
 #plane .pl-heading b { color: var(--ink); font-weight: 600; }
 #plane .pl-gauges { display: flex; flex: 1; flex-direction: column; gap: 11px; min-width: 0; }
 #plane .pl-gauge { display: flex; flex-direction: column; }
-#plane .pl-lbl { color: var(--faint); font: 500 8.5px/1.4 var(--mono); letter-spacing: 1.2px; white-space: nowrap; }
+#plane .pl-lbl { color: var(--faint); font: 500 10px/1.3 var(--mono); letter-spacing: 1px; white-space: nowrap; }
 #plane .pl-figure { color: var(--faint); font-size: 14px; white-space: nowrap; }
 #plane .pl-figure b { color: var(--ink); font-size: 25px; font-weight: 700; line-height: 1.05; letter-spacing: 1px; text-shadow: 0 0 10px rgba(88, 213, 232, 0.3); }
-#plane .pl-sub { min-height: 1.3em; color: var(--cyan); font: 500 9px/1.4 var(--mono); white-space: nowrap; }
+#plane .pl-sub { min-height: 1.3em; color: var(--cyan); font: 500 10px/1.4 var(--mono); white-space: nowrap; }
 
 /* LED rows, as in the voice spectrum. */
 #plane .pl-leds { display: flex; gap: 2.5px; height: 9px; margin: 2px 0 3px; }
@@ -93,7 +93,7 @@
 #plane .pl-leg { position: relative; margin: 7px 0 5px; }
 #plane .pl-leg .pl-leds { height: 5px; }
 #plane .pl-mark { position: absolute; top: 50%; left: 0; width: 20px; height: 20px; transform: translate(-50%, -50%); fill: #fff; filter: drop-shadow(0 0 6px var(--bright)); }
-#plane .pl-times { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 1px 6px; font: 500 9px/1.5 var(--mono); white-space: nowrap; }
+#plane .pl-times { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 1px 6px; font: 500 10px/1.5 var(--mono); white-space: nowrap; }
 #plane .pl-times span:last-child { grid-area: 1 / 2; }
 #plane .pl-times span:nth-child(2) { grid-area: 2 / 1 / 3 / 3; color: var(--cyan); text-align: center; }
 #plane .pl-routenote { color: var(--faint); }
@@ -103,7 +103,7 @@
 /* The photo whole and unaltered, in its own plate. */
 #plane .pl-photo { display: block; padding: 20px 16px 14px; color: var(--faint); text-decoration: none; }
 #plane .pl-photo img { display: block; width: 100%; height: auto; max-height: 165px; object-fit: contain; }
-#plane .pl-credit { display: block; overflow: hidden; margin-top: 5px; font: 500 8.5px/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+#plane .pl-credit { display: block; overflow: hidden; margin-top: 5px; font: 500 10px/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 
 #plane .pl-info { padding: 18px 20px 15px; }
 #plane .pl-cells { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
@@ -170,4 +170,21 @@
   #plane .pl-head { padding-top: 16px; padding-bottom: 12px; }
   #plane h2 { font-size: 24px; }
   #plane .pl-actions { padding-block: 11px 10px; }
+}
+
+/* Tablets and desktops draw the card at three quarters size, so the map and the 3D view keep the
+   room. Lengths that must match the screen are divided back up. The Escort button moves beside it. */
+@media (min-width: 768px) {
+  #plane { --shrink: 0.74; zoom: var(--shrink); max-height: calc((100dvh - 20px) / var(--shrink)); }
+  body:has(#plane:not([hidden])) #mission-open { right: calc(clamp(292px, calc(29vw - 16px), 340px) * 0.74 + 20px + env(safe-area-inset-right, 0px)); }
+}
+@media (min-width: 768px) and (max-width: 999px) {
+  #plane {
+    bottom: calc((180px * var(--hud-scale, 1) + 20px + env(safe-area-inset-bottom, 0px)) / var(--shrink));
+    max-height: calc((100dvh - 180px * var(--hud-scale, 1) - 32px) / var(--shrink));
+  }
+}
+@media (min-width: 768px) and (pointer: coarse) {
+  #plane .pl-btn { width: 40px; height: 40px; }
+  #plane .pl-key-face { height: 44px; }
 }
