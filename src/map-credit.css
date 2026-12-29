@@ -1,0 +1,17 @@
+/* Plain white text with a soft shadow, the same over every look. */
+#map-credit.maplibregl-ctrl-attrib {
+  position: fixed;
+  z-index: 6;
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  max-width: min(360px, calc(100vw - 16px));
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: #fff;
+  font: 10px/1.35 Arial, sans-serif;
+  text-align: right;
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
+#map-credit a { color: inherit; }

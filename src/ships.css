@@ -1,4 +1,4 @@
-#ship-panel, #ship-credit {
+#ship-panel {
   position: fixed;
   right: 16px;
   z-index: 20;
@@ -9,8 +9,6 @@
   font: 12px/1.5 system-ui, sans-serif;
 }
 #ship-panel { bottom: 110px; width: 240px; max-width: calc(100vw - 32px); padding: 12px; }
-#ship-credit { bottom: 8px; padding: 2px 8px; }
-#ship-credit a { color: inherit; }
-#ship-panel[hidden], #ship-credit[hidden] { display: none; }
+#ship-panel[hidden] { display: none; }
 #ship-panel button { float: right; background: none; border: 0; color: inherit; cursor: pointer; }
 #ship-panel p { margin: 2px 0; }

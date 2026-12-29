@@ -11,6 +11,8 @@ import { position, update, type Track } from './ships-motion';
 
 const API = 'https://ais.openwaters.io/v1/vessels';
 const TILES = `${API}/tiles/{z}/{x}/{y}`;
+const ATTRIBUTION =
+  '<a href="https://openwaters.io/ais/faq/license/" target="_blank" rel="noopener">Ships: Open Waters AIS and its sources</a>';
 const ID = 'ships';
 const RELOAD_MS = 30_000;
 /** Reading the tiles is costly: never more often than this. */
@@ -47,11 +49,7 @@ export function addShips(map: MapLibreMap): void {
   const panel = document.createElement('aside');
   panel.id = 'ship-panel';
   panel.hidden = true;
-  const credit = document.createElement('div');
-  credit.id = 'ship-credit';
-  credit.hidden = true;
-  credit.innerHTML = '<a href="https://openwaters.io/ais/faq/license/" target="_blank" rel="noopener">Ships: Open Waters AIS and its sources</a>';
-  document.body.append(panel, credit);
+  document.body.append(panel);
 
   const button = document.createElement('button');
   button.id = ID;
@@ -69,7 +67,7 @@ export function addShips(map: MapLibreMap): void {
   function ensureSource(): void {
     if (!on) return;
     try {
-      if (!map.getSource(ID)) map.addSource(ID, { type: 'vector', tiles: [TILES], maxzoom: 14 });
+      if (!map.getSource(ID)) map.addSource(ID, { type: 'vector', tiles: [TILES], maxzoom: 14, attribution: ATTRIBUTION });
       if (!map.getLayer(ID)) {
         map.addLayer({ id: ID, type: 'circle', source: ID, 'source-layer': 'vessels', paint: { 'circle-opacity': 0 } });
       }
@@ -271,7 +269,6 @@ export function addShips(map: MapLibreMap): void {
 
   button.addEventListener('click', () => {
     on = !on;
-    credit.hidden = !on;
     canvas.style.display = on ? 'block' : 'none';
     window.clearInterval(reloadTimer);
     window.clearTimeout(collectTimer);

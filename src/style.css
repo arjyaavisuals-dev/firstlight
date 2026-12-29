@@ -155,12 +155,6 @@ body {
   color: #bff3ff;
 }
 
-/* Keep only the attribution the tile providers require, small and quiet. */
-.maplibregl-ctrl-attrib {
-  font-size: 10px;
-  opacity: 0.7;
-}
-
 /* The Planes on/off button. */
 body > #planes {
   position: fixed;

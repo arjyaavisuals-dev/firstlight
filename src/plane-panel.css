@@ -13,12 +13,12 @@
   position: fixed;
   z-index: 5;
   right: calc(12px + env(safe-area-inset-right, 0px));
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--credit-h, 14px) + 10px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   width: clamp(292px, calc(29vw - 16px), 340px);
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - var(--credit-h, 14px) - 22px);
   color: var(--dim);
   font: 500 13px/1.25 'Rajdhani', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -153,7 +153,7 @@
   #plane {
     left: calc(8px + env(safe-area-inset-left, 0px));
     right: calc(8px + env(safe-area-inset-right, 0px));
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--credit-h, 14px) + 8px + env(safe-area-inset-bottom, 0px));
     width: auto;
     max-width: 380px;
     max-height: 80dvh;
@@ -175,7 +175,12 @@
 /* Tablets and desktops draw the card at three quarters size, so the map and the 3D view keep the
    room. Lengths that must match the screen are divided back up. The Escort button moves beside it. */
 @media (min-width: 768px) {
-  #plane { --shrink: 0.74; zoom: var(--shrink); max-height: calc((100dvh - 20px) / var(--shrink)); }
+  #plane {
+    --shrink: 0.74;
+    zoom: var(--shrink);
+    bottom: calc((var(--credit-h, 14px) + 8px + env(safe-area-inset-bottom, 0px)) / var(--shrink));
+    max-height: calc((100dvh - var(--credit-h, 14px) - 18px) / var(--shrink));
+  }
   body:has(#plane:not([hidden])) #mission-open { right: calc(clamp(292px, calc(29vw - 16px), 340px) * 0.74 + 20px + env(safe-area-inset-right, 0px)); }
 }
 @media (min-width: 768px) and (max-width: 999px) {

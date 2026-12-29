@@ -1,4 +1,5 @@
 import maplibregl from 'maplibre-gl';
+import { addMapCredit } from './map-credit';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { createFilterEngine } from './filters/engine';
@@ -58,7 +59,7 @@ const map = new maplibregl.Map({
   pitch: 20,
   minZoom: 0.8,
   maxZoom: 18,
-  // No attribution for now. TODO: add the tile providers' credits back before open sourcing.
+  // The credits are drawn by addMapCredit, outside the map.
   attributionControl: false,
   dragRotate: false,
   pitchWithRotate: false,
@@ -72,6 +73,7 @@ const map = new maplibregl.Map({
   maxTileCacheSize: memoryGB >= 8 ? 600 : memoryGB >= 4 ? 300 : undefined,
 });
 map.touchZoomRotate.disableRotation();
+addMapCredit(map);
 // The black loading screen, up until the viewer presses Enter.
 addLoadingScreen(map);
 // The visual filters (FLIR, NVG, CRT, Noir, Anime) draw over the map's own canvas, after every map frame.
