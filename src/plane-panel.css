@@ -1,7 +1,9 @@
 /* The aircraft card: a narrow dark column in the bottom right, drawn from the owner's reference.
    Its outlines are SVG paths drawn by plane-panel.ts. It is laid out 300px wide and zoomed as a
    whole to fit the screen, so its proportions never change. */
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500&display=swap');
+/* Orbitron by The League of Moveable Type, SIL Open Font License (public/fonts). */
+@font-face { font-family: 'Orbitron'; font-weight: 400; src: url('/fonts/Orbitron-Regular.woff') format('woff'); font-display: swap; }
+@font-face { font-family: 'Orbitron'; font-weight: 500; src: url('/fonts/Orbitron-Medium.woff') format('woff'); font-display: swap; }
 
 #plane {
   --bg: #0a0e0f;
