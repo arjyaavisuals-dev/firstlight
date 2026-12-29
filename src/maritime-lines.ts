@@ -17,16 +17,24 @@ function card(name: string, km: number): HTMLElement {
     child.textContent = text;
     return child;
   };
-  add(el, 'header', 'ml-kind', 'Maritime link');
+  const head = add(el, 'header', 'ml-head');
+  add(head, 'span', 'ml-kind', 'Maritime link');
   add(el, 'h3', 'ml-title', name);
+  if (km) {
+    const stat = add(el, 'p', 'ml-stat');
+    add(stat, 'span', 'ml-value', km.toLocaleString('en-US'));
+    add(stat, 'span', 'ml-unit', 'km');
+    add(stat, 'span', 'ml-caption', 'Length');
+  }
   const rows = add(el, 'dl', 'ml-rows');
-  for (const [label, value] of [['Domain', 'Sea'], ['Length', km ? `${km.toLocaleString('en-US')} km` : ''], ['Source', 'Global Subsea Cable Network']]) {
-    if (!value) continue;
+  for (const [label, value] of [['Domain', 'Sea'], ['Source', 'Global Subsea Cable Network']]) {
     const row = add(rows, 'div', '');
     add(row, 'dt', '', label);
     add(row, 'dd', '', value);
   }
-  const link = add(el, 'a', 'ml-link', 'Open source ↗') as HTMLAnchorElement;
+  const link = add(el, 'a', 'ml-link') as HTMLAnchorElement;
+  add(link, 'span', '', 'Open source');
+  add(link, 'span', 'ml-arrow', '↗').setAttribute('aria-hidden', 'true');
   link.href = 'https://www.submarinecablemap.com/';
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
