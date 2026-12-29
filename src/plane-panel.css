@@ -16,11 +16,7 @@
   box-sizing: border-box;
   width: 300px;
   zoom: var(--s);
-  padding: 6px;
-  background: var(--bg);
-  border: 1.5px solid var(--line);
-  border-radius: 6px 18px 18px 6px;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+  padding: 7.5px;
   color: var(--dim);
   font: 400 11px/1.35 'Orbitron', 'Rajdhani', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -30,36 +26,35 @@
 #plane[hidden], #plane [hidden] { display: none !important; }
 #plane *, #plane *::before, #plane *::after { box-sizing: border-box; }
 #plane h2, #plane h3, #plane p { margin: 0; font-weight: 400; }
-#plane .pl-content { max-height: calc((100vh - 24px) / var(--s, 1) - 16px); overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+#plane .pl-content { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%); max-height: calc((100vh - 24px) / var(--s, 1) - 16px); overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
 
 #plane h2 { overflow: hidden; padding: 16px 16px 14px; color: var(--ink); font-size: 27px; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
 #plane .pl-emerg { margin: 0 6px 10px; padding: 6px 10px; border: 1.5px solid #e0453a; border-radius: 6px; color: #fff; }
 
+.pl-paints { position: absolute; width: 0; height: 0; }
+#plane > .pl-plate { --fill: var(--bg); filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.55)); }
 .pl-plate { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; fill: var(--fill, transparent); stroke: var(--edge, var(--line)); stroke-width: 1.5; pointer-events: none; }
 
 #plane .pl-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 0 16px 14px; }
 #plane button.pl-key { position: relative; isolation: isolate; height: 45px; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #plane button.pl-key:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
 /* Pressed keys light up like a lit panel. */
-#plane .pl-key[aria-pressed='true'] { border-radius: 8px; background: radial-gradient(ellipse at 40% 0, #66705f, #2f372f 55%, #1d231f); background-clip: padding-box; }
-#plane .pl-key[aria-pressed='true'] .pl-plate { --edge: #c3cbbd; }
+#plane .pl-key[aria-pressed='true'] .pl-plate { --fill: url(#pl-on); --edge: #c3cbbd; }
 @media (hover: hover) { #plane .pl-key:hover .pl-plate { --edge: #6d776f; } }
 
 #plane .pl-collapse { display: flex; flex-direction: column; gap: 6px; }
 #plane[data-min='true'] .pl-collapse { display: none; }
-#plane .pl-card { position: relative; isolation: isolate; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 12px 14px 12px 8px; }
+#plane .pl-card { flex-shrink: 0; position: relative; isolation: isolate; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 12px 14px 12px 8px; }
 #plane .pl-main { min-height: 150px; }
 /* The first card is the lit one. */
-#plane .pl-main::before { content: ''; position: absolute; inset: 1px; z-index: -2; border-radius: 9px; background: linear-gradient(115deg, #151a19 10%, #252c28 55%, #3b443d); clip-path: polygon(0 0, calc(100% - 17px) 0, 100% 17px, 100% calc(100% - 17px), calc(100% - 17px) 100%, 0 100%); }
-#plane .pl-main .pl-plate { --edge: #3a423d; }
+#plane .pl-main .pl-plate { --fill: url(#pl-lit); --edge: #3a423d; }
 
 #plane .pl-art { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 #plane .pl-glyph { width: 70px; height: 70px; fill: #c9cfd0; filter: drop-shadow(0 6px 8px #000); transition: transform 0.6s ease; }
-/* With a photo, it takes the glyph's place. */
-#plane .pl-art:has(.pl-photo:not([hidden])) .pl-glyph { display: none; }
-#plane .pl-photo { display: block; width: 100%; color: var(--dim); text-decoration: none; }
-#plane .pl-photo img { display: block; width: 100%; height: auto; }
-#plane .pl-photo span { display: block; margin-top: 4px; font: 400 8px/1.3 system-ui, sans-serif; }
+/* The aircraft's photo, whole and unaltered, in its own frame under the first card. */
+#plane .pl-photo { position: relative; isolation: isolate; display: block; padding: 10px 14px; color: var(--dim); text-decoration: none; }
+#plane .pl-photo img { display: block; width: 100%; height: auto; max-height: 170px; object-fit: contain; }
+#plane .pl-photo span { display: block; margin-top: 6px; font: 400 8px/1.3 system-ui, sans-serif; }
 
 #plane .pl-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 #plane .pl-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }

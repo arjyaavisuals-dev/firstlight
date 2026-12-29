@@ -90,15 +90,33 @@ function ago(s: number): string {
 }
 
 /**
- * An outline drawn at the box's own size so its corners never stretch: a small round corner at the
- * top left and bottom left, a cut corner at the top right and bottom right.
+ * The one shape every frame and fill on the card uses, drawn at the box's own size so its corners
+ * never stretch: rounded at the top left and bottom left, cut at the top right and bottom right.
  */
 function plate(w: number, h: number, cut: number): string {
-  const r = Math.min(10, cut);
-  const x = w - 0.75;
-  const y = h - 0.75;
-  return `M${r} .75H${x - cut}Q${x - cut + 3} .75 ${x - cut + 5} 3L${x - 3} ${cut - 5}Q${x} ${cut - 3} ${x} ${cut}V${y - cut}Q${x} ${y - cut + 3} ${x - 3} ${y - cut + 5}L${x - cut + 5} ${y - 3}Q${x - cut + 3} ${y} ${x - cut} ${y}H${r}Q.75 ${y} .75 ${y - r}V${r}Q.75 .75 ${r} .75Z`;
+  const t = 0.75;
+  const x = w - t;
+  const y = h - t;
+  const r = Math.min(12, cut * 0.75);
+  return (
+    `M${t + r} ${t}H${x - cut - 2}Q${x - cut} ${t} ${x - cut + 1.4} ${t + 1.4}` +
+    `L${x - 1.4} ${t + cut - 1.4}Q${x} ${t + cut} ${x} ${t + cut + 2}` +
+    `V${y - cut - 2}Q${x} ${y - cut} ${x - 1.4} ${y - cut + 1.4}` +
+    `L${x - cut + 1.4} ${y - 1.4}Q${x - cut} ${y} ${x - cut - 2} ${y}` +
+    `H${t + r}Q${t} ${y} ${t} ${y - r}V${t + r}Q${t} ${t} ${t + r} ${t}Z`
+  );
 }
+
+/** The fills of the lit card and the pressed keys, painted by the outline path itself. */
+const PAINTS = `
+  <svg class="pl-paints" aria-hidden="true">
+    <linearGradient id="pl-lit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0.1" stop-color="#151a19"/><stop offset="0.55" stop-color="#252c28"/><stop offset="1" stop-color="#3b443d"/>
+    </linearGradient>
+    <radialGradient id="pl-on" cx="0.4" cy="0" r="1">
+      <stop offset="0" stop-color="#66705f"/><stop offset="0.55" stop-color="#2f372f"/><stop offset="1" stop-color="#1d231f"/>
+    </radialGradient>
+  </svg>`;
 
 /** The scales the two bars are drawn against. */
 const FULL_ALT_FT = 45_000;
@@ -126,6 +144,8 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   el.hidden = true;
   el.setAttribute('role', 'dialog');
   el.innerHTML = `
+    ${PAINTS}
+    ${box(22)}
     <div class="pl-content">
       <h2 data-k="call"></h2>
       <div class="pl-emerg" role="alert" hidden><b data-k="emcode"></b> <span data-k="emtext"></span></div>
@@ -140,7 +160,6 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
           ${box(18)}
           <div class="pl-art">
             <svg class="pl-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${PLANE_PATH}" transform="translate(.5 0)"/></svg>
-            <a class="pl-photo" target="_blank" rel="noopener" hidden><img alt=""><span></span></a>
           </div>
           <div class="pl-body">
             <div class="pl-top"><h3 data-k="model"></h3><span class="pl-badge" data-k="fresh">Live</span></div>
@@ -149,6 +168,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
             ${meter('spd', 'Speed')}
           </div>
         </section>
+        <a class="pl-photo" target="_blank" rel="noopener" hidden>${box(18)}<img alt=""><span></span></a>
         <section class="pl-card pl-route" aria-label="Route" hidden>
           ${box(18)}
           <div class="pl-art"><b data-k="from"></b><i aria-hidden="true"></i><b data-k="to"></b></div>
@@ -199,7 +219,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       if (w && h) svg.firstElementChild!.setAttribute('d', plate(w, h, Number(svg.dataset.cut)));
     }
   });
-  el.querySelectorAll('.pl-plate').forEach(svg => outlines.observe(svg.parentElement!));
+  el.querySelectorAll('.pl-plate').forEach(svg => outlines.observe(svg.parentElement!, { box: 'border-box' }));
   const glyph = el.querySelector<SVGElement>('.pl-glyph')!;
   const routeBox = el.querySelector<HTMLElement>('.pl-route')!;
   const badge = node('fresh');
