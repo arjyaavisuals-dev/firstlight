@@ -22,10 +22,17 @@
   }
 }
 
-/* Upright: the folded aircraft card is a slim block at the foot, its four keys in one row. */
+/* Upright: the aircraft card is a slim bar at the foot. */
 @media (max-width: 767px) {
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] { width: min(400px, 100% - 16px); }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] h2 { padding: 2px 6px 6px; font-size: 16px; }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-keys { grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0; }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] button.pl-key { height: 32px; font-size: 10px; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] {
+    max-width: 400px;
+    padding: 7px 8px 7px 12px;
+    border-radius: 12px;
+    background: rgba(6, 16, 24, 0.68);
+    filter: none;
+  }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] :is(.pl-frame, .pl-micro) { display: none; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-head { padding: 0; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] h2 { font-size: 17px; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-title p { font-size: 11px; }
 }
