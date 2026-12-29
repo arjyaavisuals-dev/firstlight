@@ -22,11 +22,10 @@
   }
 }
 
-/* Upright: the folded aircraft card is a slim bar at the foot. */
+/* Upright: the folded aircraft card is a slim header plate at the foot. */
 @media (max-width: 767px) {
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] { max-width: 400px; border-radius: 14px; }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-head { padding: 4px 6px 4px 10px; }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-badge { display: none; }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] h2 { font-size: 17px; }
-  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-title p { font-size: 12px; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-head { padding: 14px 10px 9px 18px; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] h2 { font-size: 19px; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-title p { display: none; }
+  body:has(#p3d:not([hidden])) #plane[data-min='true'] .pl-status { top: 17px; right: 100px; }
 }

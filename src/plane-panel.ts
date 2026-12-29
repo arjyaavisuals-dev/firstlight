@@ -1,6 +1,6 @@
 // The panel for a clicked aircraft: who it is, where it is and how it is flying.
-// A dark flight-deck card: identity and status, then photo, flight path, figures and details, with
-// the two switches fixed at its foot. It draws what planes.ts hands it (every second planes.ts calls update() with fresh
+// Built from the bottom bar's parts (control-bar.css): a stack of glass plates with stepped tabs, a
+// notched core holding a compass dial and LED gauges, and two switches at the foot. It draws what planes.ts hands it (every second planes.ts calls update() with fresh
 // numbers) and asks only for the aircraft's photo itself.
 import './plane-panel.css';
 import { findPhoto } from './plane-photo';
@@ -89,25 +89,87 @@ function ago(s: number): string {
   return `${Math.round(s / 3600)} h`;
 }
 
-/** The flight path drawn between the two airports, in the arc's own 300 by 70 box. */
-const ARC = 'M14 60Q150 -18 286 60';
-
-/** Where the plane sits on the arc at `t` (0 to 1) and the way it points, in degrees. */
-function onArc(t: number): { x: number; y: number; turn: number } {
-  const at = (a: number, b: number, c: number) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t ** 2 * c;
-  const slope = (a: number, b: number, c: number) => 2 * (1 - t) * (b - a) + 2 * t * (c - b);
-  return { x: at(14, 150, 286), y: at(60, -18, 60), turn: (Math.atan2(slope(60, -18, 60), slope(14, 150, 286)) * 180) / Math.PI };
+/**
+ * A wing plate, drawn at its own size so its corners never stretch: the bar's wing outline, raised
+ * at the top left and bottom right, with its inner hairline, lit rails, label tab and brackets.
+ */
+function wingPlate(w: number, h: number): string {
+  const shell = `M1 15L15 1H124L136 9H${w - 13}L${w - 1} 21V${h - 15}L${w - 15} ${h - 1}H${w - 124}L${w - 136} ${h - 9}H13L1 ${h - 21}Z`;
+  const inner = `M7 19L18 8H121L133 16H${w - 16}L${w - 7} 25V${h - 18}L${w - 18} ${h - 7}H${w - 121}L${w - 133} ${h - 15}H16L7 ${h - 24}Z`;
+  return `
+    <path d="${shell}" fill="url(#plg-wing)" stroke="url(#plg-edge)" stroke-width="1.5"/>
+    <path d="${inner}" stroke="#4ea4be" stroke-opacity="0.28"/>
+    <path d="M22 1L30 11H104L112 1" fill="rgba(16,36,48,0.78)" stroke="#4ea4be" stroke-opacity="0.55"/>
+    <path class="pl-rail" d="M22 1H100" stroke="#58d5e8" stroke-width="2"/>
+    <path d="M${w - 108} ${h - 1}H${w - 22}" stroke="#58d5e8" stroke-width="1.8" opacity="0.65"/>
+    ${
+      // Only the tall plates have room for corner brackets.
+      h > 110
+        ? `<path d="M12 34V26H20M12 ${h - 36}V${h - 28}H20M${w - 12} 34V26H${w - 20}M${w - 12} ${h - 30}V${h - 22}H${w - 20}" stroke="#58d5e8" stroke-width="1.2" opacity="0.7"/>`
+        : ''
+    }`;
 }
+
+/** The core plate: the voice core's notched octagon, with its halo and crosshairs. */
+function corePlate(w: number, h: number): string {
+  const c = 22;
+  const a = w / 2 - 62;
+  const b = w / 2 + 62;
+  const shell = `M1 ${c}L${c} 1H${a}L${a + 10} 9H${b - 10}L${b} 1H${w - c}L${w - 1} ${c}V${h - c}L${w - c} ${h - 1}H${b}L${b - 10} ${h - 9}H${a + 10}L${a} ${h - 1}H${c}L1 ${h - c}Z`;
+  const cross = (x: number, y: number) => `M${x - 4} ${y}H${x + 4}M${x} ${y - 4}V${y + 4}`;
+  return `
+    <path d="M1 ${c}L${c} 1H${w - c}L${w - 1} ${c}V${h - c}L${w - c} ${h - 1}H${c}L1 ${h - c}Z" stroke="#58d5e8" stroke-opacity="0.2" stroke-width="6"/>
+    <path d="${shell}" fill="url(#plg-core)" stroke="url(#plg-glow)" stroke-width="1.8"/>
+    <path d="M9 ${c + 3}L${c + 3} 9H${a - 4}L${a + 7} 17H${b - 7}L${b + 4} 9H${w - c - 3}L${w - 9} ${c + 3}V${h - c - 3}L${w - c - 3} ${h - 9}H${b + 4}L${b - 7} ${h - 17}H${a + 7}L${a - 4} ${h - 9}H${c + 3}L9 ${h - c - 3}Z" stroke="#58d5e8" stroke-opacity="0.28"/>
+    <path class="pl-rail" d="M${a + 14} 9H${b - 14}M${a + 14} ${h - 9}H${b - 14}" stroke="#58d5e8" stroke-width="2"/>
+    <path d="${cross(22, 22)}${cross(w - 22, 22)}${cross(22, h - 22)}${cross(w - 22, h - 22)}" stroke="#58d5e8" stroke-width="1.2" opacity="0.65"/>`;
+}
+
+const stops = (list: [number, string, number][]) =>
+  list.map(([at, color, opacity]) => `<stop offset="${at}" stop-color="${color}" stop-opacity="${opacity}"/>`).join('');
+
+/** The bar's gradients, shared by every plate on the card. */
+const PAINTS = `
+  <svg class="pl-paints" aria-hidden="true">
+    <linearGradient id="plg-wing" x1="0" y1="0" x2="0" y2="1">${stops([[0, '#1e3848', 0.9], [0.5, '#12222c', 0.86], [1, '#172c38', 0.9]])}</linearGradient>
+    <linearGradient id="plg-core" x1="0" y1="0" x2="0" y2="1">${stops([[0, '#224354', 0.92], [0.5, '#122631', 0.9], [1, '#1b3746', 0.92]])}</linearGradient>
+    <linearGradient id="plg-edge" x1="0" y1="0" x2="1" y2="1">${stops([[0, '#58d5e8', 0.85], [0.6, '#4ea4be', 0.45], [1, '#58d5e8', 0.75]])}</linearGradient>
+    <linearGradient id="plg-glow" x1="0" y1="0" x2="0" y2="1">${stops([[0, '#6ce4f5', 0.9], [0.5, '#4ea4be', 0.65], [1, '#6ce4f5', 0.9]])}</linearGradient>
+  </svg>`;
+
+const plate = (kind: 'wing' | 'core') => `<svg class="pl-plate" data-plate="${kind}" fill="none" aria-hidden="true"></svg>`;
 
 const PLANE_PATH = 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z';
 
-const stat = (key: string, label: string) => `
-  <div class="pl-stat"><span class="pl-lbl">${label}</span><span class="pl-value" data-k="${key}"></span><span class="pl-sub" data-k="${key}2"></span></div>`;
+/** The compass rose round the plane: a tick every 10 degrees, longer at the quarters. */
+const DIAL = `
+  <svg class="pl-rose" viewBox="-60 -60 120 120" aria-hidden="true">
+    ${Array.from({ length: 36 }, (_, i) => `<path d="M0 ${i % 9 ? -49 : -46}V-53" transform="rotate(${i * 10})"/>`).join('')}
+    <text y="-35">N</text><text x="38" y="3">E</text><text y="41">S</text><text x="-38" y="3">W</text>
+  </svg>`;
+
+const leds = (key: string, count: number) =>
+  `<span class="pl-leds" data-k="${key}" aria-hidden="true">${'<i></i>'.repeat(count)}</span>`;
+
+/** The scales the two LED gauges are drawn against. */
+const FULL_ALT_FT = 45_000;
+const FULL_SPEED_KT = 600;
+
+const gauge = (key: string, label: string, unit: string) => `
+  <div class="pl-gauge">
+    <span class="pl-lbl">${label}</span>
+    <span class="pl-figure"><b data-k="${key}"></b> <span class="pl-unit">${unit}</span></span>
+    ${leds(`${key}leds`, 16)}
+    <span class="pl-sub" data-k="${key}2"></span>
+  </div>`;
 
 const toggleKey = (act: string, label: string, icon: string) => `
   <button type="button" class="pl-key" data-act="${act}" aria-pressed="false">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
-    <span data-k="${act}label">${label}</span>
+    <span class="pl-key-face">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
+      <span data-k="${act}label">${label}</span>
+    </span>
+    <span class="pl-rule" aria-hidden="true"></span>
   </button>`;
 
 const detail = (key: string, label: string) =>
@@ -125,50 +187,63 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   el.hidden = true;
   el.setAttribute('role', 'dialog');
   el.innerHTML = `
-    <header class="pl-head">
-      <span class="pl-badge"><svg class="pl-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${PLANE_PATH}" transform="translate(.5 0)"/></svg></span>
-      <div class="pl-title">
-        <div class="pl-name"><h2 data-k="call"></h2><span class="pl-status" data-k="fresh">Live</span></div>
-        <p data-k="model"></p>
-      </div>
+    ${PAINTS}
+    <header class="pl-head pl-module">
+      ${plate('wing')}
+      <span class="pl-tab">FLIGHT // 02</span>
+      <span class="pl-status" data-k="fresh">Live</span>
+      <div class="pl-title"><h2 data-k="call"></h2><p data-k="model"></p></div>
       <button type="button" class="pl-btn" data-act="min" aria-label="Collapse or expand details" aria-expanded="true" title="Collapse / Expand">
-        <svg class="pl-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+        <svg class="pl-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
       </button>
       <button type="button" class="pl-btn" data-act="close" aria-label="Close aircraft" title="Close (Esc)">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
     <div class="pl-emerg" role="alert" hidden><b data-k="emcode"></b><span data-k="emtext"></span></div>
     <div class="pl-collapse">
       <div class="pl-scroll">
-        <a class="pl-photo" target="_blank" rel="noopener" hidden><img alt=""><span></span></a>
-        <section class="pl-route pl-box" aria-label="Route" hidden>
+        <section class="pl-core pl-module" aria-label="Flight figures">
+          ${plate('core')}
+          <div class="pl-dialbox">
+            <div class="pl-dial">
+              <span class="pl-sweep" aria-hidden="true"></span>
+              ${DIAL}
+              <svg class="pl-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${PLANE_PATH}" transform="translate(.5 0)"/></svg>
+            </div>
+            <span class="pl-heading"><b data-k="hdg"></b> <span data-k="hdg2"></span></span>
+          </div>
+          <div class="pl-gauges">${gauge('alt', 'ALTITUDE', 'ft')}${gauge('spd', 'GND SPEED', 'kt')}</div>
+        </section>
+        <section class="pl-route pl-module" aria-label="Route" hidden>
+          ${plate('wing')}
+          <span class="pl-tab">ROUTE // 03</span>
           <div class="pl-ends">
             <div><b data-k="from"></b><span data-k="fromcity"></span></div>
             <div><b data-k="to"></b><span data-k="tocity"></span></div>
           </div>
-          <svg class="pl-arc" viewBox="0 0 300 70" aria-hidden="true">
-            <path class="pl-track" d="${ARC}"/>
-            <path class="pl-flown" d="${ARC}" pathLength="100"/>
-            <circle cx="14" cy="60" r="4"/><circle cx="286" cy="60" r="4"/>
-            <g class="pl-mark"><path d="${PLANE_PATH}" transform="rotate(90) scale(.95) translate(-11.5 -12)"/></g>
-          </svg>
+          <div class="pl-leg">${leds('routeleds', 28)}<svg class="pl-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="${PLANE_PATH}" transform="rotate(90 12 12)"/></svg></div>
           <div class="pl-times"><span data-k="dep"></span><span data-k="routepct"></span><span data-k="arr"></span></div>
           <p class="pl-routenote" data-k="routenote"></p>
         </section>
-        <div class="pl-stats">${stat('alt', 'Altitude ft')}${stat('spd', 'Speed kt')}${stat('hdg', 'Heading')}</div>
-        <div class="pl-info pl-box">
-          ${detail('reg', 'Registration')}
-          ${detail('typecode', 'Type')}
-          ${detail('airline', 'Airline')}
-          ${detail('hex', 'ICAO 24-bit')}
-          ${detail('squawk', 'Squawk')}
-          ${detail('category', 'Category')}
-          ${detail('lat', 'Latitude')}
-          ${detail('lng', 'Longitude')}
+        <a class="pl-photo pl-module" target="_blank" rel="noopener" hidden>${plate('wing')}<span class="pl-tab">VISUAL // 04</span><img alt=""><span class="pl-credit"></span></a>
+        <div class="pl-info pl-module">
+          ${plate('wing')}
+          <span class="pl-tab">DATA // 05</span>
+          <div class="pl-cells">
+            ${detail('reg', 'REGISTRATION')}
+            ${detail('typecode', 'TYPE')}
+            ${detail('airline', 'AIRLINE')}
+            ${detail('hex', 'ICAO 24-BIT')}
+            ${detail('squawk', 'SQUAWK')}
+            ${detail('category', 'CATEGORY')}
+            ${detail('lat', 'LATITUDE')}
+            ${detail('lng', 'LONGITUDE')}
+          </div>
         </div>
       </div>
-      <div class="pl-actions">
+      <div class="pl-actions pl-module">
+        ${plate('wing')}
         ${toggleKey('track', 'Track aircraft', TRACK_ICON)}
         ${toggleKey('view3d', '3D view', VIEW3D_ICON)}
       </div>
@@ -180,6 +255,28 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     const n = node(k);
     if (n.textContent !== v) n.textContent = v;
   };
+  const outlines = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      const svg = target.querySelector<SVGSVGElement>(':scope > .pl-plate')!;
+      const { offsetWidth: w, offsetHeight: h } = target as HTMLElement;
+      if (w && h) svg.innerHTML = (svg.dataset.plate === 'core' ? corePlate : wingPlate)(w, h);
+    }
+  });
+  el.querySelectorAll('.pl-plate').forEach(svg => outlines.observe(svg.parentElement!, { box: 'border-box' }));
+
+  /** Light a row of LEDs up to `share` of its length; the last lit one burns brighter. */
+  const light = (key: string, share: number) => {
+    const cells = node(key).children;
+    const lit = Math.round(clamp(share) * cells.length);
+    for (let i = 0; i < cells.length; i++) cells[i]!.className = i < lit - 1 ? 'lit' : i === lit - 1 ? 'peak' : '';
+  };
+  // Fade the foot of the plates while there is more to scroll to.
+  const scroller = el.querySelector<HTMLDivElement>('.pl-scroll')!;
+  const more = () => scroller.toggleAttribute('data-more', scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2);
+  scroller.addEventListener('scroll', more, { passive: true });
+  const sizes = new ResizeObserver(more);
+  [scroller, ...scroller.children].forEach(child => sizes.observe(child));
+
   const glyph = el.querySelector<SVGElement>('.pl-glyph')!;
   const routeBox = el.querySelector<HTMLElement>('.pl-route')!;
   const emerg = el.querySelector<HTMLElement>('.pl-emerg')!;
@@ -189,7 +286,7 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
   const collapse = el.querySelector<HTMLElement>('.pl-collapse')!;
   const photo = el.querySelector<HTMLAnchorElement>('.pl-photo')!;
   const picture = photo.querySelector('img')!;
-  const credit = photo.querySelector('span')!;
+  const credit = photo.querySelector<HTMLSpanElement>('.pl-credit')!;
   /** The aircraft whose photo was last asked for. */
   let photoHex = '';
 
@@ -268,6 +365,10 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
     node('fresh').dataset.fresh = fresh;
     text('fresh', fresh === 'lost' ? 'Signal lost' : fresh === 'live' ? 'Live' : `Est. · ${ago(v.ageS)} ago`);
 
+    el.toggleAttribute('data-ground', v.onGround);
+    light('altleds', v.onGround ? 0 : (v.altFt ?? 0) / FULL_ALT_FT);
+    light('spdleds', (v.speedKt ?? 0) / FULL_SPEED_KT);
+
     // Altitude, with the flight level a pilot would say above 18,000 ft.
     if (v.onGround) {
       text('alt', 'Ground');
@@ -307,9 +408,8 @@ export function createPlanePanel(handlers: { close: () => void; track: (on: bool
       text('to', r.to.code);
       text('tocity', r.to.city || r.to.name);
       const pct = Math.round(clamp(r.progress) * 100);
-      el.querySelector<SVGPathElement>('.pl-flown')!.style.strokeDasharray = `${pct} 100`;
-      const mark = onArc(clamp(r.progress));
-      el.querySelector('.pl-mark')!.setAttribute('transform', `translate(${mark.x} ${mark.y}) rotate(${mark.turn})`);
+      light('routeleds', r.progress);
+      el.querySelector<SVGElement>('.pl-mark')!.style.left = `${pct}%`;
       text('dep', `Dep ${clock(r.departure)}`);
       text('routepct', `${pct}% · ${int(r.km)} km`);
       text('arr', `Arr ${clock(r.arrival)}`);
