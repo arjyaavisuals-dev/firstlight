@@ -178,8 +178,8 @@ body:has(#p3d:not([hidden])) #hud-toast { top: calc(210px + env(safe-area-inset-
 }
 /* Upright, the aircraft card is at the foot, so the bar and the view switch sit above it. */
 @media (max-width: 767px) {
-  body:has(#plane:not([hidden])) #p3d { --bar-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
-  body:has(#p3d:not([hidden])):has(#plane:not([hidden])) #hud-bar { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  body:has(#plane:not([hidden])) #p3d { --bar-bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+  body:has(#p3d:not([hidden])):has(#plane:not([hidden])) #hud-bar { bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   #p3d .hud, .fh-warn { animation: none; }
