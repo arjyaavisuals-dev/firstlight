@@ -1,14 +1,19 @@
-// South Korea's traffic cameras for the Traffic cameras layer, from two city
-// sources, neither of which needs a key, ported from Aegis Martin:
+// South Korea's traffic cameras for the Traffic cameras layer, from ten city
+// sources, none of which needs a key, ported from Aegis Martin:
 //   - Seoul TOPIS (topis.seoul.go.kr), about 500 cameras on the expressways and
 //     main roads. The list does not say where a camera's stream is:
 //     /api/camera-stream looks it up when a camera is opened
 //   - Daegu (car.daegu.go.kr), about 180 cameras at the main crossings, each a
 //     live stream on the city's own server
+//   - Busan, Sejong, Ansan, Asan, Chungju, Geoje, Yeosu and Jecheon, about 850
+//     cameras between them: see _korea-cities.ts
 //
 // This is its own function, and the page asks for it separately from the US
 // list: a Korean city's server can be slow from here, and that must not hold the
-// other cameras up. One city being down does not take the other with it.
+// other cameras up. One city being down does not take the others with it, and a
+// city that stops answering keeps its last list while the function stays warm.
+
+import { CITIES, type CityList, type KoreaCamera as Camera } from './_korea-cities';
 
 const SEOUL_LIST = 'https://topis.seoul.go.kr/map/cctv/selectCctvList.do';
 const DAEGU_LIST = 'https://car.daegu.go.kr/map/ajax/getCCTVList/';
@@ -21,8 +26,6 @@ const UA = 'Mozilla/5.0 (compatible; FirstLight/1.0)';
 const WAIT_MS = 8_000;
 const TTL_MS = 15 * 60 * 1000;
 const PARTIAL_TTL_MS = 60 * 1000;
-
-type Camera = { id: number; agency: string; tz: string; name: string; road: string; lat: number; lng: number; video: string; code: string };
 
 let cached: { body: Camera[]; expiresAt: number } | null = null;
 let pending: Promise<{ body: Camera[]; ttl: number }> | null = null;
@@ -108,15 +111,31 @@ async function daegu(): Promise<Camera[]> {
   return [...byId.values()];
 }
 
+const SOURCES: (() => Promise<CityList>)[] = [
+  async () => ({ cameras: await seoul(), complete: true }),
+  async () => ({ cameras: await daegu(), complete: true }),
+  ...CITIES,
+];
+
+/** Each source's last good list. */
+const lastGood: (Camera[] | undefined)[] = [];
+
 async function build(): Promise<{ body: Camera[]; ttl: number }> {
-  const results = await Promise.allSettled([seoul(), daegu()]);
-  const body: Camera[] = [];
-  for (const r of results) {
-    if (r.status === 'fulfilled') body.push(...r.value);
-    else console.warn('[cameras-korea]', r.reason);
-  }
+  const results = await Promise.allSettled(SOURCES.map(source => source()));
+  let complete = true;
+  results.forEach((r, i) => {
+    if (r.status === 'rejected') {
+      console.warn('[cameras-korea]', r.reason);
+      complete = false;
+      return;
+    }
+    if (!r.value.complete) complete = false;
+    // A list cut short by time must not replace a fuller one.
+    if (r.value.complete || r.value.cameras.length >= (lastGood[i]?.length ?? 0)) lastGood[i] = r.value.cameras;
+  });
+  const body = lastGood.flatMap(cameras => cameras ?? []);
   if (!body.length) throw new Error('no Korean camera source answered');
-  return { body, ttl: results.every(r => r.status === 'fulfilled') ? TTL_MS : PARTIAL_TTL_MS };
+  return { body, ttl: complete ? TTL_MS : PARTIAL_TTL_MS };
 }
 
 export async function GET() {

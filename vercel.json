@@ -27,7 +27,7 @@
       "maxDuration": 30
     },
     "api/cameras-korea.ts": {
-      "maxDuration": 15
+      "maxDuration": 30
     },
     "api/explore.ts": {
       "maxDuration": 30

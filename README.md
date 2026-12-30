@@ -203,8 +203,9 @@ Public traffic cameras, free and keyless: about 600 statewide from Nevada DOT
 (nvroads.com, ported from Aegis Martin), the San Francisco cameras with live
 video from Caltrans (cwwp2.dot.ca.gov), the Manhattan snapshot cameras from
 NYC DOT (webcams.nyctmc.org), and in South Korea about 500 live cameras from
-Seoul's transport centre (topis.seoul.go.kr) and about 180 from Daegu
-(car.daegu.go.kr), both ported from Aegis Martin, and in Poland about 70 live HLS cameras
+Seoul's transport centre (topis.seoul.go.kr), about 180 from Daegu
+(car.daegu.go.kr) and about 850 from Busan, Sejong, Ansan, Asan, Chungju,
+Geoje, Yeosu and Jecheon's traffic centres, all ported from Aegis Martin, and in Poland about 70 live HLS cameras
 from nadmorski24.pl on the Baltic coast and in Pomerania plus the Słupsk city-hall still, also ported
 from Aegis Martin (`src/cctv/poland.ts`, copied as it is, so it needs no function: the Vercel Hobby plan allows 12 functions; its Gdańsk YouTube embed plays in an embedded player). Turn them on with the **Traffic cameras**
 row in the Data layers panel; it starts off. Click a camera icon to open the video
@@ -216,8 +217,10 @@ Vercel deployment or under `vercel dev`, not under plain `npm run dev`.
 Seoul's list names every camera but not its stream, which the city's map looks up
 when a camera is opened. `api/camera-stream.ts` does the same: it finds the
 stream, checks it is on the city's or the police's servers, and redirects the
-player there. Daegu's streams are on the city's own server and play directly.
-Seoul and Daegu name their cameras in Korean, as the cities do.
+player there. The other Korean cities' streams are on their own servers and play
+directly. Korean cameras are named in Korean, as the cities name them. Unlike
+Aegis Martin, the list does not test each stream first (too slow for a
+function), so a camera that is switched off shows as unavailable.
 
 ## Recent imagery
 
