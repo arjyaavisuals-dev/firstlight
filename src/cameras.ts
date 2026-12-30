@@ -5,6 +5,7 @@
 // refreshed every few seconds. The panel is a chamfered HUD card (styles in cameras.css).
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './cameras.css';
+import { createCameraPreviews } from './camera-previews';
 import { ICON, ICON_RATIO, ICON_SELECTED, iconImages } from './camera-icon';
 import type { SignalState } from './temperature-legend';
 
@@ -579,8 +580,16 @@ export function addCameras(map: MapLibreMap): void {
     () => {
       selected = -1;
       mark();
+      previews.sync();
     },
   );
+
+  const previews = createCameraPreviews<Camera>(map, {
+    cameras: () => (on ? cameras : []),
+    selected: () => selected,
+    open: cam => choose(cam),
+    feed: liveThumb,
+  });
 
   function mark(): void {
     if (map.getLayer('cameras-selected')) map.setFilter('cameras-selected', ['==', ['get', 'id'], selected]);
@@ -590,6 +599,7 @@ export function addCameras(map: MapLibreMap): void {
     selected = cam.id;
     mark();
     panel.open(cam);
+    previews.sync();
   }
 
   function ensure(): void {
@@ -644,6 +654,7 @@ export function addCameras(map: MapLibreMap): void {
     const missing = LISTS.filter(l => !l.cameras.length);
     if (!missing.length) {
       ensure();
+      previews.sync();
       report('ok', cameras.length);
       return;
     }
@@ -668,6 +679,7 @@ export function addCameras(map: MapLibreMap): void {
           cameras = LISTS.flatMap(l => l.cameras);
           if (on) {
             ensure();
+            previews.sync();
             report('ok', cameras.length);
           }
         } catch (e) {
@@ -700,6 +712,7 @@ export function addCameras(map: MapLibreMap): void {
   function stop(): void {
     window.clearTimeout(retryTimer);
     panel.close();
+    previews.sync(); // the layer is off: this takes every tile down
     if (hovering) map.getCanvas().style.cursor = '';
     hovering = false;
     for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id);
