@@ -8,7 +8,7 @@ const MIN_ZOOM = 13;
 const MAX_TILES = 6;
 const MAX_VIDEOS = 3;
 /** Tile size and the gap to its marker (CSS px); camera-previews.css draws to the same numbers. */
-const W = 156, H = 112, GAP = 22;
+const W = 179, H = 129, GAP = 25;
 
 type Cam = { id: number; name: string; lat: number; lng: number; image?: string; video?: string };
 
