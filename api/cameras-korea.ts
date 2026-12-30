@@ -13,7 +13,7 @@
 // other cameras up. One city being down does not take the others with it, and a
 // city that stops answering keeps its last list while the function stays warm.
 
-import { CITIES, type CityList, type KoreaCamera as Camera } from './_korea-cities';
+import { CITIES, type CityList, type KoreaCamera as Camera } from './_korea-cities.js';
 
 const SEOUL_LIST = 'https://topis.seoul.go.kr/map/cctv/selectCctvList.do';
 const DAEGU_LIST = 'https://car.daegu.go.kr/map/ajax/getCCTVList/';
