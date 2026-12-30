@@ -1,10 +1,11 @@
-// Google Photorealistic 3D Tiles through Cesium ion, drawn by deck.gl, for New York City only.
+// Google Photorealistic 3D Tiles through Cesium ion, drawn by deck.gl, anywhere in the world.
 //
-// Nothing is requested until the 3D Buildings switch is on over New York. Each fresh load of the
+// Nothing is requested until the 3D Buildings switch is on at city zoom. Each fresh load of the
 // tileset counts against the ion allowance, so the layer is kept and only hidden afterwards.
 //
 // Needs VITE_CESIUM_ION_TOKEN. The token is visible to visitors: limit it to the site in ion.
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { groundHeight } from './city-3d-ground';
 import { make, setDeckLayers } from './deck-overlay';
 
 const TOKEN = (import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined)?.trim();
@@ -13,14 +14,17 @@ const ASSET = 2275207;
 /** Google's session lasts about three hours: after that the tileset is loaded afresh. */
 const SESSION_MS = 3 * 60 * 60 * 1000 - 5 * 60 * 1000;
 const LOAD_TIMEOUT_MS = 25_000;
-/**
- * Google's heights are above the WGS84 ellipsoid, and the map's ground is at sea level. In New York
- * the sea is about 33 m below the ellipsoid, so the tiles are raised by that much.
- */
-const LIFT_M = 33;
+/** Further than this from where the ground was last measured, it is measured again. */
+const AREA_KM = 25;
+/** New York's ground (m above the ellipsoid), used if the terrain cannot be read there. */
+const NEW_YORK_M = -33;
 
-export const inNewYork = ({ lng, lat }: { lng: number; lat: number }): boolean =>
-  lat > 40.49 && lat < 40.93 && lng > -74.27 && lng < -73.68;
+type Point = { lng: number; lat: number };
+
+const km = (a: Point, b: Point): number => {
+  const east = ((((a.lng - b.lng + 540) % 360) + 360) % 360) - 180;
+  return 111 * Math.hypot(east * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat);
+};
 
 export type PhotoState = 'off' | 'loading' | 'ready' | 'failed';
 
@@ -37,6 +41,13 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   /** The map layer the city was last drawn beneath. */
   let under: string | undefined;
   const beneath = () => (map.getLayer('cameras-icon') ? 'cameras-icon' : undefined);
+  /** Where the ground was measured, and how far tiles there are moved to meet the map. */
+  let area: Point | null = null;
+  let lift = 0;
+  /** Set while the ground is being measured: no tiles are fetched then, or they would sit wrong. */
+  let measuring: Point | null = null;
+  /** Whether this tileset has put any tile on the map yet. */
+  let drawn = false;
 
   const credit = document.createElement('div');
   credit.className = 'city-3d-credit';
@@ -58,6 +69,8 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     shown = false;
     source = null;
     tileset = null;
+    area = null;
+    measuring = null;
     credit.hidden = true;
     void setDeckLayers(map, 'city3d', []);
     changed();
@@ -70,7 +83,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     const city = make(Tile3DLayer as never, {
       id: `city-3d-${loadedAt}`,
       data: source.url,
-      visible,
+      visible: visible && !measuring,
       // Under the camera icons, or the tiles would cover them.
       beforeId: (under = beneath()),
       loadOptions: {
@@ -80,6 +93,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       },
       onTilesetLoad: (loaded: Tileset) => {
         tileset = loaded;
+        if (measuring) loaded.options.loadTiles = false;
         loaded.options.onTraversalComplete = tiles => {
           const names = new Set<string>();
           for (const tile of tiles)
@@ -93,9 +107,10 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
         };
       },
       onTileLoad: (tile: Tile) => {
-        if (tile.content?.cartographicOrigin) tile.content.cartographicOrigin.z += LIFT_M;
-        if (state === 'loading') {
-          window.clearTimeout(timer);
+        if (tile.content?.cartographicOrigin) tile.content.cartographicOrigin.z += lift;
+        drawn = true;
+        window.clearTimeout(timer);
+        if (state === 'loading' && !measuring) {
           state = 'ready';
           changed();
         }
@@ -124,6 +139,38 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     return { url: url.href, key };
   }
 
+  /** Measures the ground if the view has moved to another area. */
+  function measure(): void {
+    const { lng, lat } = map.getCenter();
+    const here = { lng, lat };
+    if (measuring ? km(measuring, here) < AREA_KM : area && km(area, here) < AREA_KM) return;
+    measuring = here;
+    state = 'loading';
+    if (tileset) tileset.options.loadTiles = false;
+    void draw(shown).catch(fail);
+    const newYork = km(here, { lng: -73.98, lat: 40.7 }) < AREA_KM;
+    groundHeight(TOKEN!, lng, lat, AbortSignal.timeout(LOAD_TIMEOUT_MS))
+      .catch(error => {
+        if (newYork) return NEW_YORK_M;
+        throw error;
+      })
+      .then(
+        height => {
+          if (measuring !== here) return; // the view has moved on
+          measuring = null;
+          area = here;
+          lift = -height;
+          if (tileset) tileset.options.loadTiles = shown;
+          if (drawn) state = 'ready';
+          void draw(shown).catch(fail);
+          changed();
+        },
+        error => {
+          if (measuring === here) fail(error);
+        },
+      );
+  }
+
   // The camera layers can arrive after the city, and come back after a change of look.
   map.on('idle', () => {
     if (shown && source && beneath() !== under) void draw(true).catch(fail);
@@ -137,12 +184,14 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     show(): void {
       if (!TOKEN || state === 'failed') return;
       const stale = loadedAt > 0 && Date.now() - loadedAt > SESSION_MS;
-      if (shown && !stale) return;
+      const wasShown = shown;
       shown = true;
+      measure();
+      if (wasShown && !stale) return;
       credit.hidden = false;
       writeCredit();
       if (source && !stale) {
-        if (tileset) tileset.options.loadTiles = true;
+        if (tileset) tileset.options.loadTiles = !measuring;
         void draw(true).catch(fail);
         return;
       }
@@ -150,6 +199,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       loadedAt = Date.now();
       source = null;
       tileset = null;
+      drawn = false;
       timer = window.setTimeout(() => {
         if (shown) fail('timed out');
       }, LOAD_TIMEOUT_MS);
@@ -173,6 +223,8 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       if (state === 'failed') {
         state = 'off';
         loadedAt = 0;
+        area = null;
+        measuring = null;
       }
     },
   };

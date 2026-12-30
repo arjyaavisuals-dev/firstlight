@@ -1,12 +1,12 @@
-// "3D Buildings" in the Data layers panel. In New York City: Google's photorealistic 3D tiles (see
-// city-3d-google.ts). Elsewhere, while those load, or if they cannot be had: real building footprints
+// "3D Buildings" in the Data layers panel: Google's photorealistic 3D tiles anywhere in the world (see
+// city-3d-google.ts). While those load, or if they cannot be had: real building footprints
 // and heights (OpenStreetMap, through OpenFreeMap) stood up over the satellite picture, with windows
 // on the walls, a roof of their own and a low sun.
 //
 // It steps aside while the plane 3D view is open, which has its own camera and terrain.
 import type { ExpressionSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import { FACADE_RATIO, facadeImages } from './city-3d-facades';
-import { inNewYork, photorealCity } from './city-3d-google';
+import { photorealCity } from './city-3d-google';
 import { plane3DIsFlat } from './plane-3d';
 
 const ID = 'city-3d';
@@ -73,18 +73,15 @@ export function addCity3D(map: MapLibreMap): void {
         if (on) status('Zoom in to a city');
         return;
       }
-      const newYork = inNewYork(map.getCenter());
-      if (newYork) photo.show();
-      else photo.hide();
-      if (newYork && photo.state() === 'ready') {
+      photo.show();
+      if (photo.state() === 'ready') {
         removeBuildings();
-        status('Google photorealistic · New York');
+        status('Google photorealistic');
         return;
       }
-      const note = !newYork
-        ? 'OpenStreetMap buildings'
-        : photo.state() === 'loading'
-          ? 'Loading photorealistic New York…'
+      const note =
+        photo.state() === 'loading'
+          ? 'Loading photorealistic tiles…'
           : photo.available
             ? 'Photorealistic unavailable · block buildings'
             : 'No Cesium token · block buildings';
