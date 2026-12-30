@@ -197,6 +197,7 @@ document.body.append(toggle);
 addProjectionToggle(map, buttons[buttons.length - 1]!.button);
 
 function markCurrent(): void {
+  map.getContainer().dataset.look = current; // map popups style themselves by it
   for (const { name, button } of buttons) button.setAttribute('aria-pressed', String(name === current));
   const label = document.createElement('span');
   label.textContent = 'View';

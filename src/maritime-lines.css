@@ -8,36 +8,36 @@
 .ml-popup .maplibregl-popup-tip { display: none !important; }
 .ml-popup .maplibregl-popup-close-button {
   z-index: 1;
-  top: 14px;
-  right: 14px;
-  width: 28px;
-  height: 28px;
+  top: 11px;
+  right: 11px;
+  width: 24px;
+  height: 24px;
   padding: 0 0 2px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.08);
   color: #f2f2f2;
-  font: 400 17px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 400 15px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 .ml-popup .maplibregl-popup-close-button:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
 
 .ml-card {
   position: relative;
   box-sizing: border-box;
-  width: min(300px, calc(100vw - 32px));
+  width: min(250px, calc(100vw - 32px));
   overflow: hidden;
-  padding: 18px 18px 16px;
+  padding: 13px 14px 14px;
   background: rgba(255, 255, 255, 0.01);
   background-blend-mode: luminosity;
   border: none;
-  border-radius: 22px;
+  border-radius: 18px;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   box-shadow: inset 0 -1px 1px rgba(255, 255, 255, 0.1), 0 10px 34px rgba(0, 0, 0, 0.25);
   /* The glass is nearly clear, so the text carries its own contrast over bright land. */
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
   color: #f5f5f5;
-  font: 400 12px/1.45 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 400 11px/1.4 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   animation: ml-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* The nav's gradient edge: bright at the top, gone by the lower half. */
@@ -56,25 +56,25 @@
 @keyframes ml-in { from { transform: translateY(6px) scale(0.97); } }
 
 .ml-card :where(h3, p, dl, dd) { margin: 0; }
-.ml-head { display: flex; align-items: center; min-height: 28px; padding-right: 40px; }
+.ml-head { display: flex; align-items: center; min-height: 20px; padding-right: 32px; }
 .ml-kind { font-weight: 500; color: rgba(255, 255, 255, 0.82); }
-.ml-title { margin-top: 10px !important; font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.ml-stat { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; margin-top: 14px !important; }
-.ml-value { font-size: 42px; font-weight: 300; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
-.ml-unit { font-size: 18px; font-weight: 300; color: rgba(255, 255, 255, 0.82); }
-.ml-caption { margin-left: auto; font-size: 11px; color: rgba(255, 255, 255, 0.78); }
-.ml-rows { margin-top: 14px !important; border-top: 1px solid rgba(255, 255, 255, 0.13); padding-top: 6px; }
-.ml-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 4px 0; }
+.ml-title { margin-top: 8px !important; font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.ml-stat { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; margin-top: 10px !important; }
+.ml-value { font-size: 31px; font-weight: 300; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.ml-unit { font-size: 14px; font-weight: 300; color: rgba(255, 255, 255, 0.82); }
+.ml-caption { margin-left: auto; font-size: 10px; color: rgba(255, 255, 255, 0.78); }
+.ml-rows { margin-top: 10px !important; border-top: 1px solid rgba(255, 255, 255, 0.13); padding-top: 5px; }
+.ml-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 2px 0; }
 .ml-rows dt { flex: none; color: rgba(255, 255, 255, 0.78); }
 .ml-rows dd { text-align: right; }
 .ml-link {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 12px;
-  padding: 10px 14px;
+  margin-top: 9px;
+  padding: 7px 11px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
+  border-radius: 11px;
   background: rgba(255, 255, 255, 0.08);
   color: inherit;
   font-weight: 500;
@@ -82,11 +82,20 @@
   transition: background 150ms, border-color 150ms;
 }
 .ml-link:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.32); }
-.ml-arrow { color: rgba(255, 255, 255, 0.82); font-size: 14px; }
+.ml-arrow { color: rgba(255, 255, 255, 0.82); font-size: 12px; }
+
+/* On the white map (main.ts sets data-look) the same glass carries black text and a dark edge. */
+[data-look='white'] .ml-card { color: #111; text-shadow: none; background: rgba(255, 255, 255, 0.45); box-shadow: inset 0 -1px 1px rgba(0, 0, 0, 0.06), 0 10px 34px rgba(0, 0, 0, 0.16); }
+[data-look='white'] .ml-card::before { background: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.1) 30%, rgba(0, 0, 0, 0.07)); }
+[data-look='white'] .ml-card :is(.ml-kind, .ml-unit, .ml-caption, .ml-arrow, dt) { color: rgba(0, 0, 0, 0.64); }
+[data-look='white'] .ml-rows { border-top-color: rgba(0, 0, 0, 0.14); }
+[data-look='white'] :is(.ml-link, .ml-popup .maplibregl-popup-close-button) { color: #111; border-color: rgba(0, 0, 0, 0.14); background: rgba(0, 0, 0, 0.05); }
+[data-look='white'] :is(.ml-link, .ml-popup .maplibregl-popup-close-button):hover { border-color: rgba(0, 0, 0, 0.28); background: rgba(0, 0, 0, 0.1); }
 
 @media (prefers-reduced-motion: reduce) {
   .ml-card { animation: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .ml-card { background: rgb(30, 30, 32); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  [data-look='white'] .ml-card { background: #fff; }
 }
