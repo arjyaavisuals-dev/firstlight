@@ -279,7 +279,9 @@ async function fetchMilitary(): Promise<number> {
 /** Moves an aircraft forward along its heading by the age of its last position. */
 function ageAircraft(ac: any, ts: number, now: number): any {
   const seen = typeof ac.seen_pos === 'number' ? ac.seen_pos : 0;
-  const dt = Math.min(MAX_EXTRAPOLATE_S, (now - ts) / 1000 + seen);
+  // A plane coming in to land must not be carried on past the runway.
+  const landing = typeof ac.alt_baro === 'number' && ac.alt_baro < 10_000 && ac.baro_rate < -300;
+  const dt = Math.min(landing ? 45 : MAX_EXTRAPOLATE_S, (now - ts) / 1000 + seen);
   const gs = ac.gs;
   if (dt < 2 || typeof gs !== 'number' || gs < 40 || typeof ac.track !== 'number' || ac.alt_baro === 'ground') return ac;
   const dist = gs * 0.514444 * dt;                      // metres
@@ -309,7 +311,9 @@ function classifyFlight(f: any) {
   const speedKnots = typeof f.gs === 'number' ? Math.round(f.gs * 10) / 10 : null;
   const heading = f.track || 0;
   const isHeli = HELI_TYPES.has(modelUpper) || f.category_os === 8;
-  const isGrounded = typeof altRaw === 'number' && altRaw < 100;
+  // The feeds send the word 'ground'. A very low number at taxi speed means the same.
+  const isGrounded = altRaw === 'ground' || (typeof altRaw === 'number' && altRaw < 100 && (speedKnots ?? 0) < 80);
+  const rate = typeof f.baro_rate === 'number' ? f.baro_rate : f.geom_rate;
 
   const isOsMilitary = f.category_os === 14;
   const isOsHighPerf = f.category_os === 7;
@@ -355,6 +359,7 @@ function classifyFlight(f: any) {
     aircraft_category: isHeli ? 'heli' : 'plane',
     category,
     grounded: isGrounded,
+    vertical_rate: typeof rate === 'number' ? rate : null,
     nac_p: f.nac_p,
     type: 'flight',
   };
@@ -362,18 +367,75 @@ function classifyFlight(f: any) {
 
 let cachedData: any = null;
 let lastFetchTime = 0;
-// Two minutes between sweeps keeps the load on the free feeds modest; the
+// A minute between sweeps keeps the load on the free feeds modest; the
 // positions are advanced to "now" on every response, so the map stays current.
-const CACHE_TTL = 120000;
+const CACHE_TTL = 60000;
 const SWEEP_BUDGET_MS = 46000; // 60 s limit minus a request in flight and classification
 let fetchPromise: Promise<any> | null = null;
 
-export async function GET() {
+// ── The area in view ─────────────────────────────────────────────────────────
+// One small request for where a viewer is zoomed in, so planes at an airport move every few seconds.
+const NEAR_DIST_NM = 80;
+const NEAR_TTL = 8000;
+const near = new Map<string, { at: number; data: Promise<any> }>();
+
+async function fetchNear(lat: number, lon: number) {
+  for (const [src, url] of [
+    [FI, `${ADSBFI_BASE}/lat/${lat}/lon/${lon}/dist/${NEAR_DIST_NM}`],
+    [LOL, `https://api.adsb.lol/v2/point/${lat}/${lon}/${NEAR_DIST_NM}`],
+  ] as const) {
+    // Shares the feed's one-a-second pace with the worldwide sweep.
+    const slot = Math.max(Date.now(), src.nextAt);
+    if (Date.now() < src.blockedUntil || slot - Date.now() > 3000) continue;
+    src.nextAt = slot + src.gapMs;
+    await sleep(slot - Date.now());
+    const raw = await fetchRegion({ ...src, url: () => url }, { lat, lon });
+    if (!raw?.length) continue;
+    ingest(raw);
+    const now = Date.now();
+    const out: Record<string, any[]> = { commercial: [], private: [], jet: [], military: [] };
+    for (const ac of raw) {
+      const rec = FLIGHTS.get((ac?.hex || '').toLowerCase().trim());
+      const flight = rec && classifyFlight(ageAircraft(rec.ac, rec.ts, now));
+      if (flight) out[flight.category]!.push(flight);
+    }
+    return {
+      commercial_flights: out.commercial,
+      private_flights: out.private,
+      private_jets: out.jet,
+      military_flights: out.military,
+      total: raw.length,
+      timestamp: new Date(now).toISOString(),
+    };
+  }
+  return null;
+}
+
+async function nearResponse(lat: number, lon: number) {
+  const key = `${lat},${lon}`;
+  const now = Date.now();
+  for (const [k, v] of near) if (now - v.at >= NEAR_TTL) near.delete(k);
+  let hit = near.get(key);
+  if (!hit) near.set(key, (hit = { at: now, data: fetchNear(lat, lon) }));
+  const data = await hit.data;
+  return Response.json(data ?? { total: 0 }, {
+    headers: { 'Cache-Control': data ? 'public, s-maxage=8' : 'no-store, max-age=0' },
+  });
+}
+
+export async function GET(request?: Request) {
+  const query = new URL(request?.url ?? '/', 'http://localhost').searchParams;
+  if (query.has('lat') || query.has('lon')) {
+    const lat = Number(query.get('lat') ?? NaN), lon = Number(query.get('lon') ?? NaN);
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return Response.json({ error: 'bad_position' }, { status: 400 });
+    return nearResponse(lat, lon);
+  }
+
   const now = Date.now();
 
   if (cachedData && now - lastFetchTime < CACHE_TTL) {
     return Response.json(cachedData, {
-      headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
+      headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=30' },
     });
   }
 
@@ -381,7 +443,7 @@ export async function GET() {
     try {
       const data = await fetchPromise;
       return Response.json(data, {
-        headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
+        headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=30' },
       });
     } catch {
       return Response.json({ error: 'Failed to fetch flight data' }, { status: 500 });
@@ -463,7 +525,7 @@ export async function GET() {
     fetchPromise = null;
     return Response.json(data, {
       headers: {
-        'Cache-Control': data.total < 100 ? 'no-store, max-age=0' : 'public, s-maxage=30, stale-while-revalidate=60',
+        'Cache-Control': data.total < 100 ? 'no-store, max-age=0' : 'public, s-maxage=15, stale-while-revalidate=30',
       },
     });
   } catch (error) {

@@ -7,6 +7,7 @@
 // out from the same positions the canvas is drawn from.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { haversineKm } from '../api/_route-math';
+import { carryS, groundPx, keepMs, liftOf, phaseOf, stepLift } from './ground-flight';
 import { createPlane3D, type Plane3D } from './plane-3d';
 import { createPlanePanel, type PlaneRoute, type PlaneView } from './plane-panel';
 
@@ -26,6 +27,8 @@ type Flight = {
   airline_code?: string;
   aircraft_category?: string;
   grounded?: boolean;
+  /** Feet per minute, positive climbing. */
+  vertical_rate?: number | null;
   /** When this position was true (ms since epoch). Set here, not by the feed. */
   at?: number;
 };
@@ -46,7 +49,12 @@ const SWITCHES = [
   { id: 'planes-military', name: 'Military planes', keys: ['military_flights'] },
 ];
 
-const REFRESH_MS = 120_000;
+const REFRESH_MS = 60_000;
+/** Zoomed in this far, the area in view is also asked for on its own, much more often. */
+const NEAR_ZOOM = 8;
+const NEAR_MS = 10_000;
+/** From this zoom every plane is drawn, so none is missing from an airport. */
+const ALL_ZOOM = 10;
 const RETRY_MS = 20_000;
 
 /** How often the planes are redrawn while the map is still. While it moves, they redraw with every map frame. */
@@ -55,8 +63,6 @@ const IDLE_FRAME_MS = 100;
 const FETCH_TIMEOUT_MS = 75_000;
 /** How long a plane takes to ease from where it was drawn to where new data puts it. */
 const EASE_MS = 8_000;
-/** A plane missing from new data stays this long: one response often covers only some regions. */
-const KEEP_MS = 360_000;
 /** A plane with no newer data stops after this long. */
 const MAX_AGE_S = 600;
 /** A correction bigger than this (degrees) is a bad fix or a long absence: don't slide across the map. */
@@ -95,6 +101,7 @@ function hash(id: string): number {
 /** Where a plane is `seconds` after its reported position, at its speed and heading. */
 function predict(f: Flight, seconds: number): [number, number] {
   const knots = f.speed_knots ?? 0;
+  seconds = Math.min(seconds, carryS(f));
   if (!(knots >= 40)) return [f.lng, f.lat];
   const degrees = (knots * 0.514444 * seconds) / 111_195;
   const heading = ((f.heading ?? 0) * Math.PI) / 180;
@@ -283,6 +290,7 @@ export function addPlanes(map: MapLibreMap): Plane3D {
     return [lng + o[0] * k, lat + o[1] * k];
   }
 
+  /** Also takes the partial answer for the area in view: planes it leaves out are kept. */
   function accept(data: Feed): void {
     const now = Date.now();
     const drawn = new Map<string, [number, number]>();
@@ -294,16 +302,21 @@ export function addPlanes(map: MapLibreMap): Plane3D {
     const known = new Map<string, number>();
     for (const { key } of LAYERS) for (const f of feed[key] ?? []) if (typeof f.speed_knots === 'number') known.set(idOf(f), f.speed_knots);
     const next: Feed = {};
+    // The worldwide answer may be older than what the area in view has already given.
+    const current = new Map<string, Flight>();
+    for (const { key } of LAYERS) for (const f of feed[key] ?? []) current.set(idOf(f), f);
     const seen = new Set<string>();
     for (const { key } of LAYERS) {
       const fresh = Array.isArray(data[key]) ? data[key]! : [];
       next[key] = fresh.filter(hasPosition).map(f => {
         seen.add(idOf(f));
+        const have = current.get(idOf(f));
+        if (have && (have.at ?? 0) > at) return have;
         return { ...f, at, speed_knots: f.speed_knots ?? known.get(idOf(f)) };
       });
     }
     for (const { key } of LAYERS) {
-      const kept = (feed[key] ?? []).filter(f => !seen.has(idOf(f)) && now - (f.at ?? 0) < KEEP_MS);
+      const kept = (feed[key] ?? []).filter(f => !seen.has(idOf(f)) && now - (f.at ?? 0) < keepMs(f));
       next[key]!.push(...kept);
     }
     feed = next;
@@ -333,6 +346,25 @@ export function addPlanes(map: MapLibreMap): Plane3D {
 
   const art = new Map(LAYERS.map(({ id, color }) => [id, (ART[id] ?? (() => icon(color)))()]));
   const box = corners();
+  /** Each plane's silhouette, for the shadow it leaves behind as it lifts off. */
+  const shade = new Map([...art].map(([id, image]) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = image.width;
+    const g = c.getContext('2d')!;
+    g.drawImage(image, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, c.width, c.height);
+    return [id, c];
+  }));
+  /** How far off the ground each plane is drawn, eased toward what its data says. */
+  const lifts = new Map<string, { v: number; t: number }>();
+  function lift(f: Flight, now: number): number {
+    const id = idOf(f), to = liftOf(f), was = lifts.get(id);
+    const v = was ? stepLift(was.v, to, (now - was.t) / 1000) : to;
+    lifts.set(id, { v, t: now });
+    return v;
+  }
   let drawnAt = 0;
 
   /**
@@ -386,9 +418,9 @@ export function addPlanes(map: MapLibreMap): Plane3D {
       const image = art.get(id)!;
       const framed = id in ART;
       const scale = framed ? scaleAt(zoom, 0.42, 0.75) : scaleAt(zoom, 0.4, 0.7);
-      const size = (ART_PX[id] ?? 24) * scale;
+      const airPx = (ART_PX[id] ?? 24) * scale;
       for (const f of feed[key] ?? []) {
-        if (hash(idOf(f)) % every !== 0) continue;
+        if (zoom < ALL_ZOOM && hash(idOf(f)) % every !== 0) continue;
         const [lng, lat] = position(f, now);
         if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
         const p = map.project([lng, lat]);
@@ -397,8 +429,12 @@ export function addPlanes(map: MapLibreMap): Plane3D {
         if (!onFront(lng, lat, p)) continue;
 
         ctx.setTransform(ratio, 0, 0, ratio, p.x * ratio, p.y * ratio);
-        if (framed) {
-          ctx.globalAlpha = Math.min(1, 0.6 + (0.4 * Math.max(0, zoom - 1)) / 3);
+        const up = lift(f, now);
+        const low = groundPx(zoom, lat, airPx);
+        const size = low + (airPx - low) * up;
+        // The corner frame belongs to planes in the air: around a parked one it would cover the apron.
+        if (framed && up > 0) {
+          ctx.globalAlpha = up * Math.min(1, 0.6 + (0.4 * Math.max(0, zoom - 1)) / 3);
           const b = 48 * scale;
           ctx.drawImage(box, -b / 2, -b / 2, b, b);
         }
@@ -408,7 +444,17 @@ export function addPlanes(map: MapLibreMap): Plane3D {
           lng + (0.01 * Math.sin(h)) / Math.max(0.05, Math.cos((lat * Math.PI) / 180)),
           lat + 0.01 * Math.cos(h),
         ]);
-        ctx.rotate(Math.atan2(ahead.x - p.x, p.y - ahead.y));
+        const turn = Math.atan2(ahead.x - p.x, p.y - ahead.y);
+        // Between ground and air the shadow draws away from the plane (takeoff) or closes in (landing).
+        if (up > 0 && up < 1) {
+          ctx.save();
+          ctx.translate(14 * up, 18 * up);
+          ctx.rotate(turn);
+          ctx.globalAlpha = 0.45 * (1 - up);
+          ctx.drawImage(shade.get(id)!, -low / 2, -low / 2, low, low);
+          ctx.restore();
+        }
+        ctx.rotate(turn);
         ctx.globalAlpha = framed ? 1 : 0.85;
         ctx.drawImage(image, -size / 2, -size / 2, size, size);
       }
@@ -440,6 +486,18 @@ export function addPlanes(map: MapLibreMap): Plane3D {
           ctx.stroke();
         }
         ctx.shadowColor = 'transparent';
+        const phase = phaseOf(hit.f);
+        if (phase !== 'cruise') {
+          const word = phase === 'ground' ? 'On ground' : phase === 'takeoff' ? 'Taking off' : 'Landing';
+          ctx.setTransform(ratio, 0, 0, ratio, p.x * ratio, p.y * ratio);
+          ctx.font = "600 11px 'Inter', sans-serif";
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+          ctx.strokeText(word, 0, r + 22);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(word, 0, r + 22);
+        }
       }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -456,7 +514,7 @@ export function addPlanes(map: MapLibreMap): Plane3D {
     for (const { key, every } of LAYERS) {
       if (hidden.has(key)) continue;
       for (const f of feed[key] ?? []) {
-        if (hash(idOf(f)) % every !== 0) continue;
+        if (map.getZoom() < ALL_ZOOM && hash(idOf(f)) % every !== 0) continue;
         const [lng, lat] = position(f, now);
         if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
         const p = map.project([lng, lat]);
@@ -673,6 +731,31 @@ export function addPlanes(map: MapLibreMap): Plane3D {
     // Always schedule the next refresh, so one bad answer can never end the updates.
     if (anyOn() && !document.hidden) timer = window.setTimeout(() => void load(), delay);
   }
+
+  /** The airport or city in view, refreshed far more often than the whole world. */
+  let nearBusy = false;
+  async function loadNear(): Promise<void> {
+    if (nearBusy || !anyOn() || document.hidden || map.getZoom() < NEAR_ZOOM) return;
+    nearBusy = true;
+    try {
+      const { lat, lng } = map.getCenter().wrap();
+      // Rounded to a quarter degree, so viewers of one place share a cached answer.
+      const q = (n: number) => (Math.round(n * 4) / 4).toFixed(2);
+      const res = await fetch(`/api/flights?lat=${q(lat)}&lon=${q(lng)}`, { signal: AbortSignal.timeout(NEAR_MS) });
+      if (res.ok) {
+        const data = (await res.json()) as Feed;
+        if (data.total) accept(data);
+      }
+    } catch (e) {
+      console.warn('[planes] area refresh', e);
+    } finally {
+      nearBusy = false;
+    }
+  }
+  window.setInterval(() => void loadNear(), NEAR_MS);
+  map.on('moveend', () => {
+    if (!tracking) void loadNear();
+  });
 
   for (const { id, name, keys } of SWITCHES) {
     const button = document.createElement('button');
