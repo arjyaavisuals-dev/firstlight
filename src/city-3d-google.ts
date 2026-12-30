@@ -18,6 +18,8 @@ const LOAD_TIMEOUT_MS = 25_000;
 const AREA_KM = 25;
 /** New York's ground (m above the ellipsoid), used if the terrain cannot be read there. */
 const NEW_YORK_M = -33;
+/** Where the tiles come from: connected to early, to save time on the first load. */
+const HOSTS = ['https://api.cesium.com', 'https://assets.ion.cesium.com', 'https://tile.googleapis.com'];
 
 type Point = { lng: number; lat: number };
 
@@ -29,7 +31,23 @@ const km = (a: Point, b: Point): number => {
 export type PhotoState = 'off' | 'loading' | 'ready' | 'failed';
 
 type Tile = { content?: { cartographicOrigin?: { z: number }; gltf?: { asset?: { copyright?: string } } } };
-type Tileset = { options: { loadTiles?: boolean; onTraversalComplete?: (tiles: Tile[]) => Tile[] } };
+type Tileset = {
+  options: { loadTiles?: boolean; onTraversalComplete?: (tiles: Tile[]) => Tile[] };
+  selectTiles(viewports: unknown[] | null): Promise<number>;
+};
+
+let connected = false;
+function preconnect(): void {
+  if (connected) return;
+  connected = true;
+  for (const href of HOSTS) {
+    const link = document.createElement('link');
+    link.rel = 'preconnect';
+    link.href = href;
+    link.crossOrigin = 'anonymous';
+    document.head.append(link);
+  }
+}
 
 export function photorealCity(map: MapLibreMap, changed: () => void) {
   let state: PhotoState = 'off';
@@ -48,6 +66,10 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   let measuring: Point | null = null;
   /** Whether this tileset has put any tile on the map yet. */
   let drawn = false;
+  /** The views deck.gl last drew the city in. */
+  const views = new Map<string, unknown>();
+  /** Tile3DLayer, extended to remember those views. */
+  let CityLayer: unknown = null;
 
   const credit = document.createElement('div');
   credit.className = 'city-3d-credit';
@@ -76,11 +98,31 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     changed();
   }
 
+  /**
+   * deck.gl only looks for tiles when the camera moves. After a pause (measuring the ground, or the
+   * city being hidden) a still map would never ask for them, so they are asked for here.
+   */
+  function wake(): void {
+    if (!shown || measuring || !tileset) return;
+    tileset.options.loadTiles = true;
+    void tileset.selectTiles(views.size ? [...views.values()] : null).catch(fail);
+    map.triggerRepaint();
+  }
+
   async function draw(visible: boolean): Promise<void> {
     if (!source) return;
     const { Tile3DLayer } = await import('@deck.gl/geo-layers');
     if (!source) return;
-    const city = make(Tile3DLayer as never, {
+    CityLayer ??= class extends (Tile3DLayer as any) {
+      static layerName = 'CityTile3DLayer';
+      activateViewport(viewport: { id: string }): void {
+        views.set(viewport.id, viewport);
+        super.activateViewport(viewport);
+      }
+    };
+    // Less detail on small screens, to keep phones smooth.
+    const small = window.innerWidth < 900;
+    const city = make(CityLayer as never, {
       id: `city-3d-${loadedAt}`,
       data: source.url,
       visible: visible && !measuring,
@@ -88,8 +130,11 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       beforeId: (under = beneath()),
       loadOptions: {
         core: { fetch: { headers: { 'X-GOOG-API-KEY': source.key } } },
-        // Less detail on small screens, to keep phones smooth.
-        tileset: { maximumScreenSpaceError: window.innerWidth < 900 ? 28 : 18 },
+        tileset: {
+          maximumScreenSpaceError: small ? 32 : 20,
+          // In MB. The default (32) drops tiles that are soon needed again.
+          maximumMemoryUsage: small ? 128 : 384,
+        },
       },
       onTilesetLoad: (loaded: Tileset) => {
         tileset = loaded;
@@ -105,6 +150,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
           }
           return tiles;
         };
+        wake();
       },
       onTileLoad: (tile: Tile) => {
         if (tile.content?.cartographicOrigin) tile.content.cartographicOrigin.z += lift;
@@ -122,6 +168,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       _subLayerProps: { scenegraph: { _lighting: 'flat' } },
     });
     await setDeckLayers(map, 'city3d', [city]);
+    if (visible) wake();
   }
 
   /** Asks ion where the tiles are and with which key. */
@@ -186,6 +233,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       const stale = loadedAt > 0 && Date.now() - loadedAt > SESSION_MS;
       const wasShown = shown;
       shown = true;
+      preconnect();
       measure();
       if (wasShown && !stale) return;
       credit.hidden = false;
@@ -203,6 +251,8 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       timer = window.setTimeout(() => {
         if (shown) fail('timed out');
       }, LOAD_TIMEOUT_MS);
+      // Fetched while ion answers, not after. A failure shows up again in draw().
+      void import('@deck.gl/geo-layers').catch(() => {});
       endpoint().then(found => {
         source = found;
         return draw(shown);

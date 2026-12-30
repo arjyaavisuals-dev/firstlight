@@ -6,6 +6,11 @@
 const ION = 'https://api.cesium.com/v1/assets/1/endpoint';
 /** A terrain tile about 10 km across: a city's lowest ground, so little of it sinks under the map. */
 export const LEVEL = 11;
+/** How long the terrain address and its access token are reused. */
+const SESSION_MS = 30 * 60 * 1000;
+
+type Session = { token: string; at: number; url: string; auth: Record<string, string>; version: string };
+let session: Session | null = null;
 
 /** The terrain tile holding a point (Cesium's geographic scheme, rows counted from the south). */
 export function terrainTile(lng: number, lat: number, level = LEVEL): { x: number; y: number } {
@@ -31,17 +36,28 @@ export async function groundHeight(token: string, lng: number, lat: number, sign
     if (!res.ok) throw new Error(`terrain ${res.status}`);
     return res;
   };
-  const { url, accessToken } = (await (await ask(`${ION}?access_token=${encodeURIComponent(token)}`)).json()) as {
-    url?: string;
-    accessToken?: string;
+  // Two requests that are the same for every city, so they are made once and reused.
+  const open = async (): Promise<Session> => {
+    const { url, accessToken } = (await (await ask(`${ION}?access_token=${encodeURIComponent(token)}`)).json()) as {
+      url?: string;
+      accessToken?: string;
+    };
+    if (!url || !accessToken) throw new Error('ion gave no terrain');
+    const auth = { Authorization: `Bearer ${accessToken}` };
+    const layer = (await (await ask(`${url}layer.json`, auth)).json()) as { version?: string };
+    return { token, at: Date.now(), url, auth, version: layer.version ?? '1.2.0' };
   };
-  if (!url || !accessToken) throw new Error('ion gave no terrain');
-  const auth = { Authorization: `Bearer ${accessToken}` };
-  const layer = (await (await ask(`${url}layer.json`, auth)).json()) as { version?: string };
+  if (!session || session.token !== token || Date.now() - session.at > SESSION_MS) session = await open();
+  const { url, auth, version } = session;
   const { x, y } = terrainTile(lng, lat);
-  const tile = await ask(`${url}${LEVEL}/${x}/${y}.terrain?v=${layer.version ?? '1.2.0'}`, {
-    ...auth,
-    Accept: 'application/vnd.quantized-mesh,application/octet-stream;q=0.9',
-  });
-  return lowestHeight(await tile.arrayBuffer());
+  try {
+    const tile = await ask(`${url}${LEVEL}/${x}/${y}.terrain?v=${version}`, {
+      ...auth,
+      Accept: 'application/vnd.quantized-mesh,application/octet-stream;q=0.9',
+    });
+    return lowestHeight(await tile.arrayBuffer());
+  } catch (error) {
+    session = null; // the access may have run out: ask again next time
+    throw error;
+  }
 }
