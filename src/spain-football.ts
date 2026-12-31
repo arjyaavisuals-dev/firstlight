@@ -86,20 +86,44 @@ export function addSpainFootball(map: MapLibreMap): void {
       el.textContent = text;
       box.append(el);
     };
-    const crest = crests.get(c.code);
-    if (crest) {
-      const image = box.appendChild(document.createElement('img'));
-      image.className = 'stadium-popup-crest';
-      image.alt = `${c.name} crest`;
-      image.addEventListener('error', () => image.remove());
-      image.src = crest;
-    }
     line(c.name, 'strong');
     line(c.stadium);
     const own = matchesOf(c);
     const live = own.find(isLive);
     const next = nextOf(own);
     const done = own.filter(m => m.status === 'FINISHED').pop();
+    // The top of the card: the club's crest against the opponent's, and below it the match's date and time.
+    const match = live ?? next;
+    const crest = crests.get(c.code);
+    const rival = match ? (atHome(c, match) ? match.awayCrest : match.homeCrest) : '';
+    const top = document.createElement('div');
+    const picture = (address: string, name: string, onError: () => void) => {
+      const image = top.appendChild(document.createElement('img'));
+      image.className = 'stadium-popup-crest';
+      image.alt = `${name} crest`;
+      image.addEventListener('error', onError);
+      image.src = address;
+      return image;
+    };
+    if (crest) {
+      top.className = 'stadium-popup-teams';
+      const mine = picture(crest, c.name, () => mine.remove());
+      if (match && rival.startsWith('https://')) {
+        const versus = top.appendChild(document.createElement('span'));
+        versus.textContent = 'vs';
+        const theirs = picture(rival, atHome(c, match) ? match.away : match.home, () => {
+          versus.remove();
+          theirs.remove();
+        });
+      }
+      box.prepend(top);
+      if (match) {
+        const date = document.createElement('div');
+        date.className = 'stadium-popup-when';
+        date.textContent = when(match.utc);
+        top.after(date);
+      }
+    }
     if (live) {
       line(`${live.status === 'PAUSED' ? 'HALF-TIME' : 'LIVE'} \u00b7 ${score(live)}`);
       line(`${live.competition} \u00b7 score may be delayed`);
@@ -107,11 +131,11 @@ export function addSpainFootball(map: MapLibreMap): void {
       if (done) line(`Full time \u00b7 ${score(done)}`);
       if (next) {
         line(`Next: ${atHome(c, next) ? `${next.away} (home)` : `${next.home} (away)`}`);
-        line(when(next.utc));
+        if (!crest) line(when(next.utc));
         line(`${countdown(next.utc)} \u00b7 ${next.competition}`);
       } else line(problem || 'No match scheduled yet');
     }
-    if (matches.length) line(`Football data provided by the Football-Data.org API.${crest ? ' The crest is a trademark of the club.' : ''}`, 'small');
+    if (matches.length) line(`Football data provided by the Football-Data.org API.${crest ? ' Crests are trademarks of the clubs.' : ''}`, 'small');
     return box;
   }
 
