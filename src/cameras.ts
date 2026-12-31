@@ -562,10 +562,11 @@ export function addCameras(map: MapLibreMap): void {
   let loading = false;
   let retryTimer = 0;
   let cameras: Camera[] = [];
-  /** The US, Korean and Polish lists come from separate functions, so a slow one does not hold up the other. */
+  /** The US, Korean, Spanish and Polish lists come from separate functions, so a slow one does not hold up the other. */
   const LISTS: { url: string; cameras: Camera[]; local?: () => Promise<Camera[]> }[] = [
     { url: '/api/cameras', cameras: [] },
     { url: '/api/cameras-korea', cameras: [] },
+    { url: '/api/cameras-spain', cameras: [] },
     { url: 'poland', cameras: [], local: polandCameras },
   ];
   let selected = -1;
@@ -617,7 +618,7 @@ export function addCameras(map: MapLibreMap): void {
       map.addSource(SOURCE, {
         type: 'geojson',
         data,
-        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>, <a href="https://cwwp2.dot.ca.gov" target="_blank" rel="noopener">Caltrans</a>, <a href="https://webcams.nyctmc.org" target="_blank" rel="noopener">NYC DOT</a>, <a href="https://topis.seoul.go.kr" target="_blank" rel="noopener">Seoul TOPIS</a>, <a href="https://car.daegu.go.kr" target="_blank" rel="noopener">Daegu</a>, <a href="https://its.busan.go.kr" target="_blank" rel="noopener">Busan</a>, <a href="https://smart.sejong.go.kr" target="_blank" rel="noopener">Sejong</a>, <a href="https://its.ansan.go.kr" target="_blank" rel="noopener">Ansan</a>, <a href="https://its.asan.go.kr" target="_blank" rel="noopener">Asan</a>, <a href="https://its.chungju.go.kr" target="_blank" rel="noopener">Chungju</a>, <a href="https://its.geoje.go.kr" target="_blank" rel="noopener">Geoje</a>, <a href="https://its.yeosu.go.kr" target="_blank" rel="noopener">Yeosu</a>, <a href="https://its.jecheon.go.kr" target="_blank" rel="noopener">Jecheon</a>, <a href="https://nadmorski24.pl" target="_blank" rel="noopener">nadmorski24.pl</a>',
+        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>, <a href="https://cwwp2.dot.ca.gov" target="_blank" rel="noopener">Caltrans</a>, <a href="https://webcams.nyctmc.org" target="_blank" rel="noopener">NYC DOT</a>, <a href="https://topis.seoul.go.kr" target="_blank" rel="noopener">Seoul TOPIS</a>, <a href="https://car.daegu.go.kr" target="_blank" rel="noopener">Daegu</a>, <a href="https://its.busan.go.kr" target="_blank" rel="noopener">Busan</a>, <a href="https://smart.sejong.go.kr" target="_blank" rel="noopener">Sejong</a>, <a href="https://its.ansan.go.kr" target="_blank" rel="noopener">Ansan</a>, <a href="https://its.asan.go.kr" target="_blank" rel="noopener">Asan</a>, <a href="https://its.chungju.go.kr" target="_blank" rel="noopener">Chungju</a>, <a href="https://its.geoje.go.kr" target="_blank" rel="noopener">Geoje</a>, <a href="https://its.yeosu.go.kr" target="_blank" rel="noopener">Yeosu</a>, <a href="https://its.jecheon.go.kr" target="_blank" rel="noopener">Jecheon</a>, <a href="https://nadmorski24.pl" target="_blank" rel="noopener">nadmorski24.pl</a>, <a href="https://www.dgt.es" target="_blank" rel="noopener">DGT</a>, <a href="https://informo.madrid.es" target="_blank" rel="noopener">Ayuntamiento de Madrid</a>, <a href="https://www.bizkaimove.eus" target="_blank" rel="noopener">Bizkaimove</a> (Open Data Euskadi, CC BY 4.0), <a href="https://www.skylinewebcams.com" target="_blank" rel="noopener">SkylineWebcams</a>',
       });
     // A new look drops the style's images along with its layers.
     for (const [id, image] of iconImages()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: ICON_RATIO });

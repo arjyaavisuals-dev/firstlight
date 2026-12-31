@@ -33,7 +33,7 @@
       "maxDuration": 30
     },
     "api/camera.ts": {
-      "maxDuration": 15
+      "maxDuration": 30
     }
   },
   "headers": [
@@ -106,6 +106,10 @@
     {
       "source": "/api/muni",
       "destination": "/api/explore?layer=muni"
+    },
+    {
+      "source": "/api/cameras-spain",
+      "destination": "/api/camera?kind=spain"
     },
     {
       "source": "/api/camera-image",

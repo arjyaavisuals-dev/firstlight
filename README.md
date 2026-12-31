@@ -214,6 +214,9 @@ working stream shows its snapshot instead. The camera list comes through
 `api/cameras.ts`, a Vercel function, so like the planes the layer appears on the
 Vercel deployment or under `vercel dev`, not under plain `npm run dev`.
 
+In Spain the layer shows DGT's national road cameras, Madrid city's own, Bizkaia's (Open Data Euskadi, CC BY 4.0) and
+a hand-picked set of webcams, ported from Aegis Martin (`api/_cameras-spain.ts`, served through `api/camera.ts`).
+
 Seoul's list names every camera but not its stream, which the city's map looks up
 when a camera is opened. `api/camera-stream.ts` does the same: it finds the
 stream, checks it is on the city's or the police's servers, and redirects the
