@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { createFilterEngine } from './filters/engine';
 import { mountControlBar } from './control-bar';
+import { mountSettings } from './settings';
 import { addLoadingScreen, addVoice } from './loading';
 import { addHud } from './hud';
 import { addHumidity } from './humidity';
@@ -36,6 +37,7 @@ import { addImagery } from './imagery';
 import { addTemperature } from './temperature';
 import { addWeather } from './weather/weather';
 import { addSpain } from './spain';
+import { addSpainFootball } from './spain-football';
 import { addWind } from './wind';
 import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
 import { LOOK_ICONS } from './look-icons';
@@ -89,6 +91,8 @@ addVoice(filters);
 // The control bar at the bottom (Location, voice, Visual Presets). It switches the filters for now.
 // The old filter pill (src/filter-pill.ts, src/pill.css) is no longer mounted but is kept.
 mountControlBar(map, filters);
+// The settings button beside Visual Presets, for the viewer's own API keys.
+mountSettings();
 // The top right corner: LIVE tally, UTC clock and the ISS orbit line.
 addHudCorner();
 // Before the layers, so the HUD sees their first requests.
@@ -119,6 +123,8 @@ addCape(map);
 addWeather(map);
 // Spain's trains and road incidents, with their own panel on the right while the map is on Spain.
 addSpain(map);
+// La Liga stadiums with the next match and live score, over Spain.
+addSpainFootball(map);
 addBases(map);
 addFuds(map);
 addIss(map);

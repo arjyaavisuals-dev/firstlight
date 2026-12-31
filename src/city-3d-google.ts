@@ -3,13 +3,15 @@
 // Nothing is requested until the 3D Buildings switch is on at city zoom. Each fresh load of the
 // tileset counts against the ion allowance, so the layer is kept and only hidden afterwards.
 //
-// Needs VITE_CESIUM_ION_TOKEN. The token is visible to visitors: limit it to the site in ion.
+// Needs a Cesium ion token: the viewer's own from the settings card, or else VITE_CESIUM_ION_TOKEN.
+// The latter is visible to visitors: limit it to the site in ion.
 // Outside the cities in KNOWN_GROUND it also needs access to Cesium World Terrain (asset 1).
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { groundHeight } from './city-3d-ground';
 import { make, setDeckLayers } from './deck-overlay';
+import { userKey } from './user-keys';
 
-const TOKEN = (import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined)?.trim();
+const TOKEN = userKey('cesium') || (import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined)?.trim();
 /** Google Photorealistic 3D Tiles in Cesium ion's asset depot. */
 const ASSET = 2275207;
 /** Google's session lasts about three hours: after that the tileset is loaded afresh. */
