@@ -1,0 +1,88 @@
+/* The settings button beside Visual Presets, and its card. Same colours as control-bar.css. */
+#hud-bar .settings-btn {
+  position: absolute;
+  top: 80px;
+  left: 1038px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border: none;
+  background: #4ea4be;
+  color: #a6f2ff;
+  cursor: pointer;
+  pointer-events: auto;
+  clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%);
+}
+#hud-bar .settings-btn::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: #152a36;
+  clip-path: inherit;
+}
+#hud-bar .settings-btn svg {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  transition: transform 0.3s ease;
+}
+#hud-bar .settings-btn:hover svg { transform: rotate(45deg); }
+#hud-bar .settings-btn:hover,
+#hud-bar .settings-btn:focus-visible { background: #bff6ff; }
+
+/* On a phone there is no room beside the bar: the button sits above the right wing, and larger. */
+@media (max-width: 767px) {
+  #hud-bar .settings-btn {
+    top: -48px;
+    left: 940px;
+    width: 88px;
+    height: 88px;
+  }
+  #hud-bar .settings-btn svg { width: 50px; height: 50px; }
+}
+
+#settings-card {
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 18px 20px 20px;
+  border: 1px solid rgba(88, 213, 232, 0.55);
+  border-radius: 6px;
+  background: rgba(14, 30, 40, 0.96);
+  box-shadow: 0 0 30px rgba(88, 213, 232, 0.22);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #c8ecf4;
+}
+#settings-card::backdrop { background: rgba(2, 2, 10, 0.6); }
+#settings-card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+#settings-card h2 { margin: 0; font-family: 'Rajdhani', sans-serif; font-size: 18px; letter-spacing: 2px; }
+#settings-card label { display: block; margin: 12px 0 6px; letter-spacing: 1.4px; color: #84b4c4; }
+#settings-card .key-row { display: flex; gap: 6px; }
+#settings-card input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(78, 164, 190, 0.45);
+  border-radius: 4px;
+  background: #0b141a;
+  color: #e6f4f8;
+  font: inherit;
+  font-size: 16px;
+}
+#settings-card button {
+  border: 1px solid rgba(88, 213, 232, 0.45);
+  border-radius: 4px;
+  background: transparent;
+  color: #a6f2ff;
+  font: inherit;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+#settings-card p { margin: 6px 0 0; color: #8eb2c2; line-height: 1.5; }
+#settings-card a { color: #58d5e8; }
+#settings-card .note { margin-top: 14px; }
+#settings-card .error { color: #ff8a8a; }
+#settings-card .save { width: 100%; margin-top: 14px; padding: 10px; background: rgba(88, 213, 232, 0.18); letter-spacing: 1.6px; }

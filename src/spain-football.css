@@ -1,0 +1,42 @@
+/* La Liga stadium markers (src/spain-football.ts). */
+.stadium-marker {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.stadium-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  font: 700 10px/1 'Rajdhani', sans-serif;
+}
+.stadium-pill {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 8px;
+  border: 1px solid rgba(88, 213, 232, 0.6);
+  border-radius: 4px;
+  background: rgba(14, 30, 40, 0.94);
+  color: #e6f4f8;
+  font: 600 11px/1.2 'JetBrains Mono', monospace;
+  white-space: nowrap;
+}
+.stadium-pill:empty { display: none; }
+.stadium-marker[data-state='live'] { z-index: 2; }
+.stadium-marker[data-state='live'] .stadium-pill { border-color: #ff4d4d; }
+.stadium-marker[data-state='live'] .stadium-badge { animation: stadium-pulse 1.6s ease-out infinite; }
+@keyframes stadium-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.8); }
+  100% { box-shadow: 0 0 0 12px rgba(255, 77, 77, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stadium-marker[data-state='live'] .stadium-badge { animation: none; }
+}

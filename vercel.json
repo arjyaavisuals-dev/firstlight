@@ -112,6 +112,10 @@
       "destination": "/api/explore?layer=spain-roads"
     },
     {
+      "source": "/api/spain-football",
+      "destination": "/api/explore?layer=spain-football"
+    },
+    {
       "source": "/api/muni",
       "destination": "/api/explore?layer=muni"
     },
