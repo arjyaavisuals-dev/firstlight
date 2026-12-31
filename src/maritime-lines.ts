@@ -124,7 +124,7 @@ export function addMaritimeLines(map: MapLibreMap): void {
     if (!list) return;
     const row = document.createElement('div');
     row.className = 'data-toggle-row';
-    row.innerHTML = '<div class="data-toggle-top"><div class="data-toggle-left"><span class="data-name">Maritime Lines</span></div><div class="data-toggle-right"></div></div><div class="data-toggle-meta"></div>';
+    row.innerHTML = '<div class="data-toggle-top"><div class="data-toggle-left"><span class="data-icon" aria-hidden="true">🌐</span><span class="data-name">Maritime Lines</span></div><div class="data-toggle-right"></div></div><div class="data-toggle-meta"></div>';
     row.querySelector('.data-toggle-right')!.append(button);
     meta = row.querySelector<HTMLElement>('.data-toggle-meta');
     list.append(row);

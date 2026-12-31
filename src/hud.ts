@@ -69,55 +69,28 @@ const KINDS: Record<PlaneKey, readonly (readonly [string, string, string])[]> = 
   'planes-private': [['private_flights', 'Private', '#ffd700'], ['private_jets', 'Jet', '#ff9500']],
   'planes-military': [['military_flights', 'Military', '#f97316']],
 };
-const PLANE_ICON = '<path d="M12 2l1.5 2v5l8 5v2l-8-2.5V19l2.5 2v1L12 21l-4 1v-1l2.5-2v-5.500L2.500 16v-2l8-5V4z"/>';
 const ICONS: Record<Key, string> = {
-  planes: PLANE_ICON,
-  'planes-private': PLANE_ICON,
-  'planes-military': PLANE_ICON,
-  wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7" fill="none" stroke="currentColor" stroke-width="1.6"/>',
-  temperature:
-    '<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-  // Two isobars round a centre.
-  pressure:
-    '<path d="M3 12a9 7 0 1 0 18 0a9 7 0 1 0-18 0M8 12a4 3 0 1 0 8 0a4 3 0 1 0-8 0" fill="none" stroke="currentColor" stroke-width="1.6"/>',
-  // A sweep on a radar screen.
-  radar:
-    '<path d="M12 3a9 9 0 1 0 9 9M12 7.5a4.500 4.500 0 1 0 4.500 4.500M12 12l6.500-6.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-  // A water drop.
-  humidity:
-    '<path d="M12 3c3.500 4.500 6 7.600 6 11a6 6 0 0 1-12 0c0-3.400 2.500-6.500 6-11z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
-  // A sun.
-  solar:
-    '<path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-  // A lightning bolt.
-  cape:
-    '<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
-  clouds: '<path d="M7 18a4.500 4.500 0 0 1-.5-9 6 6 0 0 1 11.3 1.5A3.800 3.800 0 0 1 17 18z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
-  rain: '<path d="M7 15a4 4 0 0 1-.5-8 6 6 0 0 1 11.3 1.5A3.300 3.300 0 0 1 17 15zM8 18l-1 3M12.500 18l-1 3M17 18l-1 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
-  // A shield with a star.
-  bases:
-    '<path d="M12 2.8l7 2.6v5.6c0 4.4-2.9 8.2-7 9.8-4.1-1.6-7-5.4-7-9.8V5.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 8.2l1.2 2.5 2.7.4-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.4z" fill="currentColor"/>',
-  cameras:
-    '<path d="M3 7h12v10H3zM15 10.5l6-3v9l-6-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7" cy="11" r="1.4" fill="currentColor"/>',
-  // A dashed property line around a warning mark.
-  iss: '<path d="M10 9l2-2 2 2-2 2zM3 12l5-3 1 1-5 3zM20 12l-5-3-1 1 5 3zM8 16l1 1-4 2zM16 16l-1 1 4 2z"/><circle cx="12" cy="15" r="1.6"/>',
-  // A satellite and its two panels.
-  satellites:
-    '<path d="M9.5 9.5l5 5M14.5 9.5l-5 5M3 7l4-4 4 4-4 4zM13 17l4-4 4 4-4 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
-  // A framed picture of the ground.
-  imagery:
-    '<path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="9" r="1.6"/>',
-  // A hurricane swirl.
-  cyclones:
-    '<path d="M12 12m-1.6 0a1.600 1.600 0 1 0 3.200 0a1.600 1.600 0 1 0-3.200 0M12 4.500c4 0 7 2.800 7 6M12 19.500c-4 0-7-2.800-7-6M5 13.500c0-4 3-7.500 7.500-7.500M19 10.500c0 4-3 7.500-7.500 7.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-  // A radio with an antenna.
-  radio:
-    '<path d="M4 9h16v10H4zM8 9l8-5.500" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="9" cy="14" r="2.200" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14.500 12.500h3M14.500 15.500h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-  // A satellite's arc over the horizon.
-  passes:
-    '<path d="M3 18c3-8 15-8 18 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 2.500"/><path d="M11 6l1.500-1.500L14 6l-1.500 1.500zM7.500 8.500l3 1-1 1-3-1zM17.500 8.500l-3 1 1 1 3-1z"/>',
-  fuds:
-    '<path d="M4 7l8-4 8 4v10l-8 4-8-4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="3 2.4"/><path d="M12 8.5v4.5M12 15.6v.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  planes: '✈️',
+  'planes-private': '🛩️',
+  'planes-military': '🪖',
+  wind: '💨',
+  temperature: '🌡️',
+  pressure: '🧭',
+  radar: '📡',
+  humidity: '💧',
+  solar: '☀️',
+  cape: '⚡',
+  rain: '🌧️',
+  clouds: '☁️',
+  bases: '🎖️',
+  fuds: '⚠️',
+  cameras: '📷',
+  iss: '🧑‍🚀',
+  satellites: '🛰️',
+  imagery: '🖼️',
+  cyclones: '🌀',
+  radio: '📻',
+  passes: '🔭',
 };
 
 /** What each layer's count counts, where it is not sites. */
@@ -353,7 +326,7 @@ export function addHud(): void {
       row.innerHTML = `
         <div class="data-toggle-top">
           <div class="data-toggle-left">
-            <span class="data-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[key]}</svg></span>
+            <span class="data-icon" aria-hidden="true">${ICONS[key]}</span>
             <span class="data-name">${NAMES[key]}</span>
           </div>
           <div class="data-toggle-right"><span class="data-count data-count-empty">—</span></div>
