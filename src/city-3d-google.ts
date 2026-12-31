@@ -64,8 +64,7 @@ type Tileset = {
   /** The detail the loader is working to now. */
   memoryAdjustedScreenSpaceError: number;
   isLoaded(): boolean;
-  options: {
-    maximumScreenSpaceError: number; loadTiles?: boolean; onTraversalComplete?: (tiles: Tile[]) => Tile[] };
+  options: { maximumScreenSpaceError: number; loadTiles?: boolean; onTraversalComplete?: (tiles: Tile[]) => Tile[] };
   selectTiles(viewports: unknown[] | null): Promise<number>;
 };
 
