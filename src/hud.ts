@@ -6,9 +6,7 @@
 // https://github.com/bilawalsidhu/gods-eye-view), rebuilt here without Vue: the same
 // classes, the same rows (icon and name, count, ON/OFF toggle, source line), the same
 // feed-state chips. The layers keep their own buttons; this moves each into its row.
-import type { Map as MapLibreMap } from 'maplibre-gl';
 import './hud.css';
-import { createIntel } from './intel';
 
 type Key = 'planes' | 'planes-private' | 'planes-military' | 'wind' | 'temperature' | 'pressure' | 'radar' | 'humidity' | 'solar' | 'cape' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras' | 'iss' | 'satellites' | 'imagery' | 'cyclones' | 'radio' | 'passes';
 type State = 'wait' | 'load' | 'ok' | 'fail';
@@ -142,13 +140,11 @@ function timeAgo(seconds: number): string {
 /** The parts of one row that change. */
 type Row = { button: HTMLButtonElement; count: HTMLElement; meta: HTMLElement; controls: HTMLElement; info: HTMLElement };
 
-export function addHud(map: MapLibreMap): void {
+export function addHud(): void {
   const state = blank<State>('wait');
   const at: Partial<Record<Key, number>> = {};
   /** How many sites the defense layers are drawing. */
   const counts: Partial<Record<Key, number>> = {};
-  let total = 0;
-  let military = 0;
   let peak = 0;
 
   const hud = document.createElement('aside');
@@ -165,8 +161,6 @@ export function addHud(map: MapLibreMap): void {
         <div id="data-toggles" class="data-toggle-list"></div>
       </div>
     </div>`;
-  const intel = createIntel(map);
-  hud.prepend(intel.el);
   document.body.append(hud);
   const panel = hud.querySelector<HTMLElement>('#data-panel')!;
   const rows = hud.querySelector<HTMLElement>('#data-toggles')!;
@@ -274,13 +268,6 @@ export function addHud(map: MapLibreMap): void {
       // A quiet row stays quiet while its layer is off.
       controls.hidden = !on || (!isPlanes(key) && !text);
     }
-    intel.update({
-      planesOn: PLANE_KEYS.some(key => active[key]),
-      windOn: active.wind,
-      total: at.planes ? total : null,
-      military,
-      peak: at.wind ? peak : null,
-    });
     feedLine.textContent = busy.length
       ? `Loading live data: ${busy.join(', ')}`
       : failed.length
@@ -293,14 +280,11 @@ export function addHud(map: MapLibreMap): void {
   function read(key: Key, data: any): void {
     if (key === 'planes') {
       if (!data.total) return;
-      total = 0;
       for (const row of PLANE_KEYS) {
         counts[row] = 0;
         for (const [feed] of KINDS[row]) {
           const n = data[feed]?.length ?? 0;
-          total += n;
           counts[row]! += n;
-          if (feed === 'military_flights') military = n;
           const cell = hud.querySelector(`[data-k="${feed}"]`);
           if (cell) cell.textContent = n.toLocaleString('en-US');
         }

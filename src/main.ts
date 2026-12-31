@@ -91,7 +91,7 @@ mountControlBar(map, filters);
 // The top right corner: LIVE tally, UTC clock and the ISS orbit line.
 addHudCorner();
 // Before the layers, so the HUD sees their first requests.
-addHud(map);
+addHud();
 // Live ships. Before the planes, so planes are drawn above them.
 addShips(map);
 // Submarine cable routes, listed under Ships.

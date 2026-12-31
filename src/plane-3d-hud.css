@@ -155,7 +155,7 @@
 .p3d-toast[data-on='true'] { opacity: 1; }
 
 /* The rest of the app makes room while the 3D view is open. The control bar stays. */
-body:has(#p3d:not([hidden])) :is(#looks, #hud .intel) { display: none !important; }
+body:has(#p3d:not([hidden])) #looks { display: none !important; }
 body:has(#p3d:not([hidden])) #hud-toast { top: calc(210px + env(safe-area-inset-top, 0px)); bottom: auto; }
 
 /* Phones: speed, heading and altitude in a row at the top, nothing across the plane. */
