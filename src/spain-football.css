@@ -28,7 +28,10 @@
   bottom: calc(100% + 16px);
   box-sizing: border-box;
   width: 164px;
-  height: 42px;
+  height: 52px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   transform: translateX(-50%);
   padding: 5px 9px;
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -59,7 +62,11 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.stadium-info { color: rgba(245, 245, 245, 0.7); }
+.stadium-info { color: rgba(245, 245, 245, 0.7); text-align: center; }
+.stadium-teams { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.stadium-teams[hidden],
+.stadium-name[hidden] { display: none; }
+.stadium-teams img { width: 22px; height: 22px; object-fit: contain; }
 .stadium-marker:hover .stadium-label { border-color: rgba(255, 255, 255, 0.45); }
 .stadium-marker[data-labelled] { z-index: 1; }
 .stadium-marker[data-state='live'] { z-index: 2; }

@@ -10,7 +10,7 @@ import { userKey } from './user-keys';
 const MIN_ZOOM = 4.5;
 const POLL_MS = 60_000;
 /** Label size (CSS px); spain-football.css matches. */
-const W = 164, H = 42;
+const W = 164, H = 52;
 
 type Club = { code: string; name: string; match: RegExp; stadium: string; at: [number, number]; colours: [string, string] };
 const club = (code: string, name: string, match: RegExp, stadium: string, lat: number, lng: number, fill: string, text: string): Club => ({ code, name, match, stadium, at: [lng, lat], colours: [fill, text] });
@@ -154,7 +154,10 @@ export function addSpainFootball(map: MapLibreMap): void {
     badge.style.background = c.colours[0];
     badge.style.color = c.colours[1];
     const label = span('stadium-label', element);
-    span('stadium-name', label).textContent = c.stadium;
+    const name = span('stadium-name', label);
+    name.textContent = c.stadium;
+    const teams = span('stadium-teams', label);
+    teams.hidden = true;
     const info = span('stadium-info', label);
     const marker = new maplibregl.Marker({ element }).setLngLat(c.at);
     element.addEventListener('click', event => {
@@ -162,7 +165,7 @@ export function addSpainFootball(map: MapLibreMap): void {
       popup?.remove();
       popup = new maplibregl.Popup({ className: 'spain-popup', closeButton: false, offset: 18 }).setLngLat(c.at).setDOMContent(details(c)).addTo(map);
     });
-    return { club: c, marker, element, badge, label, info };
+    return { club: c, marker, element, badge, label, name, teams, info };
   });
 
   /** Puts a club's crest in its badge in place of the letters, once. The letters stay if it fails. */
@@ -181,6 +184,37 @@ export function addSpainFootball(map: MapLibreMap): void {
     image.src = address;
   }
 
+  /** Crest addresses that did not load. */
+  const broken = new Set<string>();
+
+  /** The label's top line: the club's crest against the opponent's. The stadium's name if either is missing. */
+  function versus(c: Club, m: Match | undefined, name: HTMLElement, teams: HTMLElement): boolean {
+    const mine = crests.get(c.code) ?? '';
+    const theirs = m ? (atHome(c, m) ? m.awayCrest : m.homeCrest) : '';
+    const both = !!m && [mine, theirs].every(url => url.startsWith('https://') && !broken.has(url));
+    name.hidden = both;
+    teams.hidden = !both;
+    const key = both ? `${mine} ${theirs}` : '';
+    if (teams.dataset.key === key) return both;
+    teams.dataset.key = key;
+    teams.replaceChildren();
+    if (!m || !both) return false;
+    const picture = (address: string, team: string) => {
+      const image = document.createElement('img');
+      image.alt = team;
+      image.addEventListener('error', () => {
+        broken.add(address);
+        paint();
+      });
+      image.src = address;
+      return image;
+    };
+    const vs = document.createElement('span');
+    vs.textContent = 'vs';
+    teams.append(picture(mine, c.name), vs, picture(theirs, atHome(c, m) ? m.away : m.home));
+    return true;
+  }
+
   /** Shows the labels that fit without covering each other: live matches first, then today's. */
   function layout(): void {
     if (!shown) return;
@@ -197,7 +231,7 @@ export function addSpainFootball(map: MapLibreMap): void {
 
   /** What each label says: the score of a match on at the stadium, else the club's next match. */
   function paint(): void {
-    for (const { club: c, element, badge, info } of markers) {
+    for (const { club: c, element, badge, name, teams, info } of markers) {
       const own = matchesOf(c);
       crest(c, badge, own);
       const live = own.find(m => isLive(m) && atHome(c, m));
@@ -206,10 +240,13 @@ export function addSpainFootball(map: MapLibreMap): void {
       const today = next && atHome(c, next) && new Date(next.utc).toDateString() === new Date().toDateString();
       element.dataset.state = live ? 'live' : today ? 'today' : '';
       const playing = live ?? away;
+      const both = versus(c, playing ?? next, name, teams);
       info.textContent = playing
         ? `${score(playing)} \u00b7 ${playing.status === 'PAUSED' ? 'HT' : 'LIVE'}`
         : next
-          ? `${atHome(c, next) ? `vs ${next.awayCode}` : `at ${next.homeCode}`} \u00b7 ${shortWhen(next.utc)}`
+          ? both
+            ? shortWhen(next.utc)
+            : `${atHome(c, next) ? `vs ${next.awayCode}` : `at ${next.homeCode}`} \u00b7 ${shortWhen(next.utc)}`
           : brief || 'No match yet';
     }
     layout();
