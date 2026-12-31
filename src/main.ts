@@ -6,6 +6,7 @@ import { createFilterEngine } from './filters/engine';
 import { mountControlBar } from './control-bar';
 import { mountSettings } from './settings';
 import { addLoadingScreen, addVoice } from './loading';
+import { addCitySound } from './city-sound';
 import { addHud } from './hud';
 import { addHumidity } from './humidity';
 import { addHudCorner } from './hud-corner';
@@ -79,6 +80,8 @@ map.touchZoomRotate.disableRotation();
 addMapCredit(map);
 // The black loading screen, up until the viewer presses Enter.
 addLoadingScreen(map);
+// City ambience when zoomed in on a city, if the opening screen's sound is on.
+addCitySound(map);
 // The visual filters (FLIR, NVG, CRT, Noir, Anime) draw over the map's own canvas, after every map frame.
 const filters = createFilterEngine({
   source: map.getCanvas(),
