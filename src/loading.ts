@@ -18,9 +18,6 @@ try {
 }
 const player = new Audio();
 
-/** Whether the opening screen's sound switch is on. */
-export const soundEnabled = (): boolean => soundOn;
-
 /** Speaks the filter's line whenever a filter is picked; a new pick cuts off the old line. */
 export function addVoice(filters: { set(id: FilterId): void }): void {
   const set = filters.set;
@@ -91,7 +88,6 @@ export function addLoadingScreen(map: MapLibreMap): void {
   window.setTimeout(ready, MAX_WAIT_MS);
   enter.addEventListener('click', () => {
     screen.classList.add('done');
-    window.dispatchEvent(new Event('entered'));
     window.setTimeout(() => screen.remove(), 700);
   });
 }
