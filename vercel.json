@@ -104,6 +104,14 @@
       "destination": "/api/explore?layer=satellites"
     },
     {
+      "source": "/api/spain-trains",
+      "destination": "/api/explore?layer=spain-trains"
+    },
+    {
+      "source": "/api/spain-roads",
+      "destination": "/api/explore?layer=spain-roads"
+    },
+    {
       "source": "/api/muni",
       "destination": "/api/explore?layer=muni"
     },

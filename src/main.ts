@@ -35,6 +35,7 @@ import { addIss } from './iss';
 import { addImagery } from './imagery';
 import { addTemperature } from './temperature';
 import { addWeather } from './weather/weather';
+import { addSpain } from './spain';
 import { addWind } from './wind';
 import { DEFAULT_LOOK, LABELS, LOOKS, LOOK_ORDER, type LookName, lookForKey, nextLook, parseLook } from './looks';
 import { LOOK_ICONS } from './look-icons';
@@ -116,6 +117,8 @@ addSolar(map);
 addCape(map);
 // The Weather section: radar, lightning and satellite infrared, their time controls and the panel on the right.
 addWeather(map);
+// Spain's trains and road incidents, with their own panel on the right while the map is on Spain.
+addSpain(map);
 addBases(map);
 addFuds(map);
 addIss(map);

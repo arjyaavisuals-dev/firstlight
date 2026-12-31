@@ -197,6 +197,11 @@ original's whole-image and detail-window routes, host-supplied frame feeds, and
 Smart Layers' auto mode have no equivalent here yet; `setAutoManaged` is kept so
 they can be added.
 
+## Spain live
+
+Zoom in to Spain and a panel appears on the right with Renfe train positions (CC BY 4.0) and DGT road incidents
+(`src/spain.ts`, `api/_spain-live.ts`). Neither needs a key.
+
 ## Traffic cameras
 
 Public traffic cameras, free and keyless: about 600 statewide from Nevada DOT
