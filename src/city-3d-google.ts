@@ -40,8 +40,15 @@ const KNOWN_GROUND: [number, number, number][] = [
   [128.6, 35.87, 67], // Daegu
   [18.65, 54.35, 34], // Gdansk
 ];
-/** Where the tiles come from: connected to early, to save time on the first load. */
-const HOSTS = ['https://api.cesium.com', 'https://assets.ion.cesium.com', 'https://tile.googleapis.com'];
+/**
+ * Detail, as the error allowed on screen in pixels: lower is sharper and slower. A city is first
+ * drawn roughly, then sharpened in steps, so there is something to see long before it is complete.
+ */
+const FIRST_PASS = 64;
+/** Touch screens pack more pixels into each of these, so they need a lower figure to look as good. */
+const touch = () => window.matchMedia('(pointer: coarse)').matches;
+/** Where the tiles and their decoders come from: connected to early, to save time on the first load. */
+const HOSTS = ['https://api.cesium.com', 'https://assets.ion.cesium.com', 'https://tile.googleapis.com', 'https://unpkg.com', 'https://www.gstatic.com'];
 
 type Point = { lng: number; lat: number };
 
@@ -54,7 +61,11 @@ export type PhotoState = 'off' | 'loading' | 'ready' | 'failed';
 
 type Tile = { content?: { cartographicOrigin?: { z: number }; gltf?: { asset?: { copyright?: string } } } };
 type Tileset = {
-  options: { loadTiles?: boolean; onTraversalComplete?: (tiles: Tile[]) => Tile[] };
+  /** The detail the loader is working to now. */
+  memoryAdjustedScreenSpaceError: number;
+  isLoaded(): boolean;
+  options: {
+    maximumScreenSpaceError: number; loadTiles?: boolean; onTraversalComplete?: (tiles: Tile[]) => Tile[] };
   selectTiles(viewports: unknown[] | null): Promise<number>;
 };
 
@@ -88,6 +99,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   let measuring: Point | null = null;
   /** Whether this tileset has put any tile on the map yet. */
   let drawn = false;
+  let settling = 0;
   /** The views deck.gl last drew the city in. */
   const views = new Map<string, unknown>();
   /** Tile3DLayer, extended to remember those views. */
@@ -104,6 +116,16 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   const writeCredit = () => {
     credit.textContent = `Google · Cesium ion${data ? ` · ${data}` : ''}`;
   };
+
+  /** Once everything asked for has arrived, asks for the next, finer step. */
+  function sharpen(): void {
+    if (!tileset || !shown || measuring) return;
+    const target = tileset.options.maximumScreenSpaceError;
+    const now = tileset.memoryAdjustedScreenSpaceError;
+    if (now <= target || !tileset.isLoaded()) return;
+    tileset.memoryAdjustedScreenSpaceError = Math.max(target, now / 2);
+    wake();
+  }
 
   function fail(reason: unknown): void {
     if (state === 'failed') return;
@@ -152,8 +174,8 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
         super.activateViewport(viewport);
       }
     };
-    // Less detail on small screens, to keep phones smooth.
-    const small = window.innerWidth < 900;
+    // Phones have less memory to keep tiles in.
+    const small = Math.min(window.innerWidth, window.innerHeight) < 600;
     const city = make(CityLayer as never, {
       id: `city-3d-${loadedAt}`,
       data: source.url,
@@ -163,13 +185,14 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       loadOptions: {
         core: { fetch: { headers: { 'X-GOOG-API-KEY': source.key } } },
         tileset: {
-          maximumScreenSpaceError: small ? 32 : 20,
+          maximumScreenSpaceError: touch() ? 16 : 20,
           // In MB. The default (32) drops tiles that are soon needed again.
-          maximumMemoryUsage: small ? 128 : 384,
+          maximumMemoryUsage: small ? 256 : 384,
         },
       },
       onTilesetLoad: (loaded: Tileset) => {
         tileset = loaded;
+        loaded.memoryAdjustedScreenSpaceError = FIRST_PASS;
         const select = loaded.selectTiles.bind(loaded);
         loaded.selectTiles = viewports => select(viewports && viewports.map(real));
         if (measuring) loaded.options.loadTiles = false;
@@ -182,6 +205,8 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
             data = next;
             writeCredit();
           }
+          // After the loader has sent off what this pass asked for.
+          window.setTimeout(sharpen);
           return tiles;
         };
         wake();
@@ -190,6 +215,9 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
         if (tile.content?.cartographicOrigin) tile.content.cartographicOrigin.z += lift;
         drawn = true;
         window.clearTimeout(timer);
+        // The loader only learns it has everything when it looks again, so look once tiles stop arriving.
+        window.clearTimeout(settling);
+        settling = window.setTimeout(wake, 200);
         if (state === 'loading' && !measuring) {
           state = 'ready';
           changed();
@@ -225,7 +253,11 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     measuring = null;
     area = here;
     lift = -height;
-    if (tileset) tileset.options.loadTiles = shown;
+    if (tileset) {
+      tileset.options.loadTiles = shown;
+      // A new area: rough first again.
+      tileset.memoryAdjustedScreenSpaceError = FIRST_PASS;
+    }
     if (drawn) state = 'ready';
     void draw(shown).catch(fail);
   }
@@ -255,6 +287,15 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       },
     );
   }
+
+  // Fetched ahead of the first switch-on. This is only code and open connections: no tiles are
+  // asked for, so nothing counts against the ion allowance.
+  if (TOKEN)
+    map.once('idle', () => {
+      preconnect();
+      void import('@deck.gl/geo-layers').catch(() => {});
+      void import('@deck.gl/maplibre').catch(() => {});
+    });
 
   // The camera layers can arrive after the city, and come back after a change of look.
   map.on('idle', () => {
