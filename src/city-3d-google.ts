@@ -121,6 +121,16 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   }
 
   /**
+   * The tiles are drawn moved by `lift`, but are chosen by where they really are. So the camera
+   * that chooses them is moved the other way, or from the street the ones underfoot are dropped.
+   */
+  const real = (view: any): unknown => {
+    const { id, x, y, width, height, longitude, latitude, zoom, pitch, bearing, projectionMatrix } = view;
+    const above = view.unprojectPosition(view.center)[2];
+    return new view.constructor({ id, x, y, width, height, longitude, latitude, zoom, pitch, bearing, projectionMatrix, position: [0, 0, above - lift] });
+  };
+
+  /**
    * deck.gl only looks for tiles when the camera moves. After a pause (measuring the ground, or the
    * city being hidden) a still map would never ask for them, so they are asked for here.
    */
@@ -160,6 +170,8 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       },
       onTilesetLoad: (loaded: Tileset) => {
         tileset = loaded;
+        const select = loaded.selectTiles.bind(loaded);
+        loaded.selectTiles = viewports => select(viewports && viewports.map(real));
         if (measuring) loaded.options.loadTiles = false;
         loaded.options.onTraversalComplete = tiles => {
           const names = new Set<string>();

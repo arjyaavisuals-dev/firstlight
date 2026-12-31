@@ -4,6 +4,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { CLOUDS_ATTRIBUTION, CLOUDS_CREDIT, CLOUDS_LAYER, frameTime } from './live-clouds';
 import { createCloudLayer } from './live-clouds-layer';
+import { addSkyClouds } from './sky-clouds';
 import type { SignalState } from './temperature-legend';
 
 /** A new frame lands every hour; this is how often to see whether it is up. */
@@ -89,4 +90,7 @@ export function addClouds(map: MapLibreMap): void {
     else stop();
   });
   document.body.append(button);
+
+  // Clouds in the sky of street view, while this layer is on.
+  addSkyClouds(map);
 }
