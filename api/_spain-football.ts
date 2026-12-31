@@ -2,7 +2,7 @@
 // (src/spain-football.ts). The key is the viewer's own (X-Football-Token) or FOOTBALL_DATA_TOKEN.
 // The free plan delays scores.
 
-export type Match = { id: number; competition: string; utc: string; status: string; home: string; away: string; homeCode: string; awayCode: string; homeGoals: number | null; awayGoals: number | null };
+export type Match = { id: number; competition: string; utc: string; status: string; home: string; away: string; homeCode: string; awayCode: string; homeCrest: string; awayCrest: string; homeGoals: number | null; awayGoals: number | null };
 
 const CACHE_MS = 60_000;
 /** One answer per key, so one viewer's key is never used to answer another. */
@@ -35,6 +35,8 @@ async function competition(code: string, key: string): Promise<Match[]> {
       away: m.awayTeam?.name ?? 'To be decided',
       homeCode: m.homeTeam?.tla ?? '',
       awayCode: m.awayTeam?.tla ?? '',
+      homeCrest: m.homeTeam?.crest ?? '',
+      awayCrest: m.awayTeam?.crest ?? '',
       homeGoals: m.score?.fullTime?.home ?? null,
       awayGoals: m.score?.fullTime?.away ?? null,
     }));

@@ -1,5 +1,6 @@
 // La Liga stadiums on the map of Spain. A line joins each to a small label with its club's next
 // match, or the score while a match is on there (api/_spain-football.ts). Clubs are those of 2026/27.
+// Crests are the ones football-data.org links to; they are the clubs' trademarks.
 import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
 import './spain-football.css';
 import type { Match } from '../api/_spain-football';
@@ -71,6 +72,8 @@ export function addSpainFootball(map: MapLibreMap): void {
   /** No key, or a refused one: asking again is no use until the settings change, which reloads. */
   let stopped = false;
   let popup: maplibregl.Popup | null = null;
+  /** Each club's crest address, by club code, once a match has named it. */
+  const crests = new Map<string, string>();
 
   const matchesOf = (c: Club) => matches.filter(m => c.match.test(plain(m.home)) || c.match.test(plain(m.away))).sort((a, b) => Date.parse(a.utc) - Date.parse(b.utc));
   const atHome = (c: Club, m: Match) => c.match.test(plain(m.home));
@@ -83,6 +86,14 @@ export function addSpainFootball(map: MapLibreMap): void {
       el.textContent = text;
       box.append(el);
     };
+    const crest = crests.get(c.code);
+    if (crest) {
+      const image = box.appendChild(document.createElement('img'));
+      image.className = 'stadium-popup-crest';
+      image.alt = `${c.name} crest`;
+      image.addEventListener('error', () => image.remove());
+      image.src = crest;
+    }
     line(c.name, 'strong');
     line(c.stadium);
     const own = matchesOf(c);
@@ -100,6 +111,7 @@ export function addSpainFootball(map: MapLibreMap): void {
         line(`${countdown(next.utc)} \u00b7 ${next.competition}`);
       } else line(problem || 'No match scheduled yet');
     }
+    if (matches.length) line(`Football data provided by the Football-Data.org API.${crest ? ' The crest is a trademark of the club.' : ''}`, 'small');
     return box;
   }
 
@@ -126,8 +138,24 @@ export function addSpainFootball(map: MapLibreMap): void {
       popup?.remove();
       popup = new maplibregl.Popup({ className: 'spain-popup', closeButton: false, offset: 18 }).setLngLat(c.at).setDOMContent(details(c)).addTo(map);
     });
-    return { club: c, marker, element, label, info };
+    return { club: c, marker, element, badge, label, info };
   });
+
+  /** Puts a club's crest in its badge in place of the letters, once. The letters stay if it fails. */
+  function crest(c: Club, badge: HTMLElement, own: Match[]): void {
+    if (crests.has(c.code)) return;
+    const address = own.map(m => (atHome(c, m) ? m.homeCrest : m.awayCrest)).find(url => url.startsWith('https://'));
+    if (!address) return;
+    crests.set(c.code, address);
+    const image = new Image();
+    image.alt = '';
+    image.addEventListener('load', () => {
+      badge.replaceChildren(image);
+      badge.style.background = '#ffffff';
+      badge.style.borderColor = c.colours[0] === '#ffffff' ? c.colours[1] : c.colours[0];
+    });
+    image.src = address;
+  }
 
   /** Shows the labels that fit without covering each other: live matches first, then today's. */
   function layout(): void {
@@ -145,8 +173,9 @@ export function addSpainFootball(map: MapLibreMap): void {
 
   /** What each label says: the score of a match on at the stadium, else the club's next match. */
   function paint(): void {
-    for (const { club: c, element, info } of markers) {
+    for (const { club: c, element, badge, info } of markers) {
       const own = matchesOf(c);
+      crest(c, badge, own);
       const live = own.find(m => isLive(m) && atHome(c, m));
       const away = own.find(m => isLive(m) && !atHome(c, m));
       const next = nextOf(own);
