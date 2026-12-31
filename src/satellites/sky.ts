@@ -1,7 +1,9 @@
-// Satellites in the sky of the 3D view, each where it would be seen from the plane, with the four
-// corners and small tag the traffic cameras have. Day and night, only while the Satellites layer is on.
+// Satellites in the sky of the 3D view and of street view, each where it would be seen from the
+// plane or the street, with the four corners and small tag the traffic cameras have. Day and night,
+// only while the Satellites layer is on.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { plane3DIsFlat } from '../plane-3d';
+import { streetObserver } from '../street-view';
 
 const RAD = Math.PI / 180;
 const EARTH_KM = 6371;
@@ -73,7 +75,8 @@ export function addSatelliteSky(map: MapLibreMap): void {
   /** The satellites above the horizon that fall inside the picture, nearest first. */
   const look = (data: Data, width: number, height: number): Seen[] => {
     const now = performance.now();
-    const { lng, lat } = map.getCenter();
+    // In street view the map's centre is a point in the air ahead: look from where the viewer stands.
+    const { lng, lat } = streetObserver() ?? map.getCenter();
     const me = earthFixed(lng, lat, 0);
     const east = [-Math.sin(lng * RAD), Math.cos(lng * RAD), 0];
     const north = [-Math.sin(lat * RAD) * Math.cos(lng * RAD), -Math.sin(lat * RAD) * Math.sin(lng * RAD), Math.cos(lat * RAD)];
@@ -157,7 +160,7 @@ export function addSatelliteSky(map: MapLibreMap): void {
   };
 
   map.on('render', () => {
-    const data = plane3DIsFlat()
+    const data = plane3DIsFlat() || streetObserver()
       ? (map.getSource('satellites')?.serialize() as { data?: Data } | undefined)?.data
       : undefined;
     if (!data) {

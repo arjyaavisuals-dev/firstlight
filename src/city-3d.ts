@@ -8,6 +8,7 @@ import type { ExpressionSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import { FACADE_RATIO, facadeImages } from './city-3d-facades';
 import { photorealCity } from './city-3d-google';
 import { plane3DIsFlat } from './plane-3d';
+import { addStreetView } from './street-view';
 
 const ID = 'city-3d';
 const SOURCE = 'city-3d-buildings';
@@ -44,6 +45,7 @@ export function addCity3D(map: MapLibreMap): void {
   button.type = 'button';
 
   const photo = photorealCity(map, () => update());
+  const street = addStreetView(map);
 
   function status(text: string): void {
     button.textContent = on ? 'ON' : 'OFF';
@@ -69,11 +71,13 @@ export function addCity3D(map: MapLibreMap): void {
     try {
       if (!on || map.getZoom() < MIN_ZOOM) {
         photo.hide();
+        street.offer(false);
         removeBuildings();
         if (on) status('Zoom in to a city');
         return;
       }
       photo.show();
+      street.offer(photo.state() === 'ready');
       if (photo.state() === 'ready') {
         removeBuildings();
         status('Google photorealistic');
@@ -146,6 +150,7 @@ export function addCity3D(map: MapLibreMap): void {
 
   button.addEventListener('click', () => {
     if (planeOpen) return;
+    street.exit();
     on = !on;
     if (on) photo.retry();
     status(on ? 'Loading…' : 'OpenStreetMap buildings');
@@ -170,6 +175,10 @@ export function addCity3D(map: MapLibreMap): void {
   // Sent by the plane view: before it adds its terrain, and after it has removed it.
   window.addEventListener('plane-3d-look', event => {
     const open = (event as CustomEvent<{ open: boolean }>).detail.open;
+    if (open) {
+      street.exit();
+      street.offer(false);
+    }
     planeOpen = open;
     button.disabled = open;
     if (open) {
