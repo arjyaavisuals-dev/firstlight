@@ -5,6 +5,7 @@ import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibr
 import './weather/weather.css';
 import './spain.css';
 import type { Incident, Train } from '../api/_spain-live';
+import { drawIcon, ICON_RATIO, type IconName } from './spain-icons';
 
 const MIN_ZOOM = 4.5;
 const TRAIN_POLL_MS = 30_000;
@@ -40,6 +41,11 @@ const ROAD_KINDS: Record<string, [string, string]> = {
   hazard: ['Hazards', '#ffe14d'],
   roadworks: ['Roadworks', '#c9a66b'],
 };
+/** Every map icon and its badge colour. */
+const ICONS = Object.entries({ ...TRAIN_KINDS, ...ROAD_KINDS }).map(([kind, [, colour]]) => [kind as IconName, colour] as const);
+const iconId = (kind: string) => `spain-icon-${kind}`;
+/** Where incidents overlap, the higher rank is drawn on top. */
+const RANK: Record<string, number> = { accident: 2, closure: 1 };
 
 type Key = 'trains' | 'roads';
 type Feed<T> = { on: boolean; items: T[]; at: number; asked: number; loading: boolean; failed: boolean };
@@ -98,10 +104,11 @@ export function addSpain(map: MapLibreMap): void {
     );
   }
 
-  function legend(colour: string, label: string, count: number): HTMLElement {
-    const swatch = h('span', 'rail-card-legend-swatch');
-    swatch.style.background = colour;
-    return h('div', 'rail-card-legend-entry', swatch, h('span', 'rail-card-line', `${label}: ${count}`));
+  function legend(kind: IconName, colour: string, label: string, count: number): HTMLElement {
+    const icon = drawIcon(kind, colour);
+    icon.style.cssText = 'width:18px;height:18px;flex:none';
+    icon.setAttribute('aria-hidden', 'true');
+    return h('div', 'rail-card-legend-entry', icon, h('span', 'rail-card-line', `${label}: ${count}`));
   }
 
   function render(): void {
@@ -113,12 +120,12 @@ export function addSpain(map: MapLibreMap): void {
     const { trains, roads } = feeds;
     body.replaceChildren(
       card('trains', '🚆', 'Train positions', 'trains', [
-        ...Object.entries(TRAIN_KINDS).map(([kind, [label, colour]]) => legend(colour, label, trains.items.filter(t => t.kind === kind).length)),
+        ...Object.entries(TRAIN_KINDS).map(([kind, [label, colour]]) => legend(kind as IconName, colour, label, trains.items.filter(t => t.kind === kind).length)),
         h('div', 'rail-card-line', 'Trains glide between reported positions, not along the track.\nSource: Renfe (CC BY 4.0)'),
       ]),
       card('roads', '🚧', 'Road incidents', 'incidents', [
-        ...Object.entries(ROAD_KINDS).map(([kind, [label, colour]]) => legend(colour, label, roads.items.filter(i => i.kind === kind).length)),
-        h('div', 'rail-card-line', 'Tap a point for details. Catalonia and the Basque Country are not covered.\nSource: DGT'),
+        ...Object.entries(ROAD_KINDS).map(([kind, [label, colour]]) => legend(kind as IconName, colour, label, roads.items.filter(i => i.kind === kind).length)),
+        h('div', 'rail-card-line', 'Tap an icon for details. Catalonia and the Basque Country are not covered.\nSource: DGT'),
       ]),
     );
   }
@@ -133,10 +140,19 @@ export function addSpain(map: MapLibreMap): void {
 
   function trainData() {
     const now = Date.now();
-    return collection([...glides.values()].map(g => point(...where(g, now), { id: g.train.id, colour: TRAIN_KINDS[g.train.kind][1] })));
+    return collection([...glides.values()].map(g => point(...where(g, now), { id: g.train.id, icon: iconId(g.train.kind), rank: 0 })));
   }
 
-  const roadData = () => collection(feeds.roads.items.map(i => point(i.lng, i.lat, { id: i.id, colour: ROAD_KINDS[i.kind]?.[1] ?? '#ffe14d' })));
+  const roadData = () => collection(feeds.roads.items.map(i => point(i.lng, i.lat, { id: i.id, icon: iconId(ROAD_KINDS[i.kind] ? i.kind : 'hazard'), rank: RANK[i.kind] ?? 0 })));
+
+  /** A new style drops added images, so this is checked each time a layer is drawn. */
+  function addIcons(): void {
+    for (const [kind, colour] of ICONS) {
+      if (map.hasImage(iconId(kind))) continue;
+      const canvas = drawIcon(kind, colour);
+      map.addImage(iconId(kind), canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: ICON_RATIO });
+    }
+  }
 
   /** Puts a layer on the map, or takes it off, to match the panel. */
   function layer(key: Key, on: boolean): void {
@@ -147,19 +163,21 @@ export function addSpain(map: MapLibreMap): void {
       if (source) map.removeSource(id);
       return;
     }
+    addIcons();
     const data = key === 'trains' ? trainData() : roadData();
     if (source) source.setData(data);
     else map.addSource(id, { type: 'geojson', data });
     if (!map.getLayer(id))
       map.addLayer({
         id,
-        type: 'circle',
+        type: 'symbol',
         source: id,
-        paint: {
-          'circle-color': ['get', 'colour'],
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, key === 'trains' ? 3.5 : 2.5, 12, 8],
-          'circle-stroke-color': key === 'trains' ? '#ffffff' : '#000000',
-          'circle-stroke-width': key === 'trains' ? 1.5 : 1,
+        layout: {
+          'icon-image': ['get', 'icon'],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 5, key === 'trains' ? 0.6 : 0.5, 9, 0.8, 12, 1],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'symbol-sort-key': ['get', 'rank'],
         },
       });
   }
