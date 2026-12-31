@@ -90,7 +90,8 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   let timer = 0;
   /** The map layer the city was last drawn beneath. */
   let under: string | undefined;
-  const beneath = () => (map.getLayer('cameras-icon') ? 'cameras-icon' : undefined);
+  /** The lowest of the markers on the map: the city goes under it, or the tiles would cover them. */
+  const beneath = () => map.getLayersOrder().find(id => id === 'cameras-icon' || id === 'spain-roads' || id === 'spain-trains');
   /** Where the ground was measured, and how far tiles there are moved to meet the map. */
   let area: Point | null = null;
   let lift = 0;
@@ -179,7 +180,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       id: `city-3d-${loadedAt}`,
       data: source.url,
       visible: visible && !measuring,
-      // Under the camera icons, or the tiles would cover them.
+      // Under the camera icons and Spain's trains and incidents.
       beforeId: (under = beneath()),
       loadOptions: {
         core: { fetch: { headers: { 'X-GOOG-API-KEY': source.key } } },
