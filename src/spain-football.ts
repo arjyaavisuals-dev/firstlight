@@ -1,5 +1,5 @@
-// La Liga stadiums on the map of Spain, each with its club's next match, and the score beside the
-// stadium while a match is on there (api/_spain-football.ts). Clubs are those of 2026/27.
+// La Liga stadiums on the map of Spain. A line joins each to a small label with its club's next
+// match, or the score while a match is on there (api/_spain-football.ts). Clubs are those of 2026/27.
 import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
 import './spain-football.css';
 import type { Match } from '../api/_spain-football';
@@ -8,11 +8,14 @@ import { userKey } from './user-keys';
 
 const MIN_ZOOM = 4.5;
 const POLL_MS = 60_000;
+/** Label size and how far its bottom sits above the stadium (CSS px); spain-football.css matches. */
+const W = 164, H = 42, GAP = 30;
 
 type Club = { code: string; name: string; match: RegExp; stadium: string; at: [number, number]; colours: [string, string] };
 const club = (code: string, name: string, match: RegExp, stadium: string, lat: number, lng: number, fill: string, text: string): Club => ({ code, name, match, stadium, at: [lng, lat], colours: [fill, text] });
 
-// Names are matched with accents removed and in lower case.
+// Names are matched with accents removed and in lower case. Where labels would overlap, a club
+// higher in this list keeps its label.
 const CLUBS: Club[] = [
   club('RMA', 'Real Madrid', /real madrid/, 'Santiago Bernab\u00e9u', 40.4531, -3.6883, '#ffffff', '#1b2a5c'),
   club('BAR', 'Barcelona', /^fc barcelona/, 'Spotify Camp Nou', 41.3809, 2.1228, '#a50044', '#ffed02'),
@@ -42,6 +45,13 @@ const toCome = (m: Match) => m.status === 'SCHEDULED' || m.status === 'TIMED';
 const score = (m: Match) => `${m.homeCode} ${m.homeGoals ?? 0}\u2013${m.awayGoals ?? 0} ${m.awayCode}`;
 const when = (utc: string) => new Date(utc).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
 
+function shortWhen(utc: string): string {
+  const date = new Date(utc);
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const day = date.toDateString() === new Date().toDateString() ? 'Today' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `${day} ${time}`;
+}
+
 function countdown(utc: string): string {
   const minutes = Math.round((Date.parse(utc) - Date.now()) / 60_000);
   if (minutes <= 0) return 'Kickoff due';
@@ -54,6 +64,8 @@ export function addSpainFootball(map: MapLibreMap): void {
   let shown = false;
   let matches: Match[] = [];
   let problem = 'Loading matches\u2026';
+  /** The same, short enough for a label. */
+  let brief = 'Loading\u2026';
   let asked = 0;
   let loading = false;
   /** No key, or a refused one: asking again is no use until the settings change, which reloads. */
@@ -61,6 +73,8 @@ export function addSpainFootball(map: MapLibreMap): void {
   let popup: maplibregl.Popup | null = null;
 
   const matchesOf = (c: Club) => matches.filter(m => c.match.test(plain(m.home)) || c.match.test(plain(m.away))).sort((a, b) => Date.parse(a.utc) - Date.parse(b.utc));
+  const atHome = (c: Club, m: Match) => c.match.test(plain(m.home));
+  const nextOf = (own: Match[]) => own.find(m => toCome(m) && Date.parse(m.utc) > Date.now() - 3 * 60 * 60 * 1000);
 
   function details(c: Club): HTMLElement {
     const box = document.createElement('div');
@@ -73,7 +87,7 @@ export function addSpainFootball(map: MapLibreMap): void {
     line(c.stadium);
     const own = matchesOf(c);
     const live = own.find(isLive);
-    const next = own.find(m => toCome(m) && Date.parse(m.utc) > Date.now() - 3 * 60 * 60 * 1000);
+    const next = nextOf(own);
     const done = own.filter(m => m.status === 'FINISHED').pop();
     if (live) {
       line(`${live.status === 'PAUSED' ? 'HALF-TIME' : 'LIVE'} \u00b7 ${score(live)}`);
@@ -81,7 +95,7 @@ export function addSpainFootball(map: MapLibreMap): void {
     } else {
       if (done) line(`Full time \u00b7 ${score(done)}`);
       if (next) {
-        line(`Next: ${c.match.test(plain(next.home)) ? `${next.away} (home)` : `${next.home} (away)`}`);
+        line(`Next: ${atHome(c, next) ? `${next.away} (home)` : `${next.home} (away)`}`);
         line(when(next.utc));
         line(`${countdown(next.utc)} \u00b7 ${next.competition}`);
       } else line(problem || 'No match scheduled yet');
@@ -94,36 +108,58 @@ export function addSpainFootball(map: MapLibreMap): void {
     element.type = 'button';
     element.className = 'stadium-marker';
     element.setAttribute('aria-label', `${c.name}, ${c.stadium}`);
-    const badge = document.createElement('span');
-    badge.className = 'stadium-badge';
+    const span = (className: string, parent: HTMLElement) => {
+      const el = parent.appendChild(document.createElement('span'));
+      el.className = className;
+      return el;
+    };
+    const badge = span('stadium-badge', element);
     badge.textContent = c.code;
     badge.style.background = c.colours[0];
     badge.style.color = c.colours[1];
-    const pill = document.createElement('span');
-    pill.className = 'stadium-pill';
-    element.append(badge, pill);
+    const label = span('stadium-label', element);
+    span('stadium-name', label).textContent = c.stadium;
+    const info = span('stadium-info', label);
     const marker = new maplibregl.Marker({ element }).setLngLat(c.at);
     element.addEventListener('click', event => {
       event.stopPropagation();
       popup?.remove();
       popup = new maplibregl.Popup({ className: 'spain-popup', closeButton: false, offset: 18 }).setLngLat(c.at).setDOMContent(details(c)).addTo(map);
     });
-    return { club: c, marker, element, pill };
+    return { club: c, marker, element, label, info };
   });
 
-  /** The pill beside a stadium: the score while a match is on there, or the kickoff time on the day. */
-  function paint(): void {
-    for (const { club: c, element, pill } of markers) {
-      const home = matches.filter(m => c.match.test(plain(m.home)));
-      const live = home.find(isLive);
-      const today = home.find(m => toCome(m) && new Date(m.utc).toDateString() === new Date().toDateString());
-      element.dataset.state = live ? 'live' : today ? 'today' : '';
-      pill.textContent = live
-        ? `${score(live)} \u00b7 ${live.status === 'PAUSED' ? 'HT' : 'LIVE'}`
-        : today
-          ? new Date(today.utc).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-          : '';
+  /** Shows the labels that fit without covering each other: live matches first, then today's. */
+  function layout(): void {
+    if (!shown) return;
+    const rank = (element: HTMLElement) => (element.dataset.state === 'live' ? 0 : element.dataset.state === 'today' ? 1 : 2);
+    const placed: { x: number; y: number }[] = [];
+    for (const { club: c, element, label } of [...markers].sort((a, b) => rank(a.element) - rank(b.element))) {
+      const p = map.project(c.at);
+      const fits = !placed.some(o => Math.abs(o.x - p.x) < W + 4 && Math.abs(o.y - p.y) < H + 4);
+      label.hidden = !fits;
+      element.toggleAttribute('data-labelled', fits);
+      if (fits) placed.push({ x: p.x, y: p.y });
     }
+  }
+
+  /** What each label says: the score of a match on at the stadium, else the club's next match. */
+  function paint(): void {
+    for (const { club: c, element, info } of markers) {
+      const own = matchesOf(c);
+      const live = own.find(m => isLive(m) && atHome(c, m));
+      const away = own.find(m => isLive(m) && !atHome(c, m));
+      const next = nextOf(own);
+      const today = next && atHome(c, next) && new Date(next.utc).toDateString() === new Date().toDateString();
+      element.dataset.state = live ? 'live' : today ? 'today' : '';
+      const playing = live ?? away;
+      info.textContent = playing
+        ? `${score(playing)} \u00b7 ${playing.status === 'PAUSED' ? 'HT' : 'LIVE'}`
+        : next
+          ? `${atHome(c, next) ? `vs ${next.awayCode}` : `at ${next.homeCode}`} \u00b7 ${shortWhen(next.utc)}`
+          : brief || 'No match yet';
+    }
+    layout();
   }
 
   async function load(): Promise<void> {
@@ -136,18 +172,19 @@ export function addSpainFootball(map: MapLibreMap): void {
       if (res.status === 503 || res.status === 401) {
         stopped = true;
         problem = res.status === 503 ? 'Add a football-data.org key in settings (beside Visual Presets)' : 'The football key was refused. Check it in settings';
+        brief = res.status === 503 ? 'Add key in settings' : 'Key refused';
       } else {
         if (!res.ok) throw new Error(String(res.status));
         const answer = (await res.json()) as { items: Match[] };
         if (!Array.isArray(answer.items)) throw new Error('not a list');
         matches = answer.items;
-        problem = '';
+        problem = brief = '';
       }
     } catch (e) {
       console.warn('[spain-football]', e);
       // A score that can no longer be checked is not left up as live.
       matches = matches.filter(m => !isLive(m));
-      problem = 'Match feed unavailable';
+      problem = brief = 'Match feed unavailable';
     }
     loading = false;
     paint();
@@ -156,16 +193,19 @@ export function addSpainFootball(map: MapLibreMap): void {
   function update(): void {
     const { lng, lat } = map.getCenter().wrap();
     const next = map.getZoom() >= MIN_ZOOM && inSpain(lng, lat);
-    if (next === shown) return;
-    shown = next;
-    for (const { marker } of markers) {
-      if (shown) marker.addTo(map);
-      else marker.remove();
-    }
-    if (!shown) popup?.remove();
-    void load();
+    if (next !== shown) {
+      shown = next;
+      for (const { marker } of markers) {
+        if (shown) marker.addTo(map);
+        else marker.remove();
+      }
+      if (!shown) popup?.remove();
+      paint();
+      void load();
+    } else layout();
   }
 
   map.on('moveend', update);
+  map.on('zoom', layout);
   window.setInterval(() => void load(), 5000);
 }
