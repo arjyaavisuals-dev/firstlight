@@ -8,8 +8,8 @@ import { userKey } from './user-keys';
 
 const MIN_ZOOM = 4.5;
 const POLL_MS = 60_000;
-/** Label size and how far its bottom sits above the stadium (CSS px); spain-football.css matches. */
-const W = 164, H = 42, GAP = 30;
+/** Label size (CSS px); spain-football.css matches. */
+const W = 164, H = 42;
 
 type Club = { code: string; name: string; match: RegExp; stadium: string; at: [number, number]; colours: [string, string] };
 const club = (code: string, name: string, match: RegExp, stadium: string, lat: number, lng: number, fill: string, text: string): Club => ({ code, name, match, stadium, at: [lng, lat], colours: [fill, text] });

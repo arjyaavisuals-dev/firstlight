@@ -14,6 +14,9 @@ class Upstream extends Error {
   }
 }
 
+/** The site's own key. Read this way because the app's type check, which sees this file, has no Node types. */
+const siteKey = () => (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FOOTBALL_DATA_TOKEN?.trim();
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function competition(code: string, key: string): Promise<Match[]> {
   const res = await fetch(`https://api.football-data.org/v4/competitions/${code}/matches`, { headers: { 'X-Auth-Token': key }, signal: AbortSignal.timeout(12_000) });
@@ -41,7 +44,7 @@ export async function football(request: Request): Promise<Response> {
   const own = request.headers.get('x-football-token')?.trim() ?? '';
   const none = { 'Cache-Control': 'private, no-store' };
   if (own && !/^[A-Za-z0-9]{16,64}$/.test(own)) return Response.json({ error: 'bad-key' }, { status: 401, headers: none });
-  const key = own || process.env.FOOTBALL_DATA_TOKEN?.trim();
+  const key = own || siteKey();
   if (!key) return Response.json({ error: 'no-key' }, { status: 503, headers: none });
 
   let answer = cache.get(key);
