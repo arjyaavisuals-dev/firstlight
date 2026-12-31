@@ -4,6 +4,7 @@
 // tileset counts against the ion allowance, so the layer is kept and only hidden afterwards.
 //
 // Needs VITE_CESIUM_ION_TOKEN. The token is visible to visitors: limit it to the site in ion.
+// Outside the cities in KNOWN_GROUND it also needs access to Cesium World Terrain (asset 1).
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { groundHeight } from './city-3d-ground';
 import { make, setDeckLayers } from './deck-overlay';
@@ -16,8 +17,29 @@ const SESSION_MS = 3 * 60 * 60 * 1000 - 5 * 60 * 1000;
 const LOAD_TIMEOUT_MS = 25_000;
 /** Further than this from where the ground was last measured, it is measured again. */
 const AREA_KM = 25;
-/** New York's ground (m above the ellipsoid), used if the terrain cannot be read there. */
-const NEW_YORK_M = -33;
+/**
+ * Approximate ground of major cities, in metres above the ellipsoid: [lng, lat, height].
+ * These need no terrain request.
+ */
+const KNOWN_GROUND: [number, number, number][] = [
+  [-73.98, 40.7, -33], // New York
+  [-122.42, 37.77, -32], // San Francisco
+  [-71.06, 42.36, -28], // Boston
+  [-77.04, 38.9, -28], // Washington
+  [-80.19, 25.77, -25], // Miami
+  [-87.63, 41.88, 146], // Chicago
+  [-122.33, 47.61, -15], // Seattle
+  [-118.25, 34.05, 50], // Los Angeles
+  [-115.14, 36.17, 580], // Las Vegas
+  [-119.81, 39.53, 1347], // Reno
+  [-0.12, 51.51, 55], // London
+  [2.35, 48.86, 80], // Paris
+  [139.76, 35.68, 40], // Tokyo
+  [126.98, 37.57, 45], // Seoul
+  [129.06, 35.16, 33], // Busan
+  [128.6, 35.87, 67], // Daegu
+  [18.65, 54.35, 34], // Gdansk
+];
 /** Where the tiles come from: connected to early, to save time on the first load. */
 const HOSTS = ['https://api.cesium.com', 'https://assets.ion.cesium.com', 'https://tile.googleapis.com'];
 
@@ -186,36 +208,40 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     return { url: url.href, key };
   }
 
-  /** Measures the ground if the view has moved to another area. */
+  /** Takes the ground height for an area and lets its tiles load. */
+  function settle(here: Point, height: number): void {
+    measuring = null;
+    area = here;
+    lift = -height;
+    if (tileset) tileset.options.loadTiles = shown;
+    if (drawn) state = 'ready';
+    void draw(shown).catch(fail);
+  }
+
+  /** Finds the ground height if the view has moved to another area. */
   function measure(): void {
     const { lng, lat } = map.getCenter();
     const here = { lng, lat };
     if (measuring ? km(measuring, here) < AREA_KM : area && km(area, here) < AREA_KM) return;
+    const known = KNOWN_GROUND.find(([x, y]) => km(here, { lng: x, lat: y }) < AREA_KM);
+    if (known) {
+      settle(here, known[2]);
+      return;
+    }
     measuring = here;
     state = 'loading';
     if (tileset) tileset.options.loadTiles = false;
     void draw(shown).catch(fail);
-    const newYork = km(here, { lng: -73.98, lat: 40.7 }) < AREA_KM;
-    groundHeight(TOKEN!, lng, lat, AbortSignal.timeout(LOAD_TIMEOUT_MS))
-      .catch(error => {
-        if (newYork) return NEW_YORK_M;
-        throw error;
-      })
-      .then(
-        height => {
-          if (measuring !== here) return; // the view has moved on
-          measuring = null;
-          area = here;
-          lift = -height;
-          if (tileset) tileset.options.loadTiles = shown;
-          if (drawn) state = 'ready';
-          void draw(shown).catch(fail);
-          changed();
-        },
-        error => {
-          if (measuring === here) fail(error);
-        },
-      );
+    groundHeight(TOKEN!, lng, lat, AbortSignal.timeout(LOAD_TIMEOUT_MS)).then(
+      height => {
+        if (measuring !== here) return; // the view has moved on
+        settle(here, height);
+        changed();
+      },
+      error => {
+        if (measuring === here) fail(error);
+      },
+    );
   }
 
   // The camera layers can arrive after the city, and come back after a change of look.
