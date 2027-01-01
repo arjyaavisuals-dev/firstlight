@@ -1,0 +1,100 @@
+/* The left data layers panel: chamfered corners and quiet teal edges to match the bottom dock,
+   set in the sea cable card's faces. Two ids in each selector, so it wins over hud.css. */
+#hud #data-panel {
+  --edge: rgba(78, 164, 190, 0.34);
+  --corner: rgba(88, 213, 232, 0.7);
+  --cut: 14px;
+  width: 264px;
+  max-height: min(560px, 62dvh);
+  font-family: 'Instrument Sans', 'Inter', sans-serif;
+}
+#hud #data-panel .panel-glow { display: none; }
+
+#hud #data-panel .data-panel-inner {
+  padding: 12px 8px 14px 10px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+  background: rgba(11, 20, 26, 0.86);
+}
+/* The border: four edges, four cut corners, and a short brighter run beside each corner. */
+#hud #data-panel .data-panel-inner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --d1: linear-gradient(135deg, transparent 9px, var(--corner) 9px 10.4px, transparent 10.4px);
+  --d2: linear-gradient(225deg, transparent 9px, var(--corner) 9px 10.4px, transparent 10.4px);
+  --d3: linear-gradient(45deg, transparent 9px, var(--corner) 9px 10.4px, transparent 10.4px);
+  --d4: linear-gradient(315deg, transparent 9px, var(--corner) 9px 10.4px, transparent 10.4px);
+  --run: linear-gradient(var(--corner), var(--corner));
+  --line: linear-gradient(var(--edge), var(--edge));
+  background:
+    var(--d1) left top / 14px 14px, var(--d2) right top / 14px 14px,
+    var(--d3) left bottom / 14px 14px, var(--d4) right bottom / 14px 14px,
+    var(--run) left 14px top / 22px 1px, var(--run) right 14px top / 22px 1px,
+    var(--run) left 14px bottom / 22px 1px, var(--run) right 14px bottom / 22px 1px,
+    var(--line) center top / calc(100% - 28px) 1px, var(--line) center bottom / calc(100% - 28px) 1px,
+    var(--line) left center / 1px calc(100% - 28px), var(--line) right center / 1px calc(100% - 28px);
+  background-repeat: no-repeat;
+}
+
+/* Headings */
+#hud #data-panel .panel-header { margin-bottom: 8px; padding: 0 4px 8px; border-bottom: 1px solid var(--edge); }
+#hud #data-panel .panel-title { font: 600 15px/1.2 'Source Serif 4', Georgia, serif; letter-spacing: 0; text-transform: none; color: #eef8fb; }
+#hud #data-panel .panel-divider { background: none; }
+#hud #data-panel .panel-collapse-btn { border-color: var(--edge); border-radius: 2px; background: none; }
+#hud #data-panel.collapsed .panel-header { padding-bottom: 0; border-bottom: 0; }
+#hud #data-panel .data-layer-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 6px 2px;
+  padding: 4px 0;
+  border: 0;
+  font: 600 12.5px/1.3 'Source Serif 4', Georgia, serif;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: #9fd3df;
+}
+#hud #data-panel .data-layer-group-heading::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--edge), transparent); }
+
+/* Rows */
+#hud #data-panel .data-toggle-list { scrollbar-color: rgba(78, 164, 190, 0.5) transparent; }
+#hud #data-panel .data-toggle-row { flex: none; padding: 6px 6px 5px; border-radius: 2px; }
+#hud #data-panel .data-name { font: 500 12px/1.3 'Instrument Sans', 'Inter', sans-serif; letter-spacing: 0; }
+#hud #data-panel :is(.data-count, .data-toggle-meta, .data-toggle-legend-item, .data-toggle-controls-info) { font-family: 'Instrument Sans', 'Inter', sans-serif; letter-spacing: 0.01em; }
+#hud #data-panel .data-toggle-right { gap: 6px; }
+
+/* Switches: a diamond that slides from left (off) to right (on). The word says the state. */
+#hud #data-panel .data-toggle-btn {
+  --c: #7f99a5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 54px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  border-radius: 10px 2px;
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: none;
+  color: var(--c);
+  font: 600 9px/1 'Instrument Sans', 'Inter', sans-serif;
+  letter-spacing: 0.06em;
+}
+#hud #data-panel .data-toggle-btn::before { content: ''; width: 7px; height: 7px; flex: none; border: 1px solid var(--c); transform: rotate(45deg); }
+#hud #data-panel .data-toggle-btn.active { --c: #6fd3e4; background: rgba(78, 164, 190, 0.14); }
+#hud #data-panel .data-toggle-btn.active::before { order: 1; background: var(--c); }
+#hud #data-panel .data-toggle-btn.active:is(.feed-stale, .feed-partial, .feed-fallback) { --c: #ffd27a; }
+#hud #data-panel .data-toggle-btn.active.feed-degraded { --c: #ffad72; }
+#hud #data-panel .data-toggle-btn.active.feed-unavailable { --c: #ff8585; }
+
+@media (max-width: 767px), (max-height: 520px) {
+  #hud #data-panel { width: 240px; max-height: 48dvh; }
+}
+/* Last, so a closed panel stays a small launcher at every screen size. */
+#hud #data-panel.collapsed { width: var(--left-collapsed-width); }
+#hud #data-panel.collapsed .data-panel-inner { padding: 10px 14px; }
