@@ -1,7 +1,5 @@
 import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
 import './map-credit.css';
-// The look of the left data layers panel, over hud.css.
-import './hud-skin.css';
 
 /**
  * The data credits, bottom right, in every look and view. MapLibre collects them from the sources
