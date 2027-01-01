@@ -1,6 +1,8 @@
+@import url('https://fonts.googleapis.com/css2?family=Rye&display=swap');
+
 /* The Spain panel, after the Weather panel of God's Eye View (src/ui/styles/weather.css and
-   panel-surfaces.css, MIT): glass, a small capital heading, rows split by thin lines, and an
-   accent outline on an open row. Changed here: drawn icons and larger text. */
+   panel-surfaces.css, MIT): glass, rows split by thin lines, and an accent outline on an open
+   row. Changed here: a poster-style title, drawn icons and larger text. */
 
 #spain-panel {
   position: fixed;
@@ -24,19 +26,23 @@
 
 #spain-panel * { box-sizing: border-box; }
 
+/* The title sits in the true centre; the button is placed over the right end. */
 #spain-panel .panel-header {
+  position: relative;
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  justify-content: center;
+  min-height: 42px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #c60b1e;
 }
 
 #spain-panel .panel-title {
-  font: 600 11px/1.4 'JetBrains Mono', monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(232, 234, 237, 0.65);
+  font: 400 30px/1.2 'Rye', Georgia, serif;
+  letter-spacing: 0.04em;
+  color: #ffc400;
+  text-shadow: 2px 2px 0 #c60b1e;
 }
 
 #spain-panel button { font-family: inherit; color: inherit; cursor: pointer; }
@@ -44,6 +50,9 @@
 
 /* The label stays in the page for screen readers; a plus or minus is drawn. */
 #spain-panel .panel-collapse-btn {
+  position: absolute;
+  right: 0;
+  top: 5px;
   width: 26px;
   height: 26px;
   padding: 0;
@@ -55,7 +64,7 @@
 #spain-panel .panel-collapse-btn::after { content: '+'; font: 15px/1 'JetBrains Mono', monospace; }
 #spain-panel .panel-collapse-btn[aria-expanded='true']::after { content: '\2212'; }
 
-#spain-panel[data-collapsed='true'] { width: 180px; }
+#spain-panel[data-collapsed='true'] { width: 210px; }
 #spain-panel[data-collapsed='true'] .panel-header { padding-bottom: 0; border-bottom: 0; }
 #spain-panel[data-collapsed='true'] .spain-panel-body { display: none; }
 
