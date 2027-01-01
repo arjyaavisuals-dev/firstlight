@@ -111,11 +111,26 @@
         position: fixed;
         inset: 0;
         pointer-events: none;
+        /* Eases out to nothing, so there is no line where the shade ends. */
         background: linear-gradient(
           90deg,
           rgba(2, 2, 10, 0.92) 0%,
-          rgba(2, 2, 10, 0) 28%,
-          rgba(2, 2, 10, 0) 72%,
+          rgba(2, 2, 10, 0.704) 5%,
+          rgba(2, 2, 10, 0.518) 10%,
+          rgba(2, 2, 10, 0.359) 15%,
+          rgba(2, 2, 10, 0.23) 20%,
+          rgba(2, 2, 10, 0.129) 25%,
+          rgba(2, 2, 10, 0.058) 30%,
+          rgba(2, 2, 10, 0.014) 35%,
+          rgba(2, 2, 10, 0) 40%,
+          rgba(2, 2, 10, 0) 60%,
+          rgba(2, 2, 10, 0.014) 65%,
+          rgba(2, 2, 10, 0.058) 70%,
+          rgba(2, 2, 10, 0.129) 75%,
+          rgba(2, 2, 10, 0.23) 80%,
+          rgba(2, 2, 10, 0.359) 85%,
+          rgba(2, 2, 10, 0.518) 90%,
+          rgba(2, 2, 10, 0.704) 95%,
           rgba(2, 2, 10, 0.92) 100%
         );
       }
