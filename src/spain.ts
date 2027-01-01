@@ -6,13 +6,14 @@ import './spain.css';
 import type { Incident, Train } from '../api/_spain-live';
 import { drawIcon, ICON_RATIO, type IconName } from './spain-icons';
 import { addSpainFuel } from './spain-fuel';
+import { trainCar, trainMotion } from './spain-rails';
 
 const MIN_ZOOM = 4.5;
 const TRAIN_POLL_MS = 30_000;
 const ROAD_POLL_MS = 3 * 60_000;
-/** Trains glide to each new position over the whole time until the next, so they move slowly and do not stop. */
-const GLIDE_MS = TRAIN_POLL_MS;
-const FRAME_MS = 250;
+const FRAME_MS = 100;
+/** From this zoom a train is drawn as a car lying along the track, not as a badge. */
+const CAR_ZOOM = 13;
 
 /** Rough outline of mainland Spain, [lng, lat]. */
 const MAINLAND: [number, number][] = [
@@ -44,13 +45,13 @@ const ROAD_KINDS: Record<string, [string, string]> = {
 /** Every map icon and its badge colour. */
 const ICONS = Object.entries({ ...TRAIN_KINDS, ...ROAD_KINDS }).map(([kind, [, colour]]) => [kind as IconName, colour] as const);
 const iconId = (kind: string) => `spain-icon-${kind}`;
+const carId = (kind: string) => `spain-car-${kind}`;
 /** Where incidents overlap, the higher rank is drawn on top. */
 const RANK: Record<string, number> = { accident: 2, closure: 1 };
 
 type Key = 'trains' | 'roads';
 type Feed<T> = { on: boolean; items: T[]; at: number; asked: number; loading: boolean; failed: boolean };
 const empty = <T>(): Feed<T> => ({ on: true, items: [], at: 0, asked: 0, loading: false, failed: false });
-type Glide = { train: Train; from: [number, number]; to: [number, number]; start: number };
 
 type Kid = Node | string | false | null;
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
@@ -63,7 +64,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...kid
 export function addSpain(map: MapLibreMap): void {
   addSpainFuel(map, inSpain);
   const feeds: { trains: Feed<Train>; roads: Feed<Incident> } = { trains: empty<Train>(), roads: empty<Incident>() };
-  const glides = new Map<string, Glide>();
+  const motion = trainMotion(map);
   /** The cards whose breakdown is showing. */
   const open = new Set<Key>();
   let shown = false;
@@ -138,7 +139,7 @@ export function addSpain(map: MapLibreMap): void {
     body.replaceChildren(
       card('trains', 'Trains', 'trains', [
         ...Object.entries(TRAIN_KINDS).map(([kind, [label, colour]]) => legend(kind as IconName, colour, label, trains.items.filter(t => t.kind === kind).length)),
-        h('div', 'rail-card-line', 'Trains glide between reported positions, not along the track. Source: Renfe (CC BY 4.0)'),
+        h('div', 'rail-card-line', 'Movement between reports is estimated along the railway lines. Source: Renfe (CC BY 4.0)'),
       ]),
       card('roads', 'Road incidents', 'incidents', [
         ...Object.entries(ROAD_KINDS).map(([kind, [label, colour]]) => legend(kind as IconName, colour, label, roads.items.filter(i => i.kind === kind).length)),
@@ -155,15 +156,7 @@ export function addSpain(map: MapLibreMap): void {
   const point = (lng: number, lat: number, properties: Record<string, unknown>) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [lng, lat] }, properties });
   const collection = (features: ReturnType<typeof point>[]) => ({ type: 'FeatureCollection' as const, features });
 
-  const where = (g: Glide, now: number): [number, number] => {
-    const t = Math.min(1, (now - g.start) / GLIDE_MS);
-    return [g.from[0] + (g.to[0] - g.from[0]) * t, g.from[1] + (g.to[1] - g.from[1]) * t];
-  };
-
-  function trainData() {
-    const now = Date.now();
-    return collection([...glides.values()].map(g => point(...where(g, now), { id: g.train.id, icon: iconId(g.train.kind), rank: 0 })));
-  }
+  const trainData = () => collection(motion.all().map(p => point(p.at[0], p.at[1], { id: p.train.id, icon: iconId(p.train.kind), car: carId(p.train.kind), bearing: p.bearing, rank: 0 })));
 
   const roadData = () => collection(feeds.roads.items.map(i => point(i.lng, i.lat, { id: i.id, icon: iconId(ROAD_KINDS[i.kind] ? i.kind : 'hazard'), rank: RANK[i.kind] ?? 0 })));
 
@@ -174,12 +167,14 @@ export function addSpain(map: MapLibreMap): void {
       const canvas = drawIcon(kind, colour);
       map.addImage(iconId(kind), canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: ICON_RATIO });
     }
+    for (const [kind, [, colour]] of Object.entries(TRAIN_KINDS)) if (!map.hasImage(carId(kind))) map.addImage(carId(kind), trainCar(colour), { pixelRatio: 3 });
   }
 
   /** Puts a layer on the map, or takes it off, to match the panel. */
   function layer(key: Key, on: boolean): void {
     const id = `spain-${key}`;
     const source = map.getSource<GeoJSONSource>(id);
+    if (key === 'trains') motion.sync(on);
     if (!on) {
       if (map.getLayer(id)) map.removeLayer(id);
       if (source) map.removeSource(id);
@@ -189,19 +184,41 @@ export function addSpain(map: MapLibreMap): void {
     const data = key === 'trains' ? trainData() : roadData();
     if (source) source.setData(data);
     else map.addSource(id, { type: 'geojson', data });
-    if (!map.getLayer(id))
+    if (map.getLayer(id)) return;
+    if (key === 'roads') {
       map.addLayer({
         id,
         type: 'symbol',
         source: id,
         layout: {
           'icon-image': ['get', 'icon'],
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 5, key === 'trains' ? 0.6 : 0.5, 9, 0.8, 12, 1],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.5, 9, 0.8, 12, 1],
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
           'symbol-sort-key': ['get', 'rank'],
         },
       });
+      return;
+    }
+    // Under the 3D buildings, so that they hide a train behind them.
+    const buildings = map.getStyle().layers.find(l => l.type === 'fill-extrusion')?.id;
+    map.addLayer(
+      {
+        id,
+        type: 'symbol',
+        source: id,
+        layout: {
+          'icon-image': ['step', ['zoom'], ['get', 'icon'], CAR_ZOOM, ['get', 'car']],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 9, 0.8, 12.9, 1, 13, 0.45, 17, 1.1],
+          'icon-rotate': ['step', ['zoom'], 0, CAR_ZOOM, ['get', 'bearing']],
+          'icon-rotation-alignment': 'map',
+          'icon-pitch-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      },
+      buildings,
+    );
   }
 
   function draw(): void {
@@ -212,21 +229,6 @@ export function addSpain(map: MapLibreMap): void {
       // The style is between looks: 'style.load' draws again.
     }
     render();
-  }
-
-  /** New positions: each train sets off from where it is now drawn. A long jump is not glided. */
-  function move(trains: Train[]): void {
-    const now = Date.now();
-    const seen = new Set<string>();
-    for (const train of trains) {
-      seen.add(train.id);
-      const old = glides.get(train.id);
-      const to: [number, number] = [train.lng, train.lat];
-      let from = old ? where(old, now) : to;
-      if (Math.hypot(from[0] - to[0], from[1] - to[1]) > 0.5) from = to;
-      glides.set(train.id, { train, from, to, start: now });
-    }
-    for (const id of glides.keys()) if (!seen.has(id)) glides.delete(id);
   }
 
   async function load<T>(key: Key, feed: Feed<T>, every: number): Promise<void> {
@@ -241,7 +243,7 @@ export function addSpain(map: MapLibreMap): void {
       feed.items = answer.items;
       feed.at = answer.at;
       feed.failed = false;
-      if (key === 'trains') move(answer.items as Train[]);
+      if (key === 'trains') motion.update(answer.items as Train[]);
     } catch (e) {
       console.warn('[spain]', key, e);
       feed.failed = true;
@@ -265,7 +267,7 @@ export function addSpain(map: MapLibreMap): void {
     if (!shown) {
       popup?.remove();
       // Coming back, trains start where they are reported, not where they were left.
-      glides.clear();
+      motion.clear();
       feeds.trains.asked = 0;
       feeds.trains.at = 0;
       feeds.trains.items = [];
@@ -299,10 +301,10 @@ export function addSpain(map: MapLibreMap): void {
     let lines: string[];
     let at: [number, number];
     if (hit.layer.id === 'spain-trains') {
-      const glide = glides.get(id);
-      if (!glide) return;
-      at = where(glide, Date.now());
-      lines = [glide.train.name, TRAIN_KINDS[glide.train.kind][0], glide.train.stopped ? 'At a station' : 'Running'];
+      const placed = motion.get(id);
+      if (!placed) return;
+      at = placed.at;
+      lines = [placed.train.name, TRAIN_KINDS[placed.train.kind][0], placed.train.stopped ? 'At a station' : 'Running'];
     } else {
       const i = feeds.roads.items.find(item => item.id === id);
       if (!i) return;
