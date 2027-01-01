@@ -31,3 +31,20 @@
 }
 .voice-pin-card { color: #14222b; font: 13px/1.4 Arial, sans-serif; }
 .voice-pin-card p { margin: 4px 0 0; }
+
+#drone-stop {
+  position: fixed;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 8px 14px;
+  border: 1px solid rgba(88, 213, 232, 0.6);
+  border-radius: 20px;
+  background: rgba(14, 30, 40, 0.92);
+  color: #a6f2ff;
+  font: 12px/1 'JetBrains Mono', monospace;
+  letter-spacing: 1.4px;
+  cursor: pointer;
+}
+#drone-stop[hidden] { display: none; }

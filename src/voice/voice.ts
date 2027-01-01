@@ -60,7 +60,6 @@ export function mountVoice(map: MapLibreMap, host: ActionHost): void {
   };
 
   const run = mapActions(map, host);
-  const tools = toolList(host);
   let active = false;
   /** Counts switch-ons, so that a slow connection from an earlier one is thrown away. */
   let generation = 0;
@@ -129,7 +128,8 @@ export function mountVoice(map: MapLibreMap, host: ActionHost): void {
       }
       const opened2 = await connect[id]({
         audio: opened,
-        tools,
+        // Cloudflare's usual model reads text only.
+        tools: toolList(host, id !== 'cloudflare'),
         run: async (name, args) => (current() ? run(name, args) : { error: 'Voice was switched off' }),
         status: s => current() && (statusText!.textContent = s.toUpperCase()),
         caption: (who, words) => current() && say(who === 'you' ? 'You' : 'AI', words),

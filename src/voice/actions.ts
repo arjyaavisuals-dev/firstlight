@@ -2,6 +2,7 @@
 // chosen, and one function that carries a call out. Layers are worked through their own buttons, so
 // the assistant can do exactly what a viewer can.
 import { Marker, Popup, type Map as MapLibreMap } from 'maplibre-gl';
+import { droneCamera } from './drone';
 
 export type Tool = { name: string; description: string; parameters: Record<string, unknown> };
 export type RunTool = (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -37,7 +38,8 @@ export const CATEGORIES: Record<string, string[]> = {
   transport: ['["railway"="station"]', '["amenity"="bus_station"]', '["aeroway"="aerodrome"]'],
 };
 
-export function toolList(host: ActionHost): Tool[] {
+/** `sees` is false for a service whose model cannot look at pictures. */
+export function toolList(host: ActionHost, sees = true): Tool[] {
   return [
     { name: 'get_view', description: 'Where the map is looking now (place name, coordinates, zoom), which layers are on, and the local time.', parameters: object() },
     { name: 'list_layers', description: 'Every layer that can be switched, with its id and whether it is on.', parameters: object() },
@@ -57,9 +59,29 @@ export function toolList(host: ActionHost): Tool[] {
     { name: 'go_to_mark', description: 'Fly to a pinned place by its number.', parameters: object({ number: num('Pin number') }, ['number']) },
     { name: 'clear_marks', description: 'Remove all pins.', parameters: object() },
     { name: 'get_weather', description: 'Current weather at a named place, or at the middle of the view.', parameters: object({ place: text('Optional place name') }) },
+    {
+      name: 'drone_view',
+      description: 'Circle the camera like a drone, tilted, around a place or the current view. It keeps flying until stopped.',
+      parameters: object({ place: text('Optional: fly there first'), speed: num('Degrees a second, default 6; negative turns the other way'), buildings: bool('Show 3D buildings, default true') }),
+    },
+    { name: 'stop_flying', description: 'Stop the drone camera or a guided tour.', parameters: object() },
+    {
+      name: 'guided_tour',
+      description: 'A tour you plan yourself: the camera visits each stop in turn, circles it and shows your line about it. Use for "give me a tour of ...". Returns at once while the tour plays, so only say a short introduction.',
+      parameters: object(
+        { stops: { type: 'array', description: '2 to 8 stops, in a sensible order', items: object({ place: text('Place name with its city'), line: text('One or two sentences to show there, in the viewer\'s language') }, ['place', 'line']) } },
+        ['stops'],
+      ),
+    },
+    ...(sees
+      ? [{ name: 'look_at_view', description: 'Get a picture of the map as it is now, to describe or explain what is visible: landforms, city shape, cloud or weather patterns.', parameters: object() }]
+      : []),
     { name: 'look_up', description: 'Facts about a place, landmark or topic from Wikipedia.', parameters: object({ topic: text('What to look up') }, ['topic']) },
   ];
 }
+
+/** Where a tool's result carries a picture for the model, taken out before the result is sent. */
+export const PICTURE = '__picture';
 
 type Hit = { lat: number; lng: number; name: string; box?: [number, number, number, number] };
 
@@ -99,6 +121,18 @@ const km = (aLat: number, aLng: number, bLat: number, bLng: number) => {
 export function mapActions(map: MapLibreMap, host: ActionHost): RunTool {
   type Pin = { marker: Marker; name: string; lat: number; lng: number };
   let pins: Pin[] = [];
+
+  const drone = droneCamera(map);
+  /** Counts tours, so that a stopped one does not carry on. */
+  let tour = 0;
+  const halt = () => {
+    tour++;
+    drone.stop();
+  };
+  // The viewer's own hand takes the controls back.
+  for (const type of ['pointerdown', 'wheel', 'touchstart']) map.getCanvasContainer().addEventListener(type, halt, { passive: true });
+  document.getElementById('drone-stop')?.addEventListener('click', halt);
+  window.addEventListener('plane-3d-look', halt);
 
   const clearPins = () => {
     for (const pin of pins) pin.marker.remove();
@@ -256,11 +290,104 @@ export function mapActions(map: MapLibreMap, host: ActionHost): RunTool {
     return { layer: layer.name, on: isOn(layers().find(l => l.id === layer.id)?.button ?? layer.button) };
   }
 
+  /** Down to roof height and tilted, with the buildings up if asked for. */
+  async function lowPass(buildings: boolean): Promise<void> {
+    await move(() => map.flyTo({ zoom: Math.max(16, Math.min(17, map.getZoom())), pitch: 60, duration: 2200, essential: true }));
+    const button = layers().find(l => l.id === 'city-3d')?.button;
+    // The switch moves the camera itself, so wait for that before taking off.
+    if (buildings && button && !button.disabled && !isOn(button)) await move(() => button.click());
+  }
+
+  async function droneView(place: string, speed: number, buildings: boolean): Promise<Record<string, unknown>> {
+    halt();
+    const mine = tour;
+    const arrived = place ? await goTo(place, 16) : {};
+    if (mine !== tour) return { stopped: true };
+    await lowPass(buildings);
+    if (mine !== tour) return { stopped: true };
+    drone.orbit(speed);
+    return { ...arrived, flying: true };
+  }
+
+  async function guidedTour(stops: unknown): Promise<Record<string, unknown>> {
+    const list = (Array.isArray(stops) ? stops : [])
+      .map((s: any) => ({ place: String(s?.place ?? '').trim(), line: String(s?.line ?? '').trim() }))
+      .filter(s => s.place)
+      .slice(0, 8);
+    if (!list.length) return { error: 'Give the stops' };
+    halt();
+    const mine = tour;
+    clearPins();
+    const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
+    const play = async () => {
+      for (const stop of list) {
+        let hit: Hit;
+        try {
+          hit = await geocode(stop.place);
+        } catch (error) {
+          console.warn('[voice] tour', error);
+          continue; // one place that cannot be found does not end the tour
+        }
+        if (mine !== tour) return;
+        drone.stop();
+        await move(() => map.flyTo({ center: [hit.lng, hit.lat], zoom: 16, pitch: 60, duration: 3500, essential: true }));
+        if (mine !== tour) return;
+        await lowPass(true);
+        if (mine !== tour) return;
+        addPin(stop.place, hit.lat, hit.lng, stop.line);
+        const pin = pins[pins.length - 1]!;
+        pin.marker.togglePopup();
+        drone.orbit(8);
+        // Long enough to read the line.
+        await pause(Math.max(9000, stop.line.length * 70));
+        if (mine !== tour) return;
+        pin.marker.togglePopup();
+      }
+      drone.stop();
+    };
+    void play().catch(error => console.warn('[voice] tour', error));
+    return { started: true, stops: list.map(s => s.place) };
+  }
+
+  /** The map's own picture, small enough to send. */
+  async function lookAtView(): Promise<Record<string, unknown>> {
+    // Google's terms allow its 3D tiles to be looked at by people only, not analysed by machine.
+    if (document.querySelector('.city-3d-credit:not([hidden])'))
+      return { error: "Google's 3D imagery may not be analysed by AI. Switch city-3d off, then look again." };
+    const image = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('The map did not draw')), 4000);
+      // The drawing can only be read in the same frame it is made.
+      map.once('render', () => {
+        clearTimeout(timer);
+        const source = map.getCanvas();
+        const scale = Math.min(1, 1024 / Math.max(source.width, source.height));
+        const small = document.createElement('canvas');
+        small.width = Math.round(source.width * scale);
+        small.height = Math.round(source.height * scale);
+        small.getContext('2d')!.drawImage(source, 0, 0, small.width, small.height);
+        resolve(small.toDataURL('image/jpeg', 0.8));
+      });
+      map.triggerRepaint();
+    });
+    return { picture: 'attached', about: await view(), [PICTURE]: image };
+  }
+
   const run: RunTool = async (name, args) => {
     const str = (key: string) => (typeof args[key] === 'string' ? (args[key] as string).trim() : '');
     const number = (key: string) => (Number.isFinite(Number(args[key])) && args[key] !== null && args[key] !== '' ? Number(args[key]) : undefined);
     const truth = (key: string) => args[key] === true || args[key] === 'true';
+    // Anything that moves the camera takes over from the drone and the tour.
+    if (['go_to', 'move_camera', 'mark_places', 'mark_place', 'go_to_mark', 'spin_globe'].includes(name)) halt();
     switch (name) {
+      case 'drone_view':
+        return droneView(str('place'), number('speed') ?? 6, args.buildings !== false && args.buildings !== 'false');
+      case 'stop_flying':
+        halt();
+        return { stopped: true };
+      case 'guided_tour':
+        return guidedTour(args.stops);
+      case 'look_at_view':
+        return lookAtView();
       case 'get_view':
         return view();
       case 'list_layers':

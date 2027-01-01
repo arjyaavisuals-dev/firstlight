@@ -41,6 +41,10 @@ Pick **Gemini**, **OpenAI** or **Cloudflare** in Settings (the gear button), pas
 the microphone. Ask it to go somewhere, switch layers, change the look or filter, pin historical places,
 restaurants, hospitals and more around the view, or tell you the weather or the history of a place.
 
+Also try "fly a drone around Madrid", "give me a tour of Rome", or (Gemini and OpenAI) "what am I
+looking at?". The last sends a picture of the map to the service, and is refused while Google's 3D
+imagery is on screen, which Google does not allow to be analysed.
+
 Keys stay in your browser. Gemini and OpenAI are called straight from it; Cloudflare goes through
 `api/explore.ts` (it refuses calls from web pages), so it needs the Vercel deployment or `vercel dev`,
 and speaks English. Use of each service is billed to your own account.
