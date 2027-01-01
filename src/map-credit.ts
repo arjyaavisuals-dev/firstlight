@@ -2,7 +2,7 @@ import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
 import './map-credit.css';
 
 /**
- * The data credits, bottom right, in every look and view. MapLibre collects them from the sources
+ * The data credits, bottom left, in every look and view. MapLibre collects them from the sources
  * whose layers are showing, so a layer's provider comes and goes with its switch.
  *
  * The line is put on the page, not in the map, so the panels and filters cannot cover it. Its

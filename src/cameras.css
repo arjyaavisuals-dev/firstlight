@@ -604,6 +604,7 @@
 }
 
 #cam .cam-road { color: var(--slate); font-size: 13px; }
+#cam .cam-road a { color: inherit; }
 
 #cam .cam-geo {
   color: var(--slate);

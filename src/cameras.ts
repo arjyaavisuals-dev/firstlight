@@ -13,6 +13,43 @@ type Camera = { id: number; agency: string; tz?: string; name: string; road: str
 
 const POLAND_ID = 6_000_000_000;
 
+/** Who to credit on a camera's card, and where the name links to. This is the only place the
+    agencies are credited, so keep any wording a licence asks for. */
+const CREDITS: Record<string, [url: string, words?: string]> = {
+  'Nevada DOT': ['https://www.nvroads.com'],
+  Caltrans: ['https://cwwp2.dot.ca.gov'],
+  'NYC DOT': ['https://webcams.nyctmc.org'],
+  'Transport for London': ['https://tfl.gov.uk', 'Powered by TfL Open Data'],
+  'Seoul TOPIS': ['https://topis.seoul.go.kr'],
+  'Daegu Metropolitan City': ['https://car.daegu.go.kr'],
+  'Busan City': ['https://its.busan.go.kr'],
+  'Sejong City': ['https://smart.sejong.go.kr'],
+  'Ansan City': ['https://its.ansan.go.kr'],
+  'Asan City': ['https://its.asan.go.kr'],
+  'Chungju City': ['https://its.chungju.go.kr'],
+  'Geoje City': ['https://its.geoje.go.kr'],
+  'Yeosu City': ['https://its.yeosu.go.kr'],
+  'Jecheon City': ['https://its.jecheon.go.kr'],
+  'nadmorski24.pl': ['https://nadmorski24.pl'],
+  DGT: ['https://www.dgt.es'],
+  'Ayuntamiento de Madrid': ['https://informo.madrid.es'],
+  Bizkaimove: ['https://www.bizkaimove.eus', 'Bizkaimove (Open Data Euskadi, CC BY 4.0)'],
+  SkylineWebcams: ['https://www.skylinewebcams.com'],
+};
+
+/** "© agency", linked where we know its site. */
+function creditFor(agency: string): Node {
+  const [url, words] = CREDITS[agency] ?? [];
+  const text = words ?? `\u00a9 ${agency}`;
+  if (!url) return document.createTextNode(text);
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.textContent = text;
+  return a;
+}
+
 /** Poland's list, kept in Aegis Martin's own shape (./cctv/poland) and turned into this layer's cameras. */
 async function polandCameras(): Promise<Camera[]> {
   const { fetchPolandCameras } = await import('./cctv/poland');
@@ -228,7 +265,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
         <header class="cam-head">
           <div class="cam-title">
             <h2></h2>
-            <div class="cam-row"><p class="cam-road"></p><span class="cam-tag">SRC // AGENCY</span></div>
+            <div class="cam-row"><p class="cam-road"></p><span class="cam-tag">CREDIT</span></div>
             <div class="cam-row"><p class="cam-geo" data-k="at"></p><span class="cam-tag">LOC // GPS</span></div>
           </div>
           <button type="button" class="oct" data-act="close" aria-label="Close camera" title="Close (Esc)">
@@ -483,7 +520,8 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     current = cam;
     q('h2').textContent = cam.name;
     q('[data-k="cam"]').textContent = (cam.code ?? `CAM ${String(cam.id).padStart(4, '0')}`).toUpperCase();
-    q('.cam-road').textContent = cam.road && cam.road !== cam.name ? `${cam.road}, ${cam.agency}` : cam.agency;
+    // The credit comes first, so a long road name is what gets cut.
+    q('.cam-road').replaceChildren(creditFor(cam.agency), cam.road && cam.road !== cam.name ? ` \u00b7 ${cam.road}` : '');
     q('[data-k="at"]').textContent = `${cam.lat.toFixed(4)}, ${cam.lng.toFixed(4)}`;
     el.setAttribute('aria-label', `Traffic camera: ${cam.name}`);
     const clock = clockFor(cam.tz);
@@ -618,7 +656,6 @@ export function addCameras(map: MapLibreMap): void {
       map.addSource(SOURCE, {
         type: 'geojson',
         data,
-        attribution: 'Cameras: <a href="https://www.nvroads.com" target="_blank" rel="noopener">Nevada DOT</a>, <a href="https://cwwp2.dot.ca.gov" target="_blank" rel="noopener">Caltrans</a>, <a href="https://webcams.nyctmc.org" target="_blank" rel="noopener">NYC DOT</a>, <a href="https://topis.seoul.go.kr" target="_blank" rel="noopener">Seoul TOPIS</a>, <a href="https://car.daegu.go.kr" target="_blank" rel="noopener">Daegu</a>, <a href="https://its.busan.go.kr" target="_blank" rel="noopener">Busan</a>, <a href="https://smart.sejong.go.kr" target="_blank" rel="noopener">Sejong</a>, <a href="https://its.ansan.go.kr" target="_blank" rel="noopener">Ansan</a>, <a href="https://its.asan.go.kr" target="_blank" rel="noopener">Asan</a>, <a href="https://its.chungju.go.kr" target="_blank" rel="noopener">Chungju</a>, <a href="https://its.geoje.go.kr" target="_blank" rel="noopener">Geoje</a>, <a href="https://its.yeosu.go.kr" target="_blank" rel="noopener">Yeosu</a>, <a href="https://its.jecheon.go.kr" target="_blank" rel="noopener">Jecheon</a>, <a href="https://nadmorski24.pl" target="_blank" rel="noopener">nadmorski24.pl</a>, <a href="https://www.dgt.es" target="_blank" rel="noopener">DGT</a>, <a href="https://informo.madrid.es" target="_blank" rel="noopener">Ayuntamiento de Madrid</a>, <a href="https://www.bizkaimove.eus" target="_blank" rel="noopener">Bizkaimove</a> (Open Data Euskadi, CC BY 4.0), <a href="https://www.skylinewebcams.com" target="_blank" rel="noopener">SkylineWebcams</a>',
       });
     // A new look drops the style's images along with its layers.
     for (const [id, image] of iconImages()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: ICON_RATIO });

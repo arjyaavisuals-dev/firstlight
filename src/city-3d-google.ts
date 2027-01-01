@@ -129,7 +129,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   const credit = document.createElement('div');
   credit.className = 'city-3d-credit';
   credit.style.cssText =
-    'position:absolute;right:8px;bottom:calc(var(--credit-h, 14px) + 8px);z-index:2;max-width:60%;text-align:right;pointer-events:none;' +
+    'position:absolute;left:8px;bottom:calc(var(--credit-h, 14px) + 8px);z-index:2;max-width:min(360px,60%);text-align:left;pointer-events:none;' +
     'font:11px/1.35 Arial,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;';
   credit.hidden = true;
   map.getContainer().append(credit);
