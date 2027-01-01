@@ -1,5 +1,5 @@
 // Spain's petrol stations with today's prices, from the ministry's keyless REST service.
-// A button appears while the map is on Spain. Nothing is downloaded until it is switched on.
+// Its switch is a card in the Spain panel. Nothing is downloaded until it is switched on.
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 
 const URL_ALL = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/';
@@ -12,6 +12,13 @@ type Row = Record<string, string>;
 /** The service writes numbers with a decimal comma. */
 const num = (s: string | undefined) => (s ? Number(s.replace(',', '.')) : NaN);
 
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.append(...kids);
+  return node;
+}
+
 export function addSpainFuel(map: MapLibreMap, inSpain: (lng: number, lat: number) => boolean): void {
   let on = false;
   let shown = false;
@@ -23,20 +30,42 @@ export function addSpainFuel(map: MapLibreMap, inSpain: (lng: number, lat: numbe
   let cuts = [0, 0];
   let popup: maplibregl.Popup | null = null;
 
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.hidden = true;
-  button.style.cssText =
-    'position:fixed;left:12px;top:50%;z-index:5;padding:8px 12px;border:1px solid #4fd8f5;border-radius:6px;background:rgba(8,16,22,.88);color:#e6f7fb;font:12px/1.5 monospace;cursor:pointer;text-align:left;white-space:pre-line';
-  document.body.append(button);
+  const toggle = el('button', 'panel-layer-toggle');
+  toggle.type = 'button';
+  const note = el('div', 'rail-card-line');
+  note.style.whiteSpace = 'pre-line';
+  const icon = el('span', 'data-icon', '⛽');
+  icon.setAttribute('aria-hidden', 'true');
+  const card = el(
+    'section',
+    'rail-card',
+    el('div', 'rail-card-header', el('div', 'rail-card-heading', icon, el('span', 'rail-card-title', 'Petrol stations')), toggle),
+    el('div', 'rail-card-body', note),
+  );
+
+  // The Spain panel is built right after this call, and it empties its body on every redraw:
+  // put the card back at the end each time.
+  queueMicrotask(() => {
+    const body = document.querySelector('#spain-panel .spain-panel-body');
+    if (!body) return;
+    const keep = () => {
+      if (card.parentNode !== body) body.append(card);
+    };
+    new MutationObserver(keep).observe(body, { childList: true });
+    keep();
+  });
 
   function label(): void {
-    button.setAttribute('aria-pressed', String(on));
-    if (!on) button.textContent = '⛽ Petrol stations: OFF';
-    else if (loading && !rows.length) button.textContent = '⛽ Loading stations…';
-    else if (failed && !rows.length) button.textContent = '⛽ Prices unavailable (tap twice to retry)';
+    toggle.textContent = !on ? 'OFF' : failed && !rows.length ? 'ERROR' : !rows.length ? 'LOADING' : 'ON';
+    toggle.classList.toggle('active', on);
+    toggle.setAttribute('aria-pressed', String(on));
+    toggle.setAttribute('aria-label', `Petrol stations: ${toggle.textContent}`);
+    card.classList.toggle('is-open', on);
+    card.lastElementChild!.toggleAttribute('hidden', !on);
+    if (failed && !rows.length) note.textContent = 'Prices unavailable. Switch off and on to retry.';
+    else if (loading && !rows.length) note.textContent = 'Loading…';
     else
-      button.textContent = `⛽ ${rows.length.toLocaleString('en-US')} stations: ON\nPetrol 95: 🟢 cheaper 🟡 middle 🔴 dearer\nSource: MITECO, ${date}`;
+      note.textContent = `${rows.length.toLocaleString('en-US')} stations\nPetrol 95: 🟢 cheaper 🟡 middle 🔴 dearer\nTap a dot for prices.\nSource: MITECO, ${date}`;
   }
 
   function data() {
@@ -114,12 +143,11 @@ export function addSpainFuel(map: MapLibreMap, inSpain: (lng: number, lat: numbe
     const next = map.getZoom() >= MIN_ZOOM && inSpain(lng, lat);
     if (next === shown) return;
     shown = next;
-    button.hidden = !shown;
     draw();
     void load();
   }
 
-  button.addEventListener('click', () => {
+  toggle.addEventListener('click', () => {
     on = !on;
     draw();
     void load();
