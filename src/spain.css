@@ -1,165 +1,192 @@
-/* The Spain panel: the Weather panel's glass (weather.css), under its folded header. The cards inside
-   are weather.css's .rail-card. */
+/* The Spain panel: a short stack of cards. Each has one full border, and every control is a
+   plainly bordered button. The petrol card (spain-fuel.ts) uses the same classes. */
 
 #spain-panel {
-  --glass-bg: rgba(14, 16, 22, 0.72);
-  --glass-well: rgba(255, 255, 255, 0.05);
-  --glass-border: rgba(255, 255, 255, 0.1);
-  --glass-border-hover: rgba(255, 255, 255, 0.18);
-  --glass-backdrop: blur(22px) saturate(1.6);
-  --glass-elevation: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 30px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.3);
-  --accent: #00d4ff;
-  --accent-dim: rgba(0, 212, 255, 0.15);
-  --text-primary: #e8eaed;
-  --text-secondary: rgba(232, 234, 237, 0.5);
-  --text-dim: rgba(232, 234, 237, 0.3);
-  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --panel-radius: 16px;
-  --weather-card-border: rgba(255, 255, 255, 0.08);
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
   position: fixed;
   z-index: 2;
   top: calc(240px + env(safe-area-inset-top, 0px));
   right: calc(36px + env(safe-area-inset-right, 0px));
-  width: 330px;
-  max-height: calc(100vh - 264px - env(safe-area-inset-top, 0px));
+  width: 272px;
+  max-height: min(380px, calc(100vh - 264px - env(safe-area-inset-top, 0px)));
   display: flex;
   flex-direction: column;
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+  padding: 10px;
+  color: #e6edf3;
+  background: rgba(15, 20, 27, 0.94);
+  border: 1px solid #34404d;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  font: 13px/1.4 'Instrument Sans', Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 #spain-panel * {
   box-sizing: border-box;
 }
 
+#spain-panel .panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 0 4px;
+}
+
+#spain-panel .panel-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#spain-panel button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+#spain-panel button:focus-visible {
+  outline: 2px solid #7cc7ff;
+  outline-offset: 2px;
+}
+
+#spain-panel .panel-collapse-btn,
+#spain-panel .panel-layer-toggle {
+  min-width: 52px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #1c2530;
+  border: 1px solid #465465;
+  border-radius: 8px;
+}
+
+#spain-panel .panel-collapse-btn:hover,
+#spain-panel .panel-layer-toggle:hover {
+  border-color: #8aa0b8;
+}
+
+#spain-panel .panel-layer-toggle.active {
+  color: #061521;
+  background: #6cc4f5;
+  border-color: #6cc4f5;
+}
+
 #spain-panel[data-collapsed='true'] {
-  width: 176px;
+  width: 180px;
 }
 
 #spain-panel[data-collapsed='true'] .spain-panel-body {
   display: none;
 }
 
-#spain-panel .panel-glow {
-  position: absolute;
-  inset: -20px;
-  background: radial-gradient(ellipse at center, var(--accent-dim) 0%, transparent 60%);
-  filter: blur(20px);
-  opacity: 0.25;
-  pointer-events: none;
-}
-
-#spain-panel .spain-panel-inner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 14px 14px 12px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--panel-radius);
-  backdrop-filter: var(--glass-backdrop);
-  -webkit-backdrop-filter: var(--glass-backdrop);
-  box-shadow: var(--glass-elevation);
-  max-height: inherit;
-}
-
-#spain-panel .panel-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-#spain-panel[data-collapsed='true'] .panel-header {
-  margin-bottom: 0;
-}
-
-#spain-panel .panel-title {
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
-  font-weight: 500;
-  letter-spacing: 0.13rem;
-  color: rgba(206, 232, 239, 0.72);
-}
-
-#spain-panel .panel-divider {
-  flex: 1 1 auto;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-#spain-panel .panel-collapse-btn {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid var(--glass-border);
-  border-radius: 6px;
-  background: var(--glass-well);
-  color: var(--text-primary);
-  font: 14px/1 var(--font-mono);
-  cursor: pointer;
-}
-
-#spain-panel .panel-collapse-btn:hover {
-  border-color: var(--glass-border-hover);
-}
-
 #spain-panel .spain-panel-body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   min-height: 0;
+  margin-top: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: 4px;
-  scrollbar-gutter: stable;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 212, 255, 0.46) rgba(255, 255, 255, 0.06);
+  scrollbar-color: #465465 transparent;
 }
 
-#spain-panel button {
-  font-family: inherit;
-}
-
-/* The toggle at the end of a card's header. */
-#spain-panel .panel-layer-toggle {
-  min-width: 54px;
-  padding: 4px 7px;
-  border: 1px solid rgba(98, 181, 255, 0.3);
-  border-radius: 5px;
-  color: #8fcfff;
-  background: rgba(42, 113, 171, 0.12);
-  font: 7px/1.1 var(--font-mono);
-  letter-spacing: 0.1em;
-  cursor: pointer;
-}
-
-#spain-panel .panel-layer-toggle:hover,
-#spain-panel .panel-layer-toggle:focus-visible {
-  border-color: #79c2ff;
-  color: #fff;
-  outline: none;
-}
-
-#spain-panel .panel-layer-toggle.active {
-  border-color: rgba(0, 212, 255, 0.7);
-  color: #fff;
-  background: rgba(0, 212, 255, 0.14);
-  box-shadow: 0 0 12px rgba(0, 212, 255, 0.14);
-}
-
-#spain-panel .data-icon {
-  display: inline-grid;
-  place-items: center;
+#spain-panel .rail-card {
   flex: none;
+  padding: 10px;
+  background: #161d26;
+  border: 1px solid #2d3845;
+  border-radius: 10px;
+}
+
+#spain-panel .rail-card.is-open {
+  border-color: #4f7f9e;
+}
+
+#spain-panel .rail-card-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 0;
+  cursor: default;
+}
+
+#spain-panel .rail-card-disclosure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+
+#spain-panel .rail-card-disclosure::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid #9fb0c2;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+#spain-panel .rail-card-disclosure[aria-expanded='true']::after {
+  transform: translateY(1px) rotate(225deg);
+}
+
+#spain-panel .rail-card-title {
+  color: #e6edf3;
+  font: 600 13px/1.4 'Instrument Sans', Inter, sans-serif;
+  letter-spacing: 0;
+}
+
+#spain-panel .rail-card-compact {
+  grid-column: 1 / -1;
+  color: #9fb0c2;
+  font: 11px/1.4 'Instrument Sans', Inter, sans-serif;
+  letter-spacing: 0;
+  white-space: normal;
+}
+
+#spain-panel .rail-card-body {
+  margin-top: 8px;
+  padding: 8px 0 0;
+  border-top: 1px solid #2d3845;
+}
+
+#spain-panel .rail-card-body[hidden],
+#spain-panel .data-icon {
+  display: none;
+}
+
+#spain-panel .rail-card-legend-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 0;
+}
+
+#spain-panel .rail-card-legend-entry canvas {
   width: 16px;
-  font-size: 14px;
-  line-height: 1;
+  height: 16px;
+  flex: none;
+}
+
+#spain-panel .rail-card-legend-entry b {
+  margin-left: auto;
+}
+
+#spain-panel .rail-card-legend-entry.is-zero {
+  opacity: 0.45;
+}
+
+#spain-panel .rail-card-line {
+  margin-top: 6px;
+  color: #8fa1b4;
+  font: 11px/1.5 'Instrument Sans', Inter, sans-serif;
+  letter-spacing: 0;
 }
 
 #spain-panel[hidden] {
@@ -190,7 +217,7 @@ body:has(#p3d:not([hidden])) #spain-panel {
   #spain-panel {
     top: calc(154px + env(safe-area-inset-top, 0px));
     right: calc(12px + env(safe-area-inset-right, 0px));
-    width: min(300px, calc(100vw - 24px));
+    width: min(272px, calc(100vw - 24px));
     max-height: 50vh;
   }
 
@@ -200,11 +227,11 @@ body:has(#p3d:not([hidden])) #spain-panel {
 }
 
 .spain-popup .maplibregl-popup-content {
-  color: #e8eaed;
-  background: rgba(14, 16, 22, 0.92);
-  border: 1px solid rgba(0, 212, 255, 0.45);
+  color: #e6edf3;
+  background: rgba(15, 20, 27, 0.96);
+  border: 1px solid #34404d;
   border-radius: 10px;
-  font: 11px/1.5 'JetBrains Mono', ui-monospace, monospace;
+  font: 12px/1.5 'Instrument Sans', Inter, sans-serif;
 }
 
 .spain-popup .maplibregl-popup-tip {

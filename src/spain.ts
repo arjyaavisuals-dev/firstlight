@@ -1,8 +1,7 @@
 // The Spain panel, on the right: Renfe's trains and DGT's road incidents (api/_spain-live.ts).
 // It and its map layers are there only while the map is on Spain and zoomed in to the country;
-// nothing is fetched otherwise. The panel is drawn like the Weather panel.
+// nothing is fetched otherwise. A short stack of cards, each opening to show its breakdown.
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
-import './weather/weather.css';
 import './spain.css';
 import type { Incident, Train } from '../api/_spain-live';
 import { drawIcon, ICON_RATIO, type IconName } from './spain-icons';
@@ -65,6 +64,8 @@ export function addSpain(map: MapLibreMap): void {
   addSpainFuel(map, inSpain);
   const feeds: { trains: Feed<Train>; roads: Feed<Incident> } = { trains: empty<Train>(), roads: empty<Incident>() };
   const glides = new Map<string, Glide>();
+  /** The cards whose breakdown is showing. */
+  const open = new Set<Key>();
   let shown = false;
   let collapsed = window.matchMedia('(max-width: 767px)').matches;
   let popup: maplibregl.Popup | null = null;
@@ -72,64 +73,83 @@ export function addSpain(map: MapLibreMap): void {
   const collapse = h('button', 'panel-collapse-btn');
   collapse.type = 'button';
   const body = h('div', 'spain-panel-body');
-  const root = h('aside', '', h('div', 'panel-glow'), h('div', 'spain-panel-inner', h('div', 'panel-header', h('span', 'panel-title', 'SPAIN LIVE'), h('span', 'panel-divider'), collapse), body));
+  const root = h('aside', '', h('div', 'panel-header', h('span', 'panel-title', 'Spain'), collapse), body);
   root.id = 'spain-panel';
   root.hidden = true;
   document.body.append(root);
 
-  function card(key: Key, icon: string, title: string, unit: string, detail: (Node | null)[]): HTMLElement {
+  function card(key: Key, title: string, unit: string, detail: Node[]): HTMLElement {
     const feed = feeds[key];
+    const expanded = open.has(key);
+
+    const disclose = h('button', 'rail-card-disclosure', h('span', 'rail-card-title', title));
+    disclose.type = 'button';
+    disclose.dataset.focus = `${key}-open`;
+    disclose.setAttribute('aria-expanded', String(expanded));
+    disclose.addEventListener('click', () => {
+      if (!open.delete(key)) open.add(key);
+      render();
+    });
+
     const toggle = h('button', `panel-layer-toggle${feed.on ? ' active' : ''}`, !feed.on ? 'OFF' : feed.failed && !feed.at ? 'ERROR' : !feed.at ? 'LOADING' : 'ON');
     toggle.type = 'button';
+    toggle.dataset.focus = `${key}-toggle`;
     toggle.setAttribute('aria-pressed', String(feed.on));
-    toggle.setAttribute('aria-label', `${title}: ${toggle.textContent}`);
+    toggle.setAttribute('aria-label', `${title} on map: ${toggle.textContent}`);
     toggle.addEventListener('click', () => {
       feed.on = !feed.on;
       popup?.remove();
       tick();
       draw();
     });
+
     const summary = !feed.on
-      ? 'Off'
+      ? 'Hidden from map'
       : feed.failed
         ? `Feed unavailable${feed.at ? ', showing the last answer' : ''}`
         : feed.at
           ? `${feed.items.length.toLocaleString('en-US')} ${unit} · ${new Date(feed.at).toISOString().slice(11, 16)} UTC`
           : 'Loading…';
-    const iconEl = h('span', 'data-icon', icon);
-    iconEl.setAttribute('aria-hidden', 'true');
+
     return h(
       'section',
-      `rail-card${feed.on ? ' is-open' : ''}`,
-      h('div', 'rail-card-header', h('div', 'rail-card-heading', iconEl, h('span', 'rail-card-title', title)), toggle, h('div', 'rail-card-compact', summary)),
-      feed.on && h('div', 'rail-card-body', ...detail),
+      `rail-card${expanded ? ' is-open' : ''}`,
+      h('div', 'rail-card-header', h('div', 'rail-card-heading', disclose), toggle, h('div', 'rail-card-compact', summary)),
+      expanded && h('div', 'rail-card-body', ...detail),
     );
   }
 
   function legend(kind: IconName, colour: string, label: string, count: number): HTMLElement {
     const icon = drawIcon(kind, colour);
-    icon.style.cssText = 'width:18px;height:18px;flex:none';
     icon.setAttribute('aria-hidden', 'true');
-    return h('div', 'rail-card-legend-entry', icon, h('span', 'rail-card-line', `${label}: ${count}`));
+    return h('div', `rail-card-legend-entry${count ? '' : ' is-zero'}`, icon, h('span', '', label), h('b', '', count.toLocaleString('en-US')));
   }
 
   function render(): void {
-    collapse.textContent = collapsed ? '+' : '−';
+    collapse.textContent = collapsed ? 'Show' : 'Hide';
     collapse.setAttribute('aria-expanded', String(!collapsed));
-    collapse.setAttribute('aria-label', `${collapsed ? 'Expand' : 'Collapse'} SPAIN LIVE`);
+    collapse.setAttribute('aria-label', `${collapsed ? 'Show' : 'Hide'} Spain panel`);
     root.dataset.collapsed = String(collapsed);
     if (collapsed) return;
     const { trains, roads } = feeds;
+    // A redraw replaces the cards, so keep the reading position and the focused button.
+    const scrolled = body.scrollTop;
+    const focused = (document.activeElement as HTMLElement | null)?.dataset.focus;
     body.replaceChildren(
-      card('trains', '🚆', 'Train positions', 'trains', [
+      card('trains', 'Trains', 'trains', [
         ...Object.entries(TRAIN_KINDS).map(([kind, [label, colour]]) => legend(kind as IconName, colour, label, trains.items.filter(t => t.kind === kind).length)),
-        h('div', 'rail-card-line', 'Trains glide between reported positions, not along the track.\nSource: Renfe (CC BY 4.0)'),
+        h('div', 'rail-card-line', 'Trains glide between reported positions, not along the track. Source: Renfe (CC BY 4.0)'),
       ]),
-      card('roads', '🚧', 'Road incidents', 'incidents', [
+      card('roads', 'Road incidents', 'incidents', [
         ...Object.entries(ROAD_KINDS).map(([kind, [label, colour]]) => legend(kind as IconName, colour, label, roads.items.filter(i => i.kind === kind).length)),
-        h('div', 'rail-card-line', 'Tap an icon for details. Catalonia and the Basque Country are not covered.\nSource: DGT'),
+        h('div', 'rail-card-line', 'Tap a map icon for details. Catalonia and the Basque Country are not covered. Source: DGT'),
       ]),
     );
+    // Runs after the petrol card has been put back.
+    queueMicrotask(() => {
+      body.scrollTop = scrolled;
+      if (focused) body.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus({ preventScroll: true });
+    });
   }
 
   const point = (lng: number, lat: number, properties: Record<string, unknown>) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [lng, lat] }, properties });
