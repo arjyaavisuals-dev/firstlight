@@ -7,14 +7,15 @@
  *  - Search: type a place name and press Enter (or the arrow). The place is looked up on
  *    OpenStreetMap's Nominatim and the map flies there.
  *  - Visual Presets goes to the next visual filter (Normal, Thermal, NVG, CRT, Noir, Anime), shows
- *    the filter's name in place of "Visual presets" on the bar.
- *    This is a stand-in until the filters have their own panel.
+ *    the filter's name in place of "Visual presets" on the bar, and updates the ACTIVE STYLE
+ *    readout. This is a stand-in until the filters have their own panel.
  *  - The microphone and its spectrum belong to the AI voice mode (src/voice/voice.ts).
  */
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import './control-bar.css';
 import './control-bar-motion.css';
 import { FILTER_LABELS, FILTER_ORDER, type FilterId } from './filters/registry';
+import { mountStyleIndicator } from './style-indicator';
 
 type Switch = { readonly supported: boolean; get(): FilterId; set(id: FilterId): void };
 
@@ -52,6 +53,9 @@ export function mountControlBar(map: MapLibreMap, filters: Switch): (id: string)
   const toastEl = byId('hud-toast');
   if (!dock || !searchForm || !searchInput || !presetsBtn || !toastEl) return unavailable;
 
+  // The ACTIVE STYLE readout in the top right corner follows the visual filter.
+  const styleName = (id: FilterId) => (id === 'normal' ? 'Normal' : FILTER_LABELS[id]);
+  const showStyle = mountStyleIndicator(styleName(filters.supported ? filters.get() : 'normal'));
   // The name on the Visual Presets button: it shows the filter's name once a filter has been picked.
   const presetsTitle = presetsBtn.querySelector<HTMLElement>('.wing-title');
 
@@ -147,6 +151,8 @@ export function mountControlBar(map: MapLibreMap, filters: Switch): (id: string)
   /** Sets a filter and shows its name everywhere. */
   const apply = (next: FilterId) => {
     filters.set(next);
+    showStyle(styleName(next));
+    window.dispatchEvent(new CustomEvent('filter-change', { detail: next }));
     if (presetsTitle) {
       presetsTitle.textContent = FILTER_LABELS[next].toUpperCase();
       presetsTitle.classList.remove('swap');

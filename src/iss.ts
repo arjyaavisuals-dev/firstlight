@@ -19,7 +19,7 @@ const COLOR = '#7dd3fc';
 
 const status = (state: 'load' | 'ok' | 'fail' | 'wait') => window.dispatchEvent(new CustomEvent('layer-status', { detail: { key: KEY, state } }));
 
-/** The station's height and heading, for the ORB line in the top right corner (hud-corner.ts). Null: layer off. */
+/** The station's height and heading,. Null: layer off. */
 const telemetry = (detail: { altKm: number; heading: number } | null) => window.dispatchEvent(new CustomEvent('iss-telemetry', { detail }));
 
 /** Heading, degrees clockwise from north, of the ground track from a to b. */

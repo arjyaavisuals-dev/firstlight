@@ -1,0 +1,60 @@
+/* The intelligence HUD. Values from God's Eye View's style.css as of September 2026,
+   Copyright (c) 2026 Bilawal Sidhu, MIT License: https://github.com/bilawalsidhu/gods-eye-view */
+#intel-hud {
+  --hud-color: rgba(0, 255, 255, 0.6);
+  --hud-glow: rgba(0, 255, 255, 0.4);
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+}
+#intel-hud * {
+  font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  color: var(--hud-color);
+  text-shadow: 0 0 4px var(--hud-glow);
+  text-transform: uppercase;
+  line-height: 1.6;
+}
+#intel-hud .hud-corner { position: absolute; display: flex; align-items: flex-start; gap: 6px; padding: 4px; }
+#intel-hud .hud-top-left { top: max(14vh, 136px); left: 36px; }
+#intel-hud .hud-top-right { top: max(14vh, 136px); right: 36px; text-align: right; }
+#intel-hud .hud-bottom-left { bottom: calc(2vh + 6.5rem); left: 36px; }
+#intel-hud .hud-bottom-right { bottom: calc(2vh + 6.5rem); right: 36px; text-align: right; }
+#intel-hud .hud-bracket { font-size: 22px; line-height: 1; opacity: 0.6; }
+#intel-hud .hud-content { font-size: 13px; letter-spacing: 2px; }
+/* Keeps the double spaces in these readouts. */
+#intel-hud .hud-system, #intel-hud .hud-rec, #intel-hud .hud-orbital, #hud-gsd, #hud-alt { white-space: pre; }
+#intel-hud .hud-ais-vessel { margin-top: 6px; line-height: 1.35; opacity: 0.64; }
+#intel-hud .hud-classification { font-size: 12px; letter-spacing: 2.5px; font-weight: 600; margin-bottom: 3px; }
+#intel-hud .hud-system { font-size: 13px; opacity: 0.8; }
+#intel-hud .hud-mode { font-size: 16px; font-weight: 700; letter-spacing: 4px; margin-top: 3px; }
+#intel-hud .hud-summary-wrap { margin-top: 6px; max-width: 420px; }
+#intel-hud .hud-summary-label { font-size: 9px; letter-spacing: 1.8px; opacity: 0.55; }
+#intel-hud .hud-summary {
+  margin-top: 2px;
+  min-height: 16px;
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  opacity: 0.88;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#intel-hud .hud-rec { font-size: 13px; letter-spacing: 2px; }
+#intel-hud .hud-orbital { font-size: 12px; opacity: 0.7; letter-spacing: 1.5px; }
+#intel-hud #hud-rec-dot { color: #ff3333; text-shadow: 0 0 6px rgba(255, 51, 51, 0.8); font-size: 14px; vertical-align: middle; }
+
+/* The data layers panel starts under the top left readout and stops above the bottom one. */
+@media (min-width: 768px) and (min-height: 521px) {
+  body #hud {
+    top: calc(max(14vh, 136px) + 128px);
+    max-height: calc(100dvh - max(14vh, 136px) - 128px - 2vh - 6.5rem - 56px);
+  }
+}
+
+/* Phones have no room for it, and the 3D view has its own display. */
+@media (max-width: 767px), (max-height: 520px) {
+  #intel-hud { display: none; }
+}
+body:has(#p3d:not([hidden])) #intel-hud { display: none; }

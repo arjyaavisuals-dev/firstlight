@@ -10,6 +10,7 @@ import { mountSettings } from './settings';
 import { addLoadingScreen, addVoice } from './loading';
 import { addHud } from './hud';
 import { addHumidity } from './humidity';
+import { addIntelHud } from './intel-hud';
 import { addCameras } from './cameras';
 import { addMuni } from './muni';
 import { addCape } from './cape';
@@ -94,6 +95,8 @@ const setFilter = mountControlBar(map, filters);
 mountVoice(map, { looks: LOOK_ORDER, filters: FILTER_ORDER, setFilter });
 // The settings button beside Visual Presets, for the viewer's own API keys.
 mountSettings();
+// The corner readouts. Before the panels, so they draw over it.
+addIntelHud(map);
 // Before the layers, so the HUD sees their first requests.
 addHud();
 // Live ships. Before the planes, so planes are drawn above them.
