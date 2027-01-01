@@ -83,6 +83,25 @@ function preconnect(): void {
   }
 }
 
+/**
+ * With no views given, the loader is calling itself to see whether newly loaded tiles have been
+ * drawn, and it does so again at once until they have. Nothing is drawn between frames, so those
+ * checks wait for the next one and leave the time to the map. Calls with views are not held back.
+ */
+function oncePerFrame(select: Tileset['selectTiles']): Tileset['selectTiles'] {
+  let next: Promise<number> | null = null;
+  return viewports => {
+    if (viewports) return select(viewports);
+    next ??= new Promise((resolve, reject) =>
+      requestAnimationFrame(() => {
+        next = null;
+        select(null).then(resolve, reject);
+      }),
+    );
+    return next;
+  };
+}
+
 export function photorealCity(map: MapLibreMap, changed: () => void) {
   let state: PhotoState = 'off';
   let shown = false;
@@ -115,6 +134,20 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   credit.hidden = true;
   map.getContainer().append(credit);
   let data = '';
+  /** The same names in a fixed order: the credit is rewritten only when this changes. */
+  let listed = '';
+  /** Each tile's credits, read once: they are asked for on every pass over every tile in view. */
+  const credits = new WeakMap<object, string[]>();
+  const creditsOf = (tile: Tile): string[] => {
+    const content = tile.content;
+    if (!content) return [];
+    let names = credits.get(content);
+    if (!names) {
+      names = (content.gltf?.asset?.copyright?.split(';') ?? []).map(name => name.trim()).filter(Boolean);
+      credits.set(content, names);
+    }
+    return names;
+  };
   const writeCredit = () => {
     credit.textContent = `Google · Cesium ion${data ? ` · ${data}` : ''}`;
   };
@@ -196,15 +229,15 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
         tileset = loaded;
         loaded.memoryAdjustedScreenSpaceError = FIRST_PASS;
         const select = loaded.selectTiles.bind(loaded);
-        loaded.selectTiles = viewports => select(viewports && viewports.map(real));
+        loaded.selectTiles = oncePerFrame(viewports => select(viewports && viewports.map(real)));
         if (measuring) loaded.options.loadTiles = false;
         loaded.options.onTraversalComplete = tiles => {
           const names = new Set<string>();
-          for (const tile of tiles)
-            for (const name of tile.content?.gltf?.asset?.copyright?.split(';') ?? []) if (name.trim()) names.add(name.trim());
-          const next = [...names].join(', ');
-          if (next && next !== data) {
-            data = next;
+          for (const tile of tiles) for (const name of creditsOf(tile)) names.add(name);
+          const key = [...names].sort().join(', ');
+          if (key && key !== listed) {
+            listed = key;
+            data = [...names].join(', ');
             writeCredit();
           }
           // After the loader has sent off what this pass asked for.
