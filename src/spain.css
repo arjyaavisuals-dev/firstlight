@@ -1,128 +1,65 @@
-@import url('https://fonts.googleapis.com/css2?family=Rye&display=swap');
-
-/* The Spain panel, after the Weather panel of God's Eye View (src/ui/styles/weather.css and
-   panel-surfaces.css, MIT): glass, rows split by thin lines, and an accent outline on an open
-   row. Changed here: a poster-style title, drawn icons and larger text. */
+/* The Spain panel: a short stack of cards. Each has one full border, and every control is a
+   plainly bordered button. The petrol card (spain-fuel.ts) uses the same classes. */
 
 #spain-panel {
   position: fixed;
   z-index: 2;
   top: calc(240px + env(safe-area-inset-top, 0px));
   right: calc(36px + env(safe-area-inset-right, 0px));
-  width: 300px;
-  max-height: calc(100vh - 264px - env(safe-area-inset-top, 0px));
+  width: 272px;
+  max-height: min(380px, calc(100vh - 264px - env(safe-area-inset-top, 0px)));
   display: flex;
   flex-direction: column;
-  padding: 12px;
-  color: #e8eaed;
-  background: rgba(12, 12, 20, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 16px;
-  backdrop-filter: blur(22px) saturate(1.6);
-  -webkit-backdrop-filter: blur(22px) saturate(1.6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 30px rgba(0, 0, 0, 0.42);
-  font: 12px/1.5 Inter, -apple-system, sans-serif;
+  padding: 10px;
+  color: #e6edf3;
+  background: rgba(15, 20, 27, 0.94);
+  border: 1px solid #34404d;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  font: 13px/1.4 'Instrument Sans', Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 #spain-panel * { box-sizing: border-box; }
 
-/* The title sits in the true centre; the button is placed over the right end. */
 #spain-panel .panel-header {
-  position: relative;
-  flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  padding-bottom: 6px;
-  border-bottom: 2px solid #c60b1e;
+  justify-content: space-between;
+  padding: 0 2px 0 4px;
 }
 
 #spain-panel .panel-title {
-  font: 400 30px/1.2 'Rye', Georgia, serif;
-  letter-spacing: 0.04em;
-  color: #ffc400;
-  text-shadow: 2px 2px 0 #c60b1e;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* The flag of Spain, without the coat of arms. */
+#spain-panel .panel-title::after {
+  content: '';
+  width: 21px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(#aa151b 25%, #f1bf00 25% 75%, #aa151b 75%);
 }
 
 #spain-panel button { font-family: inherit; color: inherit; cursor: pointer; }
-#spain-panel button:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
+#spain-panel button:focus-visible { outline: 2px solid #7cc7ff; outline-offset: 2px; }
 
-/* The label stays in the page for screen readers; a plus or minus is drawn. */
 #spain-panel .panel-collapse-btn {
-  position: absolute;
-  right: 0;
-  top: 5px;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  font-size: 0;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 7px;
+  min-width: 52px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #1c2530;
+  border: 1px solid #465465;
+  border-radius: 8px;
 }
-#spain-panel .panel-collapse-btn::after { content: '+'; font: 15px/1 'JetBrains Mono', monospace; }
-#spain-panel .panel-collapse-btn[aria-expanded='true']::after { content: '\2212'; }
-
-#spain-panel[data-collapsed='true'] { width: 210px; }
-#spain-panel[data-collapsed='true'] .panel-header { padding-bottom: 0; border-bottom: 0; }
-#spain-panel[data-collapsed='true'] .spain-panel-body { display: none; }
-
-#spain-panel .spain-panel-body {
-  min-height: 0;
-  padding-top: 4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 212, 255, 0.46) transparent;
-}
-
-/* Closed rows have square ends, so the dividing lines run straight. */
-#spain-panel .rail-card { border: 1px solid transparent; border-radius: 0; background: none; padding: 0 8px; }
-#spain-panel .rail-card + .rail-card { border-top-color: rgba(255, 255, 255, 0.1); }
-#spain-panel .rail-card.is-open { margin: 4px 0; border-color: rgba(0, 212, 255, 0.55); border-radius: 8px; background: rgba(42, 113, 171, 0.12); }
-
-#spain-panel .rail-card-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px 8px;
-  width: 100%;
-  padding: 9px 0;
-  cursor: default;
-}
-
-#spain-panel .rail-card-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
-#spain-panel .rail-card-disclosure { display: flex; align-items: center; gap: 8px; padding: 2px 0; background: none; border: 0; text-align: left; }
-
-/* Icons in the accent colour. Petrol's emoji is swapped for a drawn one. */
-#spain-panel .data-icon { display: none; }
-#spain-panel .rail-card-disclosure::before,
-#spain-panel .rail-card-heading > .data-icon + .rail-card-title::before {
-  content: '';
-  display: inline-block;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  vertical-align: -3px;
-  background: #00d4ff;
-  -webkit-mask: var(--icon) center / contain no-repeat;
-  mask: var(--icon) center / contain no-repeat;
-}
-#spain-panel .rail-card-heading > .data-icon + .rail-card-title::before {
-  margin-right: 8px;
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 3h10v18H4zm2 2v5h6V5zm10 3 4 3v8a2 2 0 0 1-4 0v-5h-2v-2h4v7h0v-7l-2-2z'/%3E%3C/svg%3E");
-}
-#spain-panel .rail-card:nth-child(1) .rail-card-disclosure::before {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M5 5q0-3 7-3t7 3v10q0 3-3 3l3 4h-3l-2-3h-4l-2 3H5l3-4q-3 0-3-3zm2 1v5h10V6zm2 7.500a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z'/%3E%3C/svg%3E");
-}
-#spain-panel .rail-card:nth-child(2) .rail-card-disclosure::before {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3h3L7 21H3zm7 0h3l4 18h-4zm-3 1h2v4h-2zm0 6h2v4h-2zm0 6h2v4h-2z'/%3E%3C/svg%3E");
-}
-
-#spain-panel .rail-card-disclosure::after { content: ''; width: 5px; height: 5px; border: solid rgba(232, 234, 237, 0.55); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-#spain-panel .rail-card-disclosure[aria-expanded='true']::after { transform: rotate(225deg); }
-#spain-panel .rail-card-title { color: #e8eaed; font: 500 13px/1.4 Inter, sans-serif; letter-spacing: 0.3px; }
+#spain-panel .panel-collapse-btn:hover { border-color: #8aa0b8; }
 
 #spain-panel .panel-layer-toggle {
   min-width: 52px;
@@ -136,14 +73,88 @@
 }
 #spain-panel .panel-layer-toggle.active { color: #fff; background: rgba(0, 212, 255, 0.18); border-color: #00d4ff; }
 
-#spain-panel .rail-card-compact { grid-column: 1 / -1; padding-left: 24px; font: 10px/1.5 'JetBrains Mono', monospace; letter-spacing: 0.3px; color: rgba(232, 234, 237, 0.72); white-space: normal; }
-#spain-panel .rail-card-body { padding: 0 0 9px; }
-#spain-panel .rail-card-body[hidden] { display: none; }
-#spain-panel .rail-card-legend-entry { display: flex; align-items: center; gap: 8px; min-height: 23px; margin: 0; }
-#spain-panel .rail-card-legend-entry canvas { flex: none; width: 16px; height: 16px; }
-#spain-panel .rail-card-legend-entry b { margin-left: auto; font-weight: 500; }
+#spain-panel[data-collapsed='true'] { width: 180px; }
+#spain-panel[data-collapsed='true'] .spain-panel-body { display: none; }
+
+#spain-panel .spain-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin-top: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #465465 transparent;
+}
+
+#spain-panel .rail-card {
+  flex: none;
+  padding: 10px;
+  background: #161d26;
+  border: 1px solid #2d3845;
+  border-radius: 10px;
+}
+#spain-panel .rail-card.is-open { border-color: #4f7f9e; }
+
+#spain-panel .rail-card-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 0;
+  cursor: default;
+}
+
+#spain-panel .rail-card-disclosure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+#spain-panel .rail-card-disclosure::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid #9fb0c2;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#spain-panel .rail-card-disclosure[aria-expanded='true']::after { transform: translateY(1px) rotate(225deg); }
+
+#spain-panel .rail-card-title {
+  color: #e6edf3;
+  font: 600 13px/1.4 'Instrument Sans', Inter, sans-serif;
+  letter-spacing: 0;
+}
+
+#spain-panel .rail-card-compact {
+  grid-column: 1 / -1;
+  color: #9fb0c2;
+  font: 11px/1.4 'Instrument Sans', Inter, sans-serif;
+  letter-spacing: 0;
+  white-space: normal;
+}
+
+#spain-panel .rail-card-body { margin-top: 8px; padding: 8px 0 0; border-top: 1px solid #2d3845; }
+#spain-panel .rail-card-body[hidden],
+#spain-panel .data-icon { display: none; }
+
+#spain-panel .rail-card-legend-entry { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0; }
+#spain-panel .rail-card-legend-entry canvas { width: 16px; height: 16px; flex: none; }
+#spain-panel .rail-card-legend-entry b { margin-left: auto; }
 #spain-panel .rail-card-legend-entry.is-zero { opacity: 0.45; }
-#spain-panel .rail-card-line { margin-top: 6px; font: 10px/1.6 'JetBrains Mono', monospace; letter-spacing: 0.3px; color: rgba(232, 234, 237, 0.6); }
+
+#spain-panel .rail-card-line {
+  margin-top: 6px;
+  color: #8fa1b4;
+  font: 11px/1.5 'Instrument Sans', Inter, sans-serif;
+  letter-spacing: 0;
+}
 
 #spain-panel[hidden] { display: none; }
 
@@ -163,17 +174,17 @@ body:has(#p3d:not([hidden])) #spain-panel { display: none; }
   #spain-panel {
     top: calc(154px + env(safe-area-inset-top, 0px));
     right: calc(12px + env(safe-area-inset-right, 0px));
-    width: min(300px, calc(100vw - 24px));
+    width: min(272px, calc(100vw - 24px));
     max-height: 50vh;
   }
   body:has(#thermo:not([hidden])) #spain-panel { right: calc(12px + env(safe-area-inset-right, 0px)); }
 }
 
 .spain-popup .maplibregl-popup-content {
-  color: #e8eaed;
-  background: rgba(14, 16, 22, 0.92);
-  border: 1px solid rgba(0, 212, 255, 0.45);
+  color: #e6edf3;
+  background: rgba(15, 20, 27, 0.96);
+  border: 1px solid #34404d;
   border-radius: 10px;
-  font: 11px/1.5 'JetBrains Mono', ui-monospace, monospace;
+  font: 12px/1.5 'Instrument Sans', Inter, sans-serif;
 }
 .spain-popup .maplibregl-popup-tip { display: none; }
