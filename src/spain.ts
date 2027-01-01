@@ -6,6 +6,7 @@ import './weather/weather.css';
 import './spain.css';
 import type { Incident, Train } from '../api/_spain-live';
 import { drawIcon, ICON_RATIO, type IconName } from './spain-icons';
+import { addSpainFuel } from './spain-fuel';
 
 const MIN_ZOOM = 4.5;
 const TRAIN_POLL_MS = 30_000;
@@ -61,6 +62,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...kid
 }
 
 export function addSpain(map: MapLibreMap): void {
+  addSpainFuel(map, inSpain);
   const feeds: { trains: Feed<Train>; roads: Feed<Incident> } = { trains: empty<Train>(), roads: empty<Incident>() };
   const glides = new Map<string, Glide>();
   let shown = false;
