@@ -23,7 +23,8 @@ const SATELLITE: StyleSpecification = {
   },
   layers: [
     { id: 'base', type: 'background', paint: { 'background-color': '#0e0e0e' } },
-    { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity': 0.85 } },
+    // A short fade (the default is 300 ms), so a loaded tile shows sooner.
+    { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 100 } },
   ],
 };
 

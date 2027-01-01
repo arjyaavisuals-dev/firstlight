@@ -8,7 +8,26 @@
 //    so there is less to load and draw;
 //  - the elevation keeps its detail, so the far mountains keep their shape;
 //  - the level holds steady while the camera moves a little, so loaded ground is not swapped back and forth.
-import type { Map as MapLibreMap } from 'maplibre-gl';
+import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
+
+// Tile loading. This runs when the module is imported, which is before the map is made.
+if (typeof document !== 'undefined') {
+  // Outside Safari, MapLibre decodes tiles on a single worker. Use more where there are cores for it.
+  const cores = navigator.hardwareConcurrency || 4;
+  maplibregl.setWorkerCount(Math.max(2, Math.min(4, Math.floor(cores / 2))));
+  // Open the connections to the tile servers before the first tile is asked for.
+  for (const href of [
+    'https://basemaps.cartocdn.com',
+    'https://tiles.basemaps.cartocdn.com',
+    'https://server.arcgisonline.com',
+  ]) {
+    const link = document.createElement('link');
+    link.rel = 'preconnect';
+    link.href = href;
+    link.crossOrigin = 'anonymous';
+    document.head.append(link);
+  }
+}
 
 const DETAIL = 1;
 const BLUR = 1;
