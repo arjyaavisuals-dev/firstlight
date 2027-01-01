@@ -4,6 +4,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { createFilterEngine } from './filters/engine';
 import { mountControlBar } from './control-bar';
+import { FILTER_ORDER } from './filters/registry';
+import { mountVoice } from './voice/voice';
 import { mountSettings } from './settings';
 import { addLoadingScreen, addVoice } from './loading';
 import { addHud } from './hud';
@@ -90,7 +92,9 @@ map.on('render', () => filters.draw());
 addVoice(filters);
 // The control bar at the bottom (Location, voice, Visual Presets). It switches the filters for now.
 // The old filter pill (src/filter-pill.ts, src/pill.css) is no longer mounted but is kept.
-mountControlBar(map, filters);
+const setFilter = mountControlBar(map, filters);
+// The microphone: AI voice mode, which can work the map.
+mountVoice(map, { looks: LOOK_ORDER, filters: FILTER_ORDER, setFilter });
 // The settings button beside Visual Presets, for the viewer's own API keys.
 mountSettings();
 // The top right corner: LIVE tally, UTC clock and the ISS orbit line.
@@ -155,6 +159,7 @@ let spinning = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stopSpinning = () => { spinning = false; };
 // A layer that flies the camera somewhere stops the turning first.
 window.addEventListener('stop-spin', stopSpinning);
+window.addEventListener('start-spin', () => { spinning = true; });
 const surface = map.getCanvasContainer();
 for (const type of ['pointerdown', 'wheel', 'touchstart']) {
   surface.addEventListener(type, stopSpinning, { passive: true });

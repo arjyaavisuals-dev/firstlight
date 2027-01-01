@@ -86,3 +86,10 @@
 #settings-card .note { margin-top: 14px; }
 #settings-card .error { color: #ff8a8a; }
 #settings-card .save { width: 100%; margin-top: 14px; padding: 10px; background: rgba(88, 213, 232, 0.18); letter-spacing: 1.6px; }
+
+/* AI voice: which service. */
+#settings-card h3 { margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid rgba(78, 164, 190, 0.35); font-family: 'Rajdhani', sans-serif; font-size: 15px; letter-spacing: 2px; }
+#settings-card .providers { display: flex; gap: 6px; }
+#settings-card .providers label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; padding: 8px 2px; border: 1px solid rgba(78, 164, 190, 0.45); border-radius: 4px; color: #a6f2ff; cursor: pointer; }
+#settings-card .providers label:has(input:checked) { background: rgba(88, 213, 232, 0.2); border-color: #58d5e8; }
+#settings-card .providers input { flex: none; margin: 0; accent-color: #58d5e8; }

@@ -1,6 +1,17 @@
 // API keys a viewer pastes into the settings card (src/settings.ts). They are kept in this browser only.
 
-export type KeyName = 'cesium' | 'football';
+export type KeyName =
+  | 'cesium'
+  | 'football'
+  // AI voice: which service, its key, and a model name if not the usual one.
+  | 'voiceProvider'
+  | 'gemini'
+  | 'geminiModel'
+  | 'openai'
+  | 'openaiModel'
+  | 'cfAccount'
+  | 'cfToken'
+  | 'cloudflareModel';
 
 const storageKey = (name: KeyName) => `firstlight-key-${name}`;
 

@@ -23,6 +23,7 @@ First Light (shown on screen as **God's Eye View**) is a full-screen 3D globe th
 | Air | Live aircraft, flight routes, a 3D chase view and an escort mission |
 | Sea and space | Live ships, maritime lines (submarine cable routes), the International Space Station, live satellites, satellite pass times and recent satellite imagery |
 | Weather | Wind, temperature, pressure, rain, clouds, cyclones, GFS model layers and US radar |
+| Voice | Talk to an AI guide (Gemini, OpenAI or Cloudflare, with your own key) that switches layers, flies to places and pins what is there |
 | Ground | 3D buildings (photorealistic with `VITE_CESIUM_ION_TOKEN`, OpenStreetMap without), traffic cameras, military and former defense sites, world radio, San Francisco Muni |
 | Display | Dark, White and Satellite looks, plus Thermal, NVG, CRT, Noir and Anime filters |
 
@@ -33,6 +34,16 @@ First Light (shown on screen as **God's Eye View**) is a full-screen 3D globe th
 ## Controls
 
 It turns slowly until you touch it. Drag to turn it, scroll or pinch to zoom.
+
+## Voice
+
+Pick **Gemini**, **OpenAI** or **Cloudflare** in Settings (the gear button), paste your key, and press
+the microphone. Ask it to go somewhere, switch layers, change the look or filter, pin historical places,
+restaurants, hospitals and more around the view, or tell you the weather or the history of a place.
+
+Keys stay in your browser. Gemini and OpenAI are called straight from it; Cloudflare goes through
+`api/explore.ts` (it refuses calls from web pages), so it needs the Vercel deployment or `vercel dev`,
+and speaks English. Use of each service is billed to your own account.
 
 ## Looks
 

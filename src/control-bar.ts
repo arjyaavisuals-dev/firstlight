@@ -9,9 +9,7 @@
  *  - Visual Presets goes to the next visual filter (Normal, Thermal, NVG, CRT, Noir, Anime), shows
  *    the filter's name in place of "Visual presets" on the bar, and updates the ACTIVE STYLE
  *    readout. This is a stand-in until the filters have their own panel.
- *  - The microphone switches the voice look on and off. There is no voice feature yet, so the
- *    spectrum is only drawn, and the cost stays at ~$0.00. With the voice off the spectrum is
- *    still and costs nothing to draw.
+ *  - The microphone and its spectrum belong to the AI voice mode (src/voice/voice.ts).
  */
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import './control-bar.css';
@@ -30,10 +28,6 @@ type Place = {
   boundingbox?: string[];
 };
 
-const COLS = 16;
-const ROWS = 9;
-/** The spectrum at rest. */
-const STANDBY = [3, 2, 4, 6, 3, 2, 3, 4, 6, 4, 3, 4, 6, 4, 3, 2];
 const DESIGN_WIDTH = 1040;
 const DESIGN_HEIGHT = 220;
 /** On a wide screen the bar takes this share of the screen width (matches the reference). */
@@ -49,17 +43,15 @@ const FLY_MS = 2800;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
-export function mountControlBar(map: MapLibreMap, filters: Switch): void {
+/** Returns a way to set the visual filter that keeps the bar's labels right. */
+export function mountControlBar(map: MapLibreMap, filters: Switch): (id: string) => boolean {
+  const unavailable = () => false;
   const dock = byId('hudDock');
-  const mic = byId<HTMLButtonElement>('micToggle');
-  const badge = byId('stateBadge');
-  const voiceText = byId('voiceStatusText');
-  const grid = byId('spectrumGrid');
   const searchForm = byId<HTMLFormElement>('searchForm');
   const searchInput = byId<HTMLInputElement>('searchInput');
   const presetsBtn = byId<HTMLButtonElement>('presetsBtn');
   const toastEl = byId('hud-toast');
-  if (!dock || !mic || !badge || !voiceText || !grid || !searchForm || !searchInput || !presetsBtn || !toastEl) return;
+  if (!dock || !searchForm || !searchInput || !presetsBtn || !toastEl) return unavailable;
 
   // The ACTIVE STYLE readout in the top right corner follows the visual filter.
   const showStyle = mountStyleIndicator(FILTER_LABELS[filters.supported ? filters.get() : 'normal']);
@@ -155,14 +147,8 @@ export function mountControlBar(map: MapLibreMap, filters: Switch): void {
     void search(query);
   });
 
-  /* ── Visual Presets: the next filter ────────────────────────────────────────── */
-  presetsBtn.addEventListener('click', () => {
-    pulse(presetsBtn);
-    if (!filters.supported) {
-      toast('PRESET // 03 \u2014 FILTERS UNAVAILABLE');
-      return;
-    }
-    const next = FILTER_ORDER[(FILTER_ORDER.indexOf(filters.get()) + 1) % FILTER_ORDER.length] as FilterId;
+  /** Sets a filter and shows its name everywhere. */
+  const apply = (next: FilterId) => {
     filters.set(next);
     showStyle(FILTER_LABELS[next]);
     if (presetsTitle) {
@@ -173,74 +159,17 @@ export function mountControlBar(map: MapLibreMap, filters: Switch): void {
     }
     presetsBtn.setAttribute('aria-label', `Visual presets: ${FILTER_LABELS[next]}`);
     toast(`PRESET // 03 \u2014 ${FILTER_LABELS[next].toUpperCase()}`);
-  });
-
-  /* ── Voice: the spectrum and the ON/OFF look ────────────────────────────────── */
-  const columns: HTMLElement[][] = [];
-  for (let c = 0; c < COLS; c++) {
-    const col = document.createElement('div');
-    col.className = 'spectrum-col';
-    const segments: HTMLElement[] = [];
-    for (let r = 0; r < ROWS; r++) {
-      const seg = document.createElement('div');
-      seg.className = 'led-segment';
-      col.append(seg);
-      segments.push(seg);
-    }
-    grid.append(col);
-    columns.push(segments);
-  }
-
-  let active = false;
-  /** True once the spectrum has settled back to its resting shape with the voice off: nothing moves. */
-  let resting = true;
-  let tick = 0;
-  const heights = [...STANDBY];
-
-  const drawSpectrum = () => {
-    for (let c = 0; c < COLS; c++) {
-      const level = Math.max(1, Math.min(ROWS, Math.round(heights[c] as number)));
-      for (let r = 0; r < ROWS; r++) {
-        const seg = columns[c]![r]!;
-        const lit = r < level;
-        seg.classList.toggle('lit', lit);
-        seg.classList.toggle('peak', lit && r === level - 1 && active);
-      }
-    }
   };
 
-  const animate = () => {
-    if (document.hidden) return;
-    if (!active && resting) return; // voice off: the spectrum stays still
-    tick += 0.14;
-    let moving = false;
-    for (let c = 0; c < COLS; c++) {
-      if (active) {
-        const wave = Math.sin(tick * 1.9 + c * 0.55) * 2.4 + Math.cos(tick * 1.3 - c * 0.4) * 1.6;
-        const noise = (Math.random() - 0.35) * 3.2;
-        heights[c] = (heights[c] as number) + (4.2 + wave + noise - (heights[c] as number)) * 0.48;
-      } else {
-        // Voice just switched off: ease back to the resting shape, then stop.
-        const target = STANDBY[c] as number;
-        heights[c] = (heights[c] as number) + (target - (heights[c] as number)) * 0.25;
-        if (Math.abs(target - (heights[c] as number)) > 0.02) moving = true;
-        else heights[c] = target;
-      }
+  /* ── Visual Presets: the next filter ────────────────────────────────────────── */
+  presetsBtn.addEventListener('click', () => {
+    pulse(presetsBtn);
+    if (!filters.supported) {
+      toast('PRESET // 03 \u2014 FILTERS UNAVAILABLE');
+      return;
     }
-    if (!active && !moving) resting = true;
-    drawSpectrum();
-  };
-  drawSpectrum();
-  window.setInterval(animate, 95);
-
-  mic.addEventListener('click', () => {
-    active = !active;
-    resting = false;
-    dock.classList.toggle('active', active);
-    mic.setAttribute('aria-pressed', String(active));
-    badge.textContent = active ? 'ON' : 'OFF';
-    voiceText.textContent = active ? 'VOICE ACTIVE' : 'VOICE STANDBY';
-    toast(active ? 'VOICE CHANNEL: ACTIVE' : 'VOICE CHANNEL: STANDBY');
+    const next = FILTER_ORDER[(FILTER_ORDER.indexOf(filters.get()) + 1) % FILTER_ORDER.length] as FilterId;
+    apply(next);
   });
 
   /* ── Fit the 1040 by 220 bar to the screen ──────────────────────────────────── */
@@ -265,4 +194,10 @@ export function mountControlBar(map: MapLibreMap, filters: Switch): void {
   };
   window.addEventListener('resize', fit);
   fit();
+
+  return id => {
+    if (!filters.supported || !(FILTER_ORDER as readonly string[]).includes(id)) return false;
+    apply(id as FilterId);
+    return true;
+  };
 }

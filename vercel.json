@@ -30,7 +30,7 @@
       "maxDuration": 30
     },
     "api/explore.ts": {
-      "maxDuration": 30
+      "maxDuration": 60
     },
     "api/camera.ts": {
       "maxDuration": 30
@@ -83,6 +83,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/voice-cf",
+      "destination": "/api/explore?layer=voice-cf"
+    },
     {
       "source": "/api/cyclones",
       "destination": "/api/explore?layer=cyclones"
