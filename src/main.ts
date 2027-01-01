@@ -10,7 +10,6 @@ import { mountSettings } from './settings';
 import { addLoadingScreen, addVoice } from './loading';
 import { addHud } from './hud';
 import { addHumidity } from './humidity';
-import { addHudCorner } from './hud-corner';
 import { addCameras } from './cameras';
 import { addMuni } from './muni';
 import { addCape } from './cape';
@@ -20,10 +19,8 @@ import { addCity3D } from './city-3d';
 import { addClouds } from './clouds';
 import { addFarTiles } from './far-tiles';
 import { addMaritimeLines } from './maritime-lines';
-import { addMission } from './mission';
 import { addPlanes } from './planes';
 import { addMinimap } from './plane-3d-minimap';
-import { addSanta } from './santa';
 import { addPressure } from './pressure';
 import { addProjectionToggle, chosenProjection } from './projection';
 import { addRadar } from './radar';
@@ -97,8 +94,6 @@ const setFilter = mountControlBar(map, filters);
 mountVoice(map, { looks: LOOK_ORDER, filters: FILTER_ORDER, setFilter });
 // The settings button beside Visual Presets, for the viewer's own API keys.
 mountSettings();
-// The top right corner: LIVE tally, UTC clock and the ISS orbit line.
-addHudCorner();
 // Before the layers, so the HUD sees their first requests.
 addHud();
 // Live ships. Before the planes, so planes are drawn above them.
@@ -142,9 +137,6 @@ addPasses(map);
 addCameras(map);
 // Live Muni, San Francisco only, with its own panel on the right.
 addMuni(map);
-addMission(planes3d);
-// Santa's flight. After the minimap, so the minimap follows him too.
-addSanta(planes3d, map);
 // The distant ground in the 3D view: blurrier far out, to load and draw less.
 addFarTiles(map, plane3DIsFlat);
 

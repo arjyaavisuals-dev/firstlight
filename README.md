@@ -20,7 +20,7 @@ First Light (shown on screen as **God's Eye View**) is a full-screen 3D globe th
 
 | Area | What you get |
 | --- | --- |
-| Air | Live aircraft, flight routes, a 3D chase view and an escort mission |
+| Air | Live aircraft, flight routes, a 3D chase view |
 | Sea and space | Live ships, maritime lines (submarine cable routes), the International Space Station, live satellites, satellite pass times and recent satellite imagery |
 | Weather | Wind, temperature, pressure, rain, clouds, cyclones, GFS model layers and US radar |
 | Voice | Talk to an AI guide (Gemini, OpenAI or Cloudflare, with your own key) that switches layers, flies to places and pins what is there |
