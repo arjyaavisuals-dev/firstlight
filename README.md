@@ -217,6 +217,16 @@ they can be added.
 Zoom in to Spain and a panel appears on the right with Renfe train positions (CC BY 4.0) and DGT road incidents
 (`src/spain.ts`, `api/_spain-live.ts`). Neither needs a key.
 
+## Madrid traffic
+
+Zoom in to the streets of Madrid and moving dots show the traffic (`src/traffic/`): green free,
+amber slow, red jammed, white where there is no counter, with a tag on the worst jams. They are
+simulated from the city's roadside counters (Ayuntamiento de Madrid, about every 5 minutes), not
+real vehicles. The **Madrid traffic** card in the Spain panel switches them off. The 3D buildings
+hide the dots behind them, and on the photorealistic tiles they are laid on the ground. The data
+comes through `api/_madrid-traffic.ts` (served by `api/explore.ts`). The way the dots move is ported
+from God's Eye View (MIT License).
+
 ## Traffic cameras
 
 Public traffic cameras, free and keyless: about 600 statewide from Nevada DOT

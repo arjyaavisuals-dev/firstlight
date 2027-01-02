@@ -9,6 +9,7 @@ import { GET as weather } from './_weather.js';
 import { voiceCf } from './_voice-cf.js';
 import { football } from './_spain-football.js';
 import { roads, trains } from './_spain-live.js';
+import { madridTraffic } from './_madrid-traffic.js';
 
 async function route(request: Request) {
   const url = new URL(request.url, 'http://localhost');
@@ -20,6 +21,7 @@ async function route(request: Request) {
   if (layer === 'spain-trains') return trains();
   if (layer === 'spain-roads') return roads();
   if (layer === 'spain-football') return football(request);
+  if (layer === 'madrid-traffic') return madridTraffic();
   if (layer === 'weather') return weather(request);
   if (layer === 'satellites') return satellites(request);
   if (layer === 'passes') {

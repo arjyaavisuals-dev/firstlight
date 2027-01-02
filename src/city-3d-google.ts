@@ -61,6 +61,14 @@ const RETRY_MAX_MS = 120_000;
 /** Where the tiles and their decoders come from: connected to early, to save time on the first load. */
 const HOSTS = ['https://api.cesium.com', 'https://assets.ion.cesium.com', 'https://tile.googleapis.com', 'https://unpkg.com', 'https://www.gstatic.com'];
 
+/** Whether the photorealistic city is on screen, for layers that must lie on its ground. */
+let onScreen = false;
+export const photoOnScreen = (): boolean => onScreen;
+
+/** The lowest of the markers on the map: the city goes under it, or the tiles would cover them. */
+export const cityBeneath = (map: MapLibreMap): string | undefined =>
+  map.getLayersOrder().find(id => id === 'cameras-icon' || id === 'spain-roads' || id === 'spain-trains');
+
 type Point = { lng: number; lat: number };
 
 const km = (a: Point, b: Point): number => {
@@ -123,8 +131,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   let timer = 0;
   /** The map layer the city was last drawn beneath. */
   let under: string | undefined;
-  /** The lowest of the markers on the map: the city goes under it, or the tiles would cover them. */
-  const beneath = () => map.getLayersOrder().find(id => id === 'cameras-icon' || id === 'spain-roads' || id === 'spain-trains');
+  const beneath = () => cityBeneath(map);
   /** Where the ground was measured, and how far tiles there are moved to meet the map. */
   let area: Point | null = null;
   let lift = 0;
@@ -208,6 +215,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     forgetFailed();
     state = 'failed';
     shown = false;
+    onScreen = false;
     source = null;
     tileset = null;
     area = null;
@@ -251,10 +259,13 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     };
     // In MB. Too small a cache drops tiles that are soon needed again.
     const cacheMB = constrained() ? 192 : 1024;
+    onScreen = visible && !measuring;
     const city = make(CityLayer as never, {
       id: `city-3d-${loadedAt}`,
       data: source.url,
       visible: visible && !measuring,
+      // Its surface is also the ground that draped layers (Madrid's traffic) are laid on.
+      operation: 'terrain+draw',
       // Under the camera icons and Spain's trains and incidents.
       beforeId: (under = beneath()),
       loadOptions: {

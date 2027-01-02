@@ -7,6 +7,7 @@ import type { Incident, Train } from '../api/_spain-live';
 import { drawIcon, ICON_RATIO, type IconName } from './spain-icons';
 import { addSpainFuel } from './spain-fuel';
 import { trainCar, trainMotion } from './spain-rails';
+import { madridTraffic } from './traffic/madrid';
 
 const MIN_ZOOM = 4.5;
 const TRAIN_POLL_MS = 30_000;
@@ -66,10 +67,15 @@ export function addSpain(map: MapLibreMap): void {
   const feeds: { trains: Feed<Train>; roads: Feed<Incident> } = { trains: empty<Train>(), roads: empty<Incident>() };
   const motion = trainMotion(map);
   /** The cards whose breakdown is showing. */
-  const open = new Set<Key>();
+  const open = new Set<Key | 'traffic'>();
   let shown = false;
   let collapsed = window.matchMedia('(max-width: 767px)').matches;
   let popup: maplibregl.Popup | null = null;
+
+  // Madrid's moving traffic. It redraws its card when what the card says changes.
+  const traffic = madridTraffic(map, () => {
+    if (shown) render();
+  });
 
   const collapse = h('button', 'panel-collapse-btn');
   collapse.type = 'button';
@@ -120,6 +126,30 @@ export function addSpain(map: MapLibreMap): void {
     );
   }
 
+  function trafficCard(): HTMLElement {
+    const expanded = open.has('traffic');
+    const disclose = h('button', 'rail-card-disclosure', h('span', 'rail-card-title', 'Madrid traffic'));
+    disclose.type = 'button';
+    disclose.dataset.focus = 'traffic-open';
+    disclose.setAttribute('aria-expanded', String(expanded));
+    disclose.addEventListener('click', () => {
+      if (!open.delete('traffic')) open.add('traffic');
+      render();
+    });
+    const toggle = h('button', `panel-layer-toggle${traffic.on ? ' active' : ''}`, traffic.on ? 'ON' : 'OFF');
+    toggle.type = 'button';
+    toggle.dataset.focus = 'traffic-toggle';
+    toggle.setAttribute('aria-pressed', String(traffic.on));
+    toggle.setAttribute('aria-label', `Madrid traffic on map: ${toggle.textContent}`);
+    toggle.addEventListener('click', () => traffic.toggle());
+    return h(
+      'section',
+      `rail-card${expanded ? ' is-open' : ''}`,
+      h('div', 'rail-card-header', h('div', 'rail-card-heading', disclose), toggle, h('div', 'rail-card-compact', traffic.summary())),
+      expanded && h('div', 'rail-card-body', h('div', 'rail-card-line', 'Green is free flow, amber slow, red jammed, white has no counter. The dots are simulated from the city’s roadside counters; they are not real vehicles. Source: Ayuntamiento de Madrid')),
+    );
+  }
+
   function legend(kind: IconName, colour: string, label: string, count: number): HTMLElement {
     const icon = drawIcon(kind, colour);
     icon.setAttribute('aria-hidden', 'true');
@@ -137,6 +167,7 @@ export function addSpain(map: MapLibreMap): void {
     const scrolled = body.scrollTop;
     const focused = (document.activeElement as HTMLElement | null)?.dataset.focus;
     body.replaceChildren(
+      trafficCard(),
       card('trains', 'Trains', 'trains', [
         ...Object.entries(TRAIN_KINDS).map(([kind, [label, colour]]) => legend(kind as IconName, colour, label, trains.items.filter(t => t.kind === kind).length)),
         h('div', 'rail-card-line', 'Movement between reports is estimated along the railway lines. Source: Renfe (CC BY 4.0)'),
@@ -264,6 +295,7 @@ export function addSpain(map: MapLibreMap): void {
     if (next === shown) return;
     shown = next;
     root.hidden = !shown;
+    traffic.setSpain(shown);
     if (!shown) {
       popup?.remove();
       // Coming back, trains start where they are reported, not where they were left.

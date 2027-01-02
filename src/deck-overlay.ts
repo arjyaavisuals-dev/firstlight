@@ -16,7 +16,7 @@ export const make = (layer: LayerClass, props: Record<string, unknown>): unknown
 const owned = new Map<string, unknown[]>();
 let overlay: Overlay | null = null;
 /** Bottom to top: the filled maps go under the lines. */
-const ORDER = ['city3d', 'cape', 'solar', 'humidity', 'radar', 'temperature', 'pressure'];
+const ORDER = ['city3d', 'madrid-traffic', 'cape', 'solar', 'humidity', 'radar', 'temperature', 'pressure'];
 
 const apply = (): void => overlay?.setProps({ layers: ORDER.flatMap(name => owned.get(name) ?? []) });
 

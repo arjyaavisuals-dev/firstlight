@@ -108,6 +108,10 @@
       "destination": "/api/explore?layer=satellites"
     },
     {
+      "source": "/api/madrid-traffic",
+      "destination": "/api/explore?layer=madrid-traffic"
+    },
+    {
       "source": "/api/spain-trains",
       "destination": "/api/explore?layer=spain-trains"
     },
