@@ -5,7 +5,7 @@
 // Drawn with deck.gl. On the flat map the dots sit under the 3D buildings, which hide them; on the
 // photorealistic tiles they are draped onto the ground, so that roofs and walls hide them there too.
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { cityBeneath, photoOnScreen } from '../city-3d-google';
+import { cityBeneath, constrained, photoOnScreen } from '../city-3d-google';
 import { make, setDeckLayers } from '../deck-overlay';
 import { isRoadKind, place, plan, withoutRepeats, type Car, type Jam, type LngLat, type Reading, type Road } from './sim';
 
@@ -39,15 +39,20 @@ export function madridTraffic(map: MapLibreMap, changed: () => void) {
   let summary = '';
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  /** Laying moving dots on the photorealistic tiles is too much for a phone or tablet. */
+  const tooHeavy = () => photoOnScreen() && constrained();
+
   const active = () => {
     const { lng, lat } = map.getCenter();
-    return on && spain && map.getZoom() >= MIN_ZOOM && inMadrid(lng, lat);
+    return on && spain && !tooHeavy() && map.getZoom() >= MIN_ZOOM && inMadrid(lng, lat);
   };
 
   function say(): void {
     const text = !on
       ? 'Hidden from map'
-      : !active()
+      : tooHeavy()
+        ? 'Off over photorealistic tiles on this device'
+        : !active()
         ? 'Zoom in to the streets of Madrid'
         : !at
           ? failed ? 'Readings unavailable · plain white dots' : 'Loading readings…'
@@ -208,6 +213,8 @@ export function madridTraffic(map: MapLibreMap, changed: () => void) {
     if (e.sourceId === ROADS && e.tile) stale = true;
   });
   map.on('moveend', sync);
+  // The photorealistic tiles can come or go without the map moving.
+  map.on('idle', sync);
 
   return {
     get on() {

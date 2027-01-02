@@ -50,11 +50,13 @@ const FIRST_PASS = 64;
 /** Touch screens pack more pixels into each of these, so they need a lower figure to look as good. */
 const touch = () => window.matchMedia('(pointer: coarse)').matches;
 /** Phones, tablets and low-memory devices have less room to keep tiles in. */
-const constrained = () =>
-  (touch() && !window.matchMedia('(any-pointer: fine)').matches) ||
+export const constrained = (): boolean =>
+  touch() ||
   ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
 /** Tile requests in flight at once: more fills a new area sooner, fewer leaves less stale work after a turn. */
 const MAX_REQUESTS = 30;
+/** Fewer on a constrained device: each tile being decoded takes memory. */
+const MAX_REQUESTS_SMALL = 12;
 /** The wait before failed tiles are asked for again, doubled up to the most. */
 const RETRY_MS = 5_000;
 const RETRY_MAX_MS = 120_000;
@@ -258,14 +260,16 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       }
     };
     // In MB. Too small a cache drops tiles that are soon needed again.
-    const cacheMB = constrained() ? 192 : 1024;
+    const small = constrained();
+    const cacheMB = small ? 64 : 1024;
     onScreen = visible && !measuring;
     const city = make(CityLayer as never, {
       id: `city-3d-${loadedAt}`,
       data: source.url,
       visible: visible && !measuring,
-      // Its surface is also the ground that draped layers (Madrid's traffic) are laid on.
-      operation: 'terrain+draw',
+      // Its surface is also the ground that draped layers (Madrid's traffic) are laid on. Not on a
+      // constrained device, which has no room for that.
+      operation: small ? 'draw' : 'terrain+draw',
       // Under the camera icons and Spain's trains and incidents.
       beforeId: (under = beneath()),
       loadOptions: {
@@ -273,7 +277,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
         tileset: {
           maximumScreenSpaceError: touch() ? 16 : 20,
           maximumMemoryUsage: cacheMB,
-          maxRequests: MAX_REQUESTS,
+          maxRequests: small ? MAX_REQUESTS_SMALL : MAX_REQUESTS,
         },
       },
       onTilesetLoad: (loaded: Tileset) => {

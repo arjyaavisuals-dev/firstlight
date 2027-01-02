@@ -223,7 +223,8 @@ Zoom in to the streets of Madrid and moving dots show the traffic (`src/traffic/
 amber slow, red jammed, white where there is no counter, with a tag on the worst jams. They are
 simulated from the city's roadside counters (Ayuntamiento de Madrid, about every 5 minutes), not
 real vehicles. The **Madrid traffic** card in the Spain panel switches them off. The 3D buildings
-hide the dots behind them, and on the photorealistic tiles they are laid on the ground. The data
+hide the dots behind them, and on the photorealistic tiles they are laid on the ground (on computers only:
+phones, tablets and low-memory devices leave the dots off there, to keep the view smooth). The data
 comes through `api/_madrid-traffic.ts` (served by `api/explore.ts`). The way the dots move is ported
 from God's Eye View (MIT License).
 
