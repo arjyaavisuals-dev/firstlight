@@ -15,6 +15,7 @@ import { addCameras } from './cameras';
 import { addMuni } from './muni';
 import { addCape } from './cape';
 import { addCyclones } from './cyclones';
+import { addHazards } from './hazards';
 import { addPasses, addRadio } from './explore';
 import { addCity3D } from './city-3d';
 import { addClouds } from './clouds';
@@ -145,6 +146,8 @@ addSatellites(map);
 // Recent Sentinel-2 and Landsat pictures of an area the viewer picks.
 addImagery(map);
 addCyclones(map);
+// Active fires and earthquakes.
+addHazards(map);
 addRadio(map);
 addPasses(map);
 addCameras(map);
