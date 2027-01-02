@@ -64,10 +64,9 @@ In short: the MIT grant does not extend to any third-party data. See
 DATA_SOURCES.md for the full per-source license + attribution summary, and
 remove any dataset whose terms don't fit your use.
 
-The 3D models under public/models/ are the project's procedural fleet
-models, generated from code by the project maintainers, and are covered by
-the MIT license above like the source code. See public/models/README.md.
-```
+The 3D models under public/models/ are third-party files and are NOT covered by
+the MIT license above. Each remains under its own license; see
+public/models/aircraft/README.md and the metadata inside each file.
 
 ## Antarctica bases data (public/antarctica/)
 

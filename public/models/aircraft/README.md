@@ -51,3 +51,6 @@ the manifest when it opens.
   [Creative Commons Attribution-NonCommercial-ShareAlike](http://creativecommons.org/licenses/by-nc-sa/4.0/). Used for every
   Airbus airliner type in the manifest (A300, A310, A318 to A321 and the neos, A330, A340, A350, A380), each scaled to its own real length. The file is used as downloaded; the 3D view
   only scales it to the aircraft's length. The credit is also shown on the map while the model is drawn.
+- `c-17_globemaster_iii__low_poly_3d_aircraft.glb`: ["Boeing C-17B Globemaster III"](https://sketchfab.com/3d-models/boeing-c-17b-globemaster-iii-2f58a20aa82f404889ff8870f14ddd67) by Muhamad Mirza Arrafi, licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- `iss.glb`: ["Internaitonal space station (ISS)"](https://sketchfab.com/3d-models/internaitonal-space-station-iss-85fb3a40435b457498c1cabfa30b9faf) by Freemodels, licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- `11_low_poly_us_navy_ddg-51_uss_arleigh_burke..glb`: ["1:1 Low poly US NAVY DDG-51 USS Arleigh Burke."](https://sketchfab.com/3d-models/11-low-poly-us-navy-ddg-51-uss-arleigh-burke-17be09c31c6047e4a5969b68c29eba03) by Yi Tsung Lee, licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
