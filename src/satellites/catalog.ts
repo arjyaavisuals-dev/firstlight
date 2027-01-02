@@ -5,7 +5,7 @@ import type { Elements } from './worker';
 
 /** The groups loaded when the layer starts, in order of precedence. Starlink waits to be asked for. */
 export const CORE_GROUPS = [
-  'stations', 'visual', 'gps-ops', 'glo-ops', 'galileo', 'geo', 'resource', 'weather', 'planet', 'sar', 'science', 'classified',
+  'stations', 'military', 'visual', 'gps-ops', 'glo-ops', 'galileo', 'geo', 'resource', 'weather', 'planet', 'sar', 'science', 'classified',
 ];
 
 export type Feed = {
@@ -86,16 +86,19 @@ export function addGroup(catalog: Map<number, Satellite>, group: string, feed: F
     const [operator = '', country = '', purpose = ''] = ucs.get(row.noradId) ?? [];
     const starlink = group === 'starlink';
     const { year, ...rest } = row;
+    const classId = classify({
+      noradId: row.noradId, name: row.name, groups: [group], purpose, objectType, status,
+      launchYear: Number(launch?.slice(0, 4)) || year,
+    });
+    // Debris and dead objects are not shown.
+    if (classId === null) continue;
     const satellite: Satellite = {
       ...rest,
       owner: starlink ? 'United States' : ownerName(owner ?? '') || country,
       operator: starlink ? 'SpaceX' : operator,
       purpose: starlink ? 'Communications' : purpose,
       groups: [group],
-      classId: classify({
-        noradId: row.noradId, name: row.name, groups: [group], purpose, objectType, status,
-        launchYear: Number(launch?.slice(0, 4)) || year,
-      }),
+      classId,
     };
     catalog.set(row.noradId, satellite);
     added.push(satellite);

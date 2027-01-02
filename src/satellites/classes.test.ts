@@ -10,9 +10,15 @@ describe('satellite classes', () => {
     expect(of({ name: 'USA 224', groups: ['classified'] })).toBe('classified');
   });
 
-  it('puts rocket bodies and dead satellites with the debris', () => {
-    expect(of({ name: 'SL-16 R/B' })).toBe('debris');
-    expect(of({ name: 'GPS OLD', status: '-' })).toBe('debris');
+  it('files military satellites by group and name, but not GLONASS', () => {
+    expect(of({ name: 'UNNAMED', groups: ['military'] })).toBe('military');
+    expect(of({ name: 'YAOGAN-30 A' })).toBe('military');
+    expect(of({ name: 'COSMOS 2476 (GLONASS)', groups: ['glo-ops'] })).toBe('nav');
+  });
+
+  it('leaves out rocket bodies and dead satellites', () => {
+    expect(of({ name: 'SL-16 R/B' })).toBeNull();
+    expect(of({ name: 'GPS OLD', status: '-' })).toBeNull();
   });
 
   it('prefers the recorded purpose, then the name, then the group', () => {

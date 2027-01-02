@@ -16,6 +16,8 @@ import type { SignalState } from '../temperature-legend';
 
 const ID = 'satellites';
 const PICKED = 'satellites-picked';
+/** The footprint outlines of the picked satellite (ground.ts). */
+const GROUND = 'sat-ground';
 /** How far from a dot, in px, a click still counts. */
 const REACH = 8;
 const ISS = 25544;
@@ -26,7 +28,7 @@ const SYSTEMS: Record<string, string> = { 'gps-ops': 'GPS', 'glo-ops': 'GLONASS'
 
 /** The words of a satellite's tag: its name, then its class and system. */
 function words(s: Satellite) {
-  const system = s.noradId === ISS ? 'ISS' : s.classId === 'debris' ? undefined : SYSTEMS[s.groups[0]!];
+  const system = s.noradId === ISS ? 'ISS' : SYSTEMS[s.groups[0]!];
   const name = s.noradId === ISS ? 'ISS' : s.name.trim().slice(0, 22);
   const label = CLASSES[s.classId].label.toUpperCase() + (system ? ` · ${system}` : '');
   return { name, label, station: s.classId === 'stations' };
@@ -235,7 +237,8 @@ export function addSatellites(map: MapLibreMap): void {
   function remove(): void {
     ground.set(null);
     try {
-      for (const id of [PICKED, ID]) {
+      // The footprint goes too: emptying its source alone could leave the outlines drawn.
+      for (const id of [GROUND, PICKED, ID]) {
         if (map.getLayer(id)) map.removeLayer(id);
         if (map.getSource(id)) map.removeSource(id);
       }
@@ -434,6 +437,8 @@ export function addSatellites(map: MapLibreMap): void {
     if (on) start();
     else {
       send({ type: 'stop' });
+      picked = null;
+      card.hidden = true;
       space.clear();
       remove();
     }

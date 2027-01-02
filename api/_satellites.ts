@@ -8,7 +8,7 @@
 import { inflateRawSync } from 'node:zlib';
 
 const GROUPS = new Set([
-  'stations', 'visual', 'gps-ops', 'glo-ops', 'galileo', 'geo', 'resource', 'weather', 'planet', 'sar', 'science',
+  'stations', 'military', 'visual', 'gps-ops', 'glo-ops', 'galileo', 'geo', 'resource', 'weather', 'planet', 'sar', 'science',
   'starlink', 'classified',
 ]);
 /** CelesTrak asks clients not to fetch the same data more often than every two hours. */
