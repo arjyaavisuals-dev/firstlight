@@ -263,6 +263,13 @@ The named Antarctic icebergs tracked by the [US National Ice Center](https://usi
 for its size and position. The data comes through `api/_icebergs.ts` (served by `api/explore.ts`), so the
 layer needs the Vercel deployment or `vercel dev`.
 
+## Sea ice, snow and plants
+
+Three rows under **Nature** in the Data layers panel, from [NASA GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api)
+(free, keyless): **Sea ice** (AMSR2 concentration, with a line at the ice edge), **Snow cover** (MODIS, the
+last five days together, as clouds hide the ground) and **Plant greenness** (MODIS 8-day NDVI). The app
+repaints NASA's pictures in its own colours (`src/nature-colours.ts`).
+
 ## Recent imagery
 
 Recent Sentinel-2 and Landsat 8/9 pictures at 30 m, from NASA's HLS product (free,

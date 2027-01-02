@@ -1,0 +1,5 @@
+/* The colour key under a Sea ice, Snow cover or Plant greenness row. */
+.nature-key { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; margin: 6px 0 2px; font-size: 10px; opacity: 0.85; }
+.nature-key[hidden] { display: none; }
+.nature-key i { grid-column: 1 / -1; height: 6px; border-radius: 2px; }
+.nature-key span:last-child { text-align: right; }
