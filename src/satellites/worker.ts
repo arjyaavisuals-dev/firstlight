@@ -1,6 +1,9 @@
 // Where every satellite is, worked out off the main thread. It is told the element sets
-// once, then posts one Float32Array a tick: longitude, latitude, height (km) and speed
+// once, then posts one Float32Array a frame: longitude, latitude, height (km) and speed
 // (km/s) for each, in the order they were added. NaN where an orbit cannot be worked out.
+//
+// Orbits are solved once a tick. The frames in between are blended from the positions at
+// the two ends of the tick, so satellites move evenly instead of jumping once a tick.
 import { degreesLat, degreesLong, eciToGeodetic, gstime, json2satrec, propagate, twoline2satrec, type SatRec } from 'satellite.js';
 
 export type Elements = { line1: string; line2: string } | { omm: Record<string, string | number> };
@@ -12,28 +15,59 @@ const ORBIT_STEPS = 180;
 
 /** A big catalog is worked out less often. */
 const tickMs = () => (satrecs.length > 4000 ? 2000 : 1000);
+/** Time between frames. Longer for a big catalog: every frame is redrawn in full. */
+const frameMs = () => Math.max(100, satrecs.length / 40);
 let satrecs: (SatRec | null)[] = [];
 let timer = 0;
 let running = false;
 
-function tick(): void {
-  const now = new Date();
-  const gmst = gstime(now);
-  const out = new Float32Array(satrecs.length * 4).fill(NaN);
+/** Every satellite at one moment. */
+type Solved = { time: number; values: Float32Array };
+/** The two ends of the current tick. */
+let ends: [Solved, Solved] | null = null;
+
+function solve(time: number): Solved {
+  const date = new Date(time);
+  const gmst = gstime(date);
+  const values = new Float32Array(satrecs.length * 4).fill(NaN);
   satrecs.forEach((satrec, i) => {
-    const state = satrec && propagate(satrec, now);
+    const state = satrec && propagate(satrec, date);
     if (!state || !state.position || !state.velocity || typeof state.position === 'boolean' || typeof state.velocity === 'boolean') return;
     const at = eciToGeodetic(state.position, gmst);
-    out.set([degreesLong(at.longitude), degreesLat(at.latitude), at.height, Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z)], i * 4);
+    values.set([degreesLong(at.longitude), degreesLat(at.latitude), at.height, Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z)], i * 4);
   });
+  return { time, values };
+}
+
+function frame(): void {
+  const now = Date.now();
+  if (!ends || now < ends[0].time || now >= ends[1].time) {
+    // Carry on from the last tick's end, unless it is too old (a pause, a sleeping tab).
+    const last = ends?.[1];
+    const start = last && now >= last.time && now - last.time < tickMs() ? last : solve(now);
+    ends = [start, solve(start.time + tickMs())];
+  }
+  const [from, to] = ends;
+  const k = (now - from.time) / (to.time - from.time);
+  const out = new Float32Array(to.values.length);
+  for (let i = 0; i < out.length; i++) {
+    const a = from.values[i]!;
+    let step = to.values[i]! - a;
+    // Longitude (every fourth value) goes the short way across the date line.
+    const longitude = i % 4 === 0;
+    if (longitude) step -= 360 * Math.round(step / 360);
+    let value = a + step * k;
+    if (longitude) value -= 360 * Math.round(value / 360);
+    out[i] = value;
+  }
   postMessage(out, { transfer: [out.buffer] });
 }
 
 function schedule(): void {
   self.clearTimeout(timer);
   if (!running) return;
-  tick();
-  timer = self.setTimeout(schedule, tickMs());
+  frame();
+  timer = self.setTimeout(schedule, frameMs());
 }
 
 function orbit(index: number): void {
@@ -63,7 +97,10 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
         satrecs.push(null);
       }
     }
-  } else if (data.type === 'reset') satrecs = [];
-  else running = data.type === 'run';
+    ends = null;
+  } else if (data.type === 'reset') {
+    satrecs = [];
+    ends = null;
+  } else running = data.type === 'run';
   schedule();
 };
