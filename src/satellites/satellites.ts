@@ -8,6 +8,7 @@ import './satellites.css';
 import { addGroup, CORE_GROUPS, readUcs, type Feed, type Satellite, type Ucs } from './catalog';
 import { CLASSES, type ClassId } from './classes';
 import { fetchFeed } from './feed';
+import { createGround } from './ground';
 import { addSatelliteSky } from './sky';
 import { addOrbitView, type Ring } from './space';
 import type { Orbit, ToWorker } from './worker';
@@ -51,6 +52,8 @@ export function addSatellites(map: MapLibreMap): void {
   /** Bumped by a reload, so answers for the old catalog are dropped. */
   let run = 0;
   const space = addOrbitView(map);
+  /** The picked satellite's footprint and view below. */
+  const ground = createGround(map);
   /** Orbit rings by list index, as the worker sends them. */
   const orbits = new Map<number, Float32Array>();
   let wasFlat = false;
@@ -94,7 +97,7 @@ export function addSatellites(map: MapLibreMap): void {
   }
   const card = el('dl', 'sat-card');
   card.hidden = true;
-  panel.append(header, status, filters, card, el('p', 'sat-credit', 'CelesTrak · UCS · SeeSat-L · 3D: true height · 2D: the ground below'));
+  panel.append(header, status, filters, card, ground.box, el('p', 'sat-credit', 'CelesTrak · UCS · SeeSat-L · 3D: true height · 2D: the ground below'));
   document.body.append(panel);
 
   /** One Data layers row for each class, under the Satellites row. */
@@ -230,6 +233,7 @@ export function addSatellites(map: MapLibreMap): void {
   }
 
   function remove(): void {
+    ground.set(null);
     try {
       for (const id of [PICKED, ID]) {
         if (map.getLayer(id)) map.removeLayer(id);
@@ -262,6 +266,13 @@ export function addSatellites(map: MapLibreMap): void {
     for (const [term, value] of rows) if (value) card.append(el('dt', '', term), el('dd', '', value));
   }
 
+  /** Brings the footprint and view below to where the picked satellite is now. */
+  function showGround(): void {
+    const i = picked ? list.indexOf(picked) : -1;
+    const at = i < 0 ? null : where(i);
+    ground.set(picked && at ? { id: picked.noradId, lng: at[0], lat: at[1], km: positions[i * 4 + 2]! } : null);
+  }
+
   function draw(): void {
     if (!on) return;
     ensure();
@@ -276,6 +287,7 @@ export function addSatellites(map: MapLibreMap): void {
     else orbitDraw();
     sync();
     describe();
+    showGround();
     if (positions.length) report('ok');
   }
 
