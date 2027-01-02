@@ -256,6 +256,13 @@ directly. Korean cameras are named in Korean, as the cities name them. Unlike
 Aegis Martin, the list does not test each stream first (too slow for a
 function), so a camera that is switched off shows as unavailable.
 
+## Icebergs
+
+The named Antarctic icebergs tracked by the [US National Ice Center](https://usicecenter.gov/Products/AntarcIcebergs)
+(free, keyless, updated weekly). Turn on the **Icebergs** row in the Data layers panel and click a berg
+for its size and position. The data comes through `api/_icebergs.ts` (served by `api/explore.ts`), so the
+layer needs the Vercel deployment or `vercel dev`.
+
 ## Recent imagery
 
 Recent Sentinel-2 and Landsat 8/9 pictures at 30 m, from NASA's HLS product (free,

@@ -92,6 +92,10 @@
       "destination": "/api/explore?layer=aurora"
     },
     {
+      "source": "/api/icebergs",
+      "destination": "/api/explore?layer=icebergs"
+    },
+    {
       "source": "/api/cyclones",
       "destination": "/api/explore?layer=cyclones"
     },

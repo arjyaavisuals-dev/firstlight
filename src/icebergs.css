@@ -1,0 +1,12 @@
+/* The card a click on an iceberg opens. */
+.iceberg-popup .maplibregl-popup-content {
+  padding: 10px 28px 10px 12px;
+  border-radius: 8px;
+  background: #0b1822;
+  color: #e3eef2;
+  font: 500 12px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+.iceberg-popup p { margin: 2px 0; }
+.iceberg-popup small { color: #8fb3c2; }
+.iceberg-popup .maplibregl-popup-close-button { color: #e3eef2; }
+.iceberg-popup .maplibregl-popup-tip { border-top-color: #0b1822; border-bottom-color: #0b1822; }

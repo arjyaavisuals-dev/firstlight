@@ -13,6 +13,7 @@ import { addHumidity } from './humidity';
 import { addIntelHud } from './intel-hud';
 import { addCameras } from './cameras';
 import { addAntarctica } from './antarctica';
+import { addIcebergs } from './icebergs';
 import { addMuni } from './muni';
 import { addCape } from './cape';
 import { addCyclones } from './cyclones';
@@ -158,6 +159,7 @@ addPasses(map);
 addCameras(map);
 // Antarctic stations, protected areas and historic sites.
 addAntarctica(map);
+addIcebergs(map);
 // Live Muni, San Francisco only, with its own panel on the right.
 addMuni(map);
 // The distant ground in the 3D view: blurrier far out, to load and draw less.
