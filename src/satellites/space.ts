@@ -3,8 +3,10 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { siderealAngle } from '../sky-math';
 import { EARTH_KM, projector, unit, type View } from './orbit-math';
+import { drawTags, type Tagged } from './tags';
 
-export type Dot = { id: number; color: string; lng: number; lat: number; km: number };
+export type Words = { name: string; label: string; station: boolean };
+export type Dot = { id: number; color: string; lng: number; lat: number; km: number; words?: Words };
 export type Ring = {
   color: string;
   /** [longitude among the stars, latitude, height km] round one orbit. */
@@ -22,6 +24,9 @@ export function addOrbitView(map: MapLibreMap) {
   /** Dots of one colour, drawn together. */
   let batches = new Map<string, { ids: number[]; at: Float32Array }>();
   let rings: Ring[] = [];
+  let names = new Map<number, Words>();
+  /** Who had a tag in the last frame: they keep it, so tags don't jump between neighbours. */
+  let tagged = new Set<number>();
   let picked = 0;
   let on = false;
   /** Where the dots were last drawn, for clicks. */
@@ -75,7 +80,6 @@ export function addOrbitView(map: MapLibreMap) {
     ctx.globalAlpha = 1;
 
     const size = Math.max(1.6, Math.min(5, 1.2 + view.zoom * 0.6));
-    let special: { id: number; x: number; y: number }[] = [];
     for (const [color, { ids, at }] of batches) {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -84,23 +88,29 @@ export function addOrbitView(map: MapLibreMap) {
         if (!p || p[0] < -8 || p[1] < -8 || p[0] > width + 8 || p[1] > height + 8) continue;
         const s = { id: ids[i]!, x: p[0], y: p[1] };
         seen.push(s);
-        if (s.id === ISS || s.id === picked) special.push(s);
         ctx.rect(s.x - size / 2, s.y - size / 2, size, size);
       }
       ctx.fill();
     }
 
-    ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
-    ctx.textBaseline = 'middle';
     ctx.strokeStyle = '#ffffff';
-    ctx.fillStyle = '#ffffff';
-    for (const s of special) {
-      ctx.lineWidth = s.id === picked ? 2 : 1;
+    ctx.lineWidth = 2;
+    for (const s of seen) {
+      if (s.id !== picked) continue;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.id === picked ? 9 : 7, 0, 2 * Math.PI);
+      ctx.arc(s.x, s.y, 7, 0, 2 * Math.PI);
       ctx.stroke();
-      if (s.id === ISS) ctx.fillText('ISS', s.x + 12, s.y);
     }
+
+    const candidates: Tagged[] = [];
+    for (const s of seen) {
+      const words = names.get(s.id);
+      // Starlink is points only: thousands of near-identical names.
+      if (!words) continue;
+      const priority = s.id === picked ? 4 : s.id === ISS ? 3 : words.station ? 2 : tagged.has(s.id) ? 1 : 0;
+      candidates.push({ id: s.id, x: s.x, y: s.y, name: words.name, label: words.label, priority });
+    }
+    tagged = drawTags(ctx, candidates);
   }
 
   map.on('render', () => {
@@ -124,6 +134,7 @@ export function addOrbitView(map: MapLibreMap) {
         }),
       );
       rings = orbits;
+      names = new Map(dots.flatMap(d => (d.words ? [[d.id, d.words] as const] : [])));
       picked = pickedId;
       on = true;
       draw();

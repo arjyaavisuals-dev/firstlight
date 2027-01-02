@@ -263,7 +263,8 @@ layers panel. On the 3D globe every satellite floats at its true height, and the
 station and the one you pick have their orbit drawn round the Earth; on the 2D map each dot is
 the point on the ground directly below. The
 panel filters by class (Stations, Imaging, Navigation, Telecom, Starlink, Probes,
-Debris, Classified), all on to begin with. Click a dot for its
+Debris, Classified), all on to begin with. On the globe, up to 30 satellites carry a tag with their
+name and class; Starlink is drawn as points only. Click a dot for its
 owner, operator, purpose, height and speed. Operators and purposes are from the UCS
 Satellite Database (release 5-1-2023). The data comes through `api/_satellites.ts`
 (served by `api/explore.ts`), so the layer needs the Vercel deployment or

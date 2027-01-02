@@ -7,6 +7,7 @@ import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './satellites.css';
 import { addGroup, CORE_GROUPS, readUcs, type Feed, type Satellite, type Ucs } from './catalog';
 import { CLASSES, type ClassId } from './classes';
+import { fetchFeed } from './feed';
 import { addSatelliteSky } from './sky';
 import { addOrbitView, type Ring } from './space';
 import type { Orbit, ToWorker } from './worker';
@@ -17,6 +18,16 @@ const PICKED = 'satellites-picked';
 /** How far from a dot, in px, a click still counts. */
 const REACH = 8;
 const ISS = 25544;
+/** The system a satellite belongs to, by the group it came in. */
+const SYSTEMS: Record<string, string> = { 'gps-ops': 'GPS', 'glo-ops': 'GLONASS', galileo: 'GALILEO', geo: 'GEO' };
+
+/** The words of a satellite's tag: its name, then its class and system. */
+function words(s: Satellite) {
+  const system = s.noradId === ISS ? 'ISS' : s.classId === 'debris' ? undefined : SYSTEMS[s.groups[0]!];
+  const name = s.noradId === ISS ? 'ISS' : s.name.trim().slice(0, 22);
+  const label = CLASSES[s.classId].label.toUpperCase() + (system ? ` · ${system}` : '');
+  return { name, label, station: s.classId === 'stations' };
+}
 /** Elements older than this are asked for again. */
 const STALE_MS = 6 * 3_600_000;
 
@@ -115,7 +126,7 @@ export function addSatellites(map: MapLibreMap): void {
     for (let i = 0; i < list.length; i++) {
       const s = list[i]!;
       const at = shown.has(s.classId) && where(i);
-      if (at) dots.push({ id: s.noradId, color: CLASSES[s.classId].color, lng: at[0], lat: at[1], km: positions[i * 4 + 2]! });
+      if (at) dots.push({ id: s.noradId, color: CLASSES[s.classId].color, lng: at[0], lat: at[1], km: positions[i * 4 + 2]!, words: s.classId === 'starlink' ? undefined : words(s) });
     }
     const rings: Ring[] = [];
     list.forEach((s, i) => {
@@ -202,9 +213,7 @@ export function addSatellites(map: MapLibreMap): void {
   }
 
   async function fetchGroup(group: string): Promise<Feed> {
-    const res = await fetch(`/api/satellites?group=${group}`, { signal: AbortSignal.timeout(40_000) });
-    if (!res.ok) throw new Error(`${group}: ${res.status}`);
-    return (await res.json()) as Feed;
+    return fetchFeed(group);
   }
 
   function take(group: string, feed: Feed): void {
@@ -251,7 +260,8 @@ export function addSatellites(map: MapLibreMap): void {
       report('fail');
       return;
     }
-    loadedAt = Date.now();
+    // With feeds missing, switching the layer off and on asks for them again.
+    loadedAt = failed ? 0 : Date.now();
     status.textContent = failed ? `${failed} of ${CORE_GROUPS.length} feeds did not answer.` : 'Click a dot for details.';
     if (shown.has('starlink')) void loadStarlink();
   }
