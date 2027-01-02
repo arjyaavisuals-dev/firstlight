@@ -1,7 +1,8 @@
 // The day and night switch beside the look buttons. On, the half of the Earth where it is night now
 // is shaded and shows its city lights (NASA Black Marble), on any look.
 import maplibregl, { type Map as MapLibreMap, type RasterTileSource } from 'maplibre-gl';
-import { hasNight, shadeTile, TILE } from './day-night-shade';
+import { TILE } from './day-night-shade';
+import type { FromShader, ToShader } from './day-night-worker';
 
 const ID = 'day-night';
 const PROTOCOL = 'daynight';
@@ -13,36 +14,43 @@ const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="cu
 
 const tiles = () => `${PROTOCOL}://{z}/{x}/{y}?t=${Math.floor(Date.now() / STEP_MS) * STEP_MS}`;
 
-/** Shading a tile is work for the main thread: one a frame, so that tiles arriving together don't stall it. */
-let queue = Promise.resolve();
-const turn = () =>
-  (queue = queue.then(
-    () => new Promise<void>(resolve => (document.hidden ? setTimeout(resolve) : requestAnimationFrame(() => resolve()))),
-  ));
+let shader: Worker | null = null;
+let asked = 0;
+const waiting = new Map<number, { done: (image: ImageBitmap) => void; fail: (reason: unknown) => void }>();
 
-async function loadTile(url: string, signal: AbortSignal): Promise<ImageBitmap> {
+function startShader(): Worker {
+  const worker = new Worker(new URL('./day-night-worker.ts', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data }: MessageEvent<FromShader>) => {
+    const tile = waiting.get(data.id);
+    waiting.delete(data.id);
+    if ('image' in data) {
+      if (tile) tile.done(data.image);
+      else data.image.close();
+    } else tile?.fail(new Error(data.error));
+  };
+  worker.onerror = e => {
+    console.warn('[day-night] worker', e.message);
+    for (const tile of waiting.values()) tile.fail(new Error('no night tiles'));
+    waiting.clear();
+    worker.terminate();
+    shader = null;
+  };
+  return worker;
+}
+
+function loadTile(url: string, signal: AbortSignal): Promise<ImageBitmap> {
   const [, z, x, y, time] = url.match(/\/\/(\d+)\/(\d+)\/(\d+)\?t=(\d+)/)!.map(Number);
-  const canvas = new OffscreenCanvas(TILE, TILE);
-  const pen = canvas.getContext('2d', { willReadFrequently: true })!;
-  if (!hasNight(z, x, y, time)) return canvas.transferToImageBitmap();
-  let picture: ImageBitmap | null = null;
-  try {
-    const res = await fetch(`${LIGHTS}/${z}/${y}/${x}.png`, { signal });
-    if (res.ok) picture = await createImageBitmap(await res.blob());
-  } catch (e) {
-    if (signal.aborted) throw e;
-  }
-  await turn();
-  // The map may have moved on while the tile waited.
-  signal.throwIfAborted();
-  let lights: Uint8ClampedArray | null = null;
-  if (picture) {
-    pen.drawImage(picture, 0, 0, TILE, TILE);
-    picture.close();
-    lights = pen.getImageData(0, 0, TILE, TILE).data;
-  }
-  pen.putImageData(new ImageData(shadeTile(z, x, y, time, lights), TILE, TILE), 0, 0);
-  return canvas.transferToImageBitmap();
+  const worker = (shader ??= startShader());
+  const id = ++asked;
+  return new Promise((done, fail) => {
+    waiting.set(id, { done, fail });
+    signal.addEventListener('abort', () => {
+      if (!waiting.delete(id)) return;
+      worker.postMessage({ id, cancel: true } satisfies ToShader);
+      fail(signal.reason);
+    }, { once: true });
+    worker.postMessage({ id, z, x, y, time, url: `${LIGHTS}/${z}/${y}/${x}.png` } satisfies ToShader);
+  });
 }
 
 export function addDayNight(map: MapLibreMap, after: Element): void {
@@ -66,8 +74,9 @@ export function addDayNight(map: MapLibreMap, after: Element): void {
     const layers = map.getStyle().layers;
     const ground = layers.findIndex(l => l.id === 'imagery');
     const before = ground >= 0 ? layers[ground + 1]?.id : layers.find(l => l.type === 'symbol')?.id;
-    // Lighter close up, where the night picture is only a blur and the streets should still show.
-    map.addLayer({ id: ID, type: 'raster', source: ID, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 8, 1, 14, 0.55], 'raster-fade-duration': 0 } }, before);
+    // Fainter the closer in: the night picture stops at zoom 8, and stretched further it only
+    // blurs the streets under it.
+    map.addLayer({ id: ID, type: 'raster', source: ID, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 8, 1, 11, 0.5, 14, 0.3], 'raster-fade-duration': 0 } }, before);
   }
 
   const button = document.createElement('button');

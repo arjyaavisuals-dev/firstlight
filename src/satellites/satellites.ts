@@ -282,6 +282,18 @@ export function addSatellites(map: MapLibreMap): void {
     ground.set(picked && at ? { id: picked.noradId, lng: at[0], lat: at[1], km: positions[i * 4 + 2]! } : null);
   }
 
+  /** Sources already emptied. Emptying one again every tick would keep the map reloading it. */
+  const emptied = new WeakSet<GeoJSONSource>();
+  function put(id: string, data: { type: 'FeatureCollection'; features: unknown[] }): void {
+    const source = map.getSource(id) as GeoJSONSource | undefined;
+    if (!source) return;
+    const empty = !data.features.length;
+    if (empty && emptied.has(source)) return;
+    if (empty) emptied.add(source);
+    else emptied.delete(source);
+    source.setData(data as never);
+  }
+
   function draw(): void {
     if (!on) return;
     ensure();
@@ -290,8 +302,8 @@ export function addSatellites(map: MapLibreMap): void {
     const none = { type: 'FeatureCollection' as const, features: [] };
     const data = wasFlat ? points() : none;
     count = list.reduce((n, s, i) => n + Number(shown.has(s.classId) && !!where(i)), 0);
-    (map.getSource(ID) as GeoJSONSource | undefined)?.setData(data as never);
-    (map.getSource(PICKED) as GeoJSONSource | undefined)?.setData((wasFlat && picked ? points(picked) : none) as never);
+    put(ID, data);
+    put(PICKED, wasFlat && picked ? points(picked) : none);
     if (wasFlat) space.clear();
     else orbitDraw();
     sync();
