@@ -1023,4 +1023,13 @@ export function addCameras(map: MapLibreMap): void {
     else stop();
   });
   document.body.append(polarButton);
+
+  // The Antarctica bases card asks for a station's webcam.
+  window.addEventListener('open-antarctica-cam', e => {
+    const cam = ANTARCTIC.find(c => c.code === (e as CustomEvent<string>).detail);
+    if (!cam || !ready) return;
+    if (!on && !antarcticOn) polarButton.click();
+    choose(cam);
+    map.easeTo({ center: [cam.lng, cam.lat], zoom: Math.max(map.getZoom(), 5), duration: 900 });
+  });
 }

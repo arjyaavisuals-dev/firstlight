@@ -68,3 +68,11 @@ The 3D models under public/models/ are the project's procedural fleet
 models, generated from code by the project maintainers, and are covered by
 the MIT license above like the source code. See public/models/README.md.
 ```
+
+## Antarctica bases data (public/antarctica/)
+
+- Station positions, elevations and years: COMNAP Antarctic Facilities list v3.5.0 (COMNAP 2024),
+  https://github.com/PolarGeospatialCenter/comnap-antarctic-facilities. COMNAP allows free use for
+  educational and non-commercial purposes only.
+- Protected and managed area corner points and historic sites: Antarctic Treaty management plans and
+  the Historic Sites and Monuments list. Outlines are simplified.
