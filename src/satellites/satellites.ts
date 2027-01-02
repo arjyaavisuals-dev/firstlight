@@ -135,6 +135,10 @@ export function addSatellites(map: MapLibreMap): void {
   }
 
   /** Brings the rows and the panel's chips up to date. */
+  const write = (element: Element, text: string) => {
+    if (element.textContent !== text) element.textContent = text;
+  };
+
   function sync(): void {
     const totals = new Map<ClassId, number>();
     for (const s of list) totals.set(s.classId, (totals.get(s.classId) ?? 0) + 1);
@@ -142,15 +146,17 @@ export function addSatellites(map: MapLibreMap): void {
       const pressed = on && shown.has(id);
       const waiting = pressed && (id === 'starlink' ? starlink === 'loading' || loading : loading);
       const label = !pressed ? 'OFF' : waiting ? 'LOADING' : 'ON';
-      button.className = pressed ? `data-toggle-btn active ${waiting ? 'feed-loading' : 'feed-nominal'}` : 'data-toggle-btn';
-      button.textContent = label;
+      // This runs with every answer from the worker: only what changed is written.
+      const look = pressed ? `data-toggle-btn active ${waiting ? 'feed-loading' : 'feed-nominal'}` : 'data-toggle-btn';
+      if (button.className !== look) button.className = look;
+      write(button, label);
       button.setAttribute('aria-pressed', String(pressed));
       button.setAttribute('aria-label', `${CLASSES[id].label} satellites: ${label}`);
       const n = totals.get(id);
-      number.textContent = !n ? '—' : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
+      write(number, !n ? '—' : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
       number.classList.toggle('data-count-empty', !n);
       const chip = chips.get(id)!;
-      chip.textContent = id === 'starlink' && starlink !== 'yes' ? '—' : String(n ?? 0);
+      write(chip, id === 'starlink' && starlink !== 'yes' ? '—' : String(n ?? 0));
       chip.parentElement!.setAttribute('aria-pressed', String(shown.has(id)));
     }
   }
@@ -377,7 +383,8 @@ export function addSatellites(map: MapLibreMap): void {
       worker.onmessage = ({ data }: MessageEvent<Float32Array | Orbit>) => {
         if (data instanceof Float32Array) positions = data;
         else orbits.set(data.index, data.points);
-        draw();
+        // In a hidden tab nothing needs drawing; the next answer after it is seen draws.
+        if (!document.hidden) draw();
       };
       worker.onerror = e => {
         console.warn('[satellites] worker', e.message);

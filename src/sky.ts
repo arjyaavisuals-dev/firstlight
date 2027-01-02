@@ -3,6 +3,7 @@
 // (src/render/cesium/starrySky.js, MIT licence, copyright (c) 2026 Bilawal Sidhu) from Cesium to
 // plain WebGL. Stars: Yale Bright Star Catalogue. Milky Way: ESO/S. Brunier, CC BY 4.0.
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { constrained } from './device';
 import { cameraBasis, siderealAngle, STAR_FLOATS, starVertices } from './sky-math';
 import { sunAmongStars } from './sun';
 
@@ -151,6 +152,22 @@ const image = (url: string) =>
     img.src = url;
   });
 
+/** Whether the Earth hides the whole sky: its edge is outside the screen's corners. */
+function covered(map: MapLibreMap, width: number, height: number): boolean {
+  // Steeply tilted, the horizon is in the picture.
+  const pitch = (map.getPitch() * Math.PI) / 180;
+  if (map.getPitch() > 45) return false;
+  // The flat map has bare edges until it is well zoomed in.
+  if (map.getProjection?.()?.type === 'mercator' && map.getZoom() < 6) return false;
+  const radius = (512 * 2 ** map.getZoom()) / (2 * Math.PI) / Math.cos((map.getCenter().lat * Math.PI) / 180);
+  // MapLibre's camera is 1.5 screen heights from the point it looks at.
+  const camera = 1.5 * height;
+  const toCentre = Math.hypot(radius * Math.sin(pitch), camera + radius * Math.cos(pitch));
+  const offAxis = Math.atan2(radius * Math.sin(pitch), camera + radius * Math.cos(pitch));
+  const corner = Math.atan(Math.hypot(width, height) / 2 / camera);
+  return offAxis + corner < Math.asin(radius / toCentre) - 0.02;
+}
+
 /** Fills `holder` with the sky and returns its canvas, for the filters to draw from. */
 export function addSky(map: MapLibreMap, holder: HTMLElement): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -170,8 +187,22 @@ export function addSky(map: MapLibreMap, holder: HTMLElement): HTMLCanvasElement
   const empty = gl.createVertexArray();
   let drawn = '';
 
+  // Looked up once: asking the driver every frame is not free.
+  const places = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+  const uniform = (p: WebGLProgram, name: string) => {
+    let of = places.get(p);
+    if (!of) places.set(p, (of = new Map()));
+    let at = of.get(name);
+    if (at === undefined) of.set(name, (at = gl!.getUniformLocation(p, name)));
+    return at;
+  };
+  // The sky is soft: where every pixel costs, fewer are drawn.
+  const maxRatio = constrained() ? 1.25 : 2;
+
   function draw(): void {
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    // Out of sight behind the Earth, it is left as it is.
+    if (covered(map, holder.clientWidth, holder.clientHeight)) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, maxRatio);
     const width = Math.round(holder.clientWidth * ratio);
     const height = Math.round(holder.clientHeight * ratio);
     if (!width || !height) return;
@@ -191,7 +222,7 @@ export function addSky(map: MapLibreMap, holder: HTMLElement): HTMLCanvasElement
     gl!.clear(gl!.COLOR_BUFFER_BIT);
     const use = (p: WebGLProgram) => {
       gl!.useProgram(p);
-      const at = (name: string) => gl!.getUniformLocation(p, name);
+      const at = (name: string) => uniform(p, name);
       gl!.uniform3fv(at('u_forward'), basis.forward);
       gl!.uniform3fv(at('u_right'), basis.right);
       gl!.uniform3fv(at('u_up'), basis.up);
@@ -229,7 +260,7 @@ export function addSky(map: MapLibreMap, holder: HTMLElement): HTMLCanvasElement
     const reach = SUN_GLARE * Math.max(width, height);
     if (x < -reach || y < -reach || x > width + reach || y > height + reach) return;
     use(sun!);
-    const at = (name: string) => gl!.getUniformLocation(sun!, name);
+    const at = (name: string) => uniform(sun!, name);
     gl!.uniform2f(at('u_at'), x, y);
     gl!.uniform1f(at('u_reach'), reach);
     gl!.uniform1f(at('u_disc'), Math.max(focal * Math.tan(SUN_RADIUS), 3.5 * ratio));

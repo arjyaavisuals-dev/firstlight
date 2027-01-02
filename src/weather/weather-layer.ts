@@ -427,15 +427,22 @@ export function createWeatherLayer({
       enabled = true;
       syncAlpha();
       if (!removeCamera) {
+        // A turning globe ends a move every frame: the panel is told twice a second at most.
+        let pending = 0;
         const onMove = () => {
           syncAlpha();
-          notify();
+          if (pending) return;
+          pending = window.setTimeout(() => {
+            pending = 0;
+            notify();
+          }, 500);
         };
         // The zoom moves the opacity (radar and lightning fade by height); a move changes the row's readouts.
         const onZoom = () => syncAlpha();
         map.on('moveend', onMove);
         map.on('zoom', onZoom);
         removeCamera = () => {
+          window.clearTimeout(pending);
           map.off('moveend', onMove);
           map.off('zoom', onZoom);
         };

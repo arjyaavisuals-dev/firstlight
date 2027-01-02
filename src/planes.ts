@@ -10,6 +10,7 @@ import { haversineKm } from '../api/_route-math';
 import { carryS, groundPx, keepMs, liftOf, phaseOf, stepLift } from './ground-flight';
 import { createPlane3D, type Plane3D } from './plane-3d';
 import { createPlanePanel, type PlaneRoute, type PlaneView } from './plane-panel';
+import { overlayRatio } from './device';
 
 type Flight = {
   lat: number;
@@ -367,11 +368,19 @@ export function addPlanes(map: MapLibreMap): Plane3D {
   }
   let drawnAt = 0;
 
+  /** The cosine of the angle between a place and the middle of the map: 1 there, below 0 round the back. */
+  function facing(lng: number, lat: number, c: { lng: number; lat: number }): number {
+    const r = Math.PI / 180;
+    return Math.sin(lat * r) * Math.sin(c.lat * r) + Math.cos(lat * r) * Math.cos(c.lat * r) * Math.cos((lng - c.lng) * r);
+  }
+
   /**
    * Whether a point the map projected to the screen really is on the side of the
    * globe we see. On the far side, the screen point belongs to somewhere else.
    */
   function onFront(lng: number, lat: number, p: ReturnType<MapLibreMap['project']>): boolean {
+    // Zoomed out and well inside the facing side: no need for the costly check below.
+    if (map.getZoom() < 5 && map.getPitch() <= 30 && facing(lng, lat, map.getCenter()) > 0.75) return true;
     const front = map.unproject(p);
     let dLng = front.lng - lng;
     dLng -= 360 * Math.round(dLng / 360);
@@ -398,7 +407,7 @@ export function addPlanes(map: MapLibreMap): Plane3D {
   }
 
   function paint(): void {
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = overlayRatio();
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);
@@ -413,6 +422,8 @@ export function addPlanes(map: MapLibreMap): Plane3D {
 
     const now = Date.now();
     const zoom = map.getZoom();
+    const centre = map.getCenter();
+    const globe = map.getProjection?.()?.type !== 'mercator';
     for (const { id, key, every } of LAYERS) {
       if (hidden.has(key)) continue;
       const image = art.get(id)!;
@@ -423,6 +434,8 @@ export function addPlanes(map: MapLibreMap): Plane3D {
         if (zoom < ALL_ZOOM && hash(idOf(f)) % every !== 0) continue;
         const [lng, lat] = position(f, now);
         if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+        // Far round the back of the globe: not worth projecting.
+        if (globe && facing(lng, lat, centre) < -0.25) continue;
         const p = map.project([lng, lat]);
         if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         if (p.x < -40 || p.y < -40 || p.x > width + 40 || p.y > height + 40) continue;

@@ -8,6 +8,7 @@ import { chosenProjection } from './projection';
 import { plane3DIsFlat } from './plane-3d';
 import { createNavalView } from './naval-view';
 import { position, update, type Track } from './ships-motion';
+import { overlayRatio } from './device';
 
 const API = 'https://ais.openwaters.io/v1/vessels';
 const TILES = `${API}/tiles/{z}/{x}/{y}`;
@@ -119,7 +120,7 @@ export function addShips(map: MapLibreMap): void {
   function draw(): void {
     if (!on) return;
     drawnAt = performance.now();
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = overlayRatio();
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);

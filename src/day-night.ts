@@ -13,20 +13,33 @@ const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="cu
 
 const tiles = () => `${PROTOCOL}://{z}/{x}/{y}?t=${Math.floor(Date.now() / STEP_MS) * STEP_MS}`;
 
+/** Shading a tile is work for the main thread: one a frame, so that tiles arriving together don't stall it. */
+let queue = Promise.resolve();
+const turn = () =>
+  (queue = queue.then(
+    () => new Promise<void>(resolve => (document.hidden ? setTimeout(resolve) : requestAnimationFrame(() => resolve()))),
+  ));
+
 async function loadTile(url: string, signal: AbortSignal): Promise<ImageBitmap> {
   const [, z, x, y, time] = url.match(/\/\/(\d+)\/(\d+)\/(\d+)\?t=(\d+)/)!.map(Number);
   const canvas = new OffscreenCanvas(TILE, TILE);
   const pen = canvas.getContext('2d', { willReadFrequently: true })!;
   if (!hasNight(z, x, y, time)) return canvas.transferToImageBitmap();
-  let lights: Uint8ClampedArray | null = null;
+  let picture: ImageBitmap | null = null;
   try {
     const res = await fetch(`${LIGHTS}/${z}/${y}/${x}.png`, { signal });
-    if (res.ok) {
-      pen.drawImage(await createImageBitmap(await res.blob()), 0, 0, TILE, TILE);
-      lights = pen.getImageData(0, 0, TILE, TILE).data;
-    }
+    if (res.ok) picture = await createImageBitmap(await res.blob());
   } catch (e) {
     if (signal.aborted) throw e;
+  }
+  await turn();
+  // The map may have moved on while the tile waited.
+  signal.throwIfAborted();
+  let lights: Uint8ClampedArray | null = null;
+  if (picture) {
+    pen.drawImage(picture, 0, 0, TILE, TILE);
+    picture.close();
+    lights = pen.getImageData(0, 0, TILE, TILE).data;
   }
   pen.putImageData(new ImageData(shadeTile(z, x, y, time, lights), TILE, TILE), 0, 0);
   return canvas.transferToImageBitmap();

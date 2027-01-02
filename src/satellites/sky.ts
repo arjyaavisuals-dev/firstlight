@@ -4,6 +4,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { plane3DIsFlat } from '../plane-3d';
 import { streetObserver } from '../street-view';
+import { overlayRatio } from '../device';
 
 const RAD = Math.PI / 180;
 const EARTH_KM = 6371;
@@ -170,7 +171,7 @@ export function addSatelliteSky(map: MapLibreMap): void {
     }
     if (!canvas.isConnected) map.getCanvasContainer().append(canvas);
     const { clientWidth: width, clientHeight: height } = map.getCanvas();
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = overlayRatio();
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);

@@ -4,6 +4,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { siderealAngle } from '../sky-math';
 import { EARTH_KM, projector, unit, type View } from './orbit-math';
 import { drawTags, type Tagged } from './tags';
+import { overlayRatio } from '../device';
 
 export type Words = { name: string; label: string; station: boolean };
 export type Dot = { id: number; color: string; lng: number; lat: number; km: number; words?: Words };
@@ -38,7 +39,7 @@ export function addOrbitView(map: MapLibreMap) {
     if (!ctx) return;
     if (!canvas.isConnected) map.getCanvasContainer().append(canvas);
     const { clientWidth: width, clientHeight: height } = map.getCanvas();
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = overlayRatio();
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
@@ -79,12 +80,13 @@ export function addOrbitView(map: MapLibreMap) {
     }
     ctx.globalAlpha = 1;
 
+    const spot: [number, number] = [0, 0];
     const size = Math.max(1.6, Math.min(5, 1.2 + view.zoom * 0.6));
     for (const [color, { ids, at }] of batches) {
       ctx.fillStyle = color;
       ctx.beginPath();
       for (let i = 0; i < ids.length; i++) {
-        const p = project(at[i * 3]!, at[i * 3 + 1]!, at[i * 3 + 2]!);
+        const p = project(at[i * 3]!, at[i * 3 + 1]!, at[i * 3 + 2]!, spot);
         if (!p || p[0] < -8 || p[1] < -8 || p[0] > width + 8 || p[1] > height + 8) continue;
         const s = { id: ids[i]!, x: p[0], y: p[1] };
         seen.push(s);

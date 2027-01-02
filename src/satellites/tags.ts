@@ -33,6 +33,20 @@ function bracket(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.globalAlpha = 1;
 }
 
+/** Text widths, measured once: thousands of names can be weighed up in a frame. */
+const widths = new Map<string, number>();
+function widthOf(ctx: CanvasRenderingContext2D, font: string, text: string): number {
+  const key = `${font}|${text}`;
+  let width = widths.get(key);
+  if (width === undefined) {
+    ctx.font = font;
+    width = ctx.measureText(text).width;
+    // Not before the web font is in: a width measured in the stand-in would stick.
+    if (document.fonts.status === 'loaded') widths.set(key, width);
+  }
+  return width;
+}
+
 /**
  * Tags as many satellites as fit without covering one another, the most important first.
  * Returns who was tagged, so they can keep their tags next frame.
@@ -43,10 +57,8 @@ export function drawTags(ctx: CanvasRenderingContext2D, satellites: Tagged[]): S
   ctx.textBaseline = 'alphabetic';
   for (const s of [...satellites].sort((a, b) => b.priority - a.priority)) {
     if (taken.length >= MAX_TAGS) break;
-    ctx.font = NAME_FONT;
-    const nameWidth = ctx.measureText(s.name).width;
-    ctx.font = LABEL_FONT;
-    const width = Math.ceil(5 + nameWidth + 5 + ctx.measureText(s.label).width + 5);
+    const nameWidth = widthOf(ctx, NAME_FONT, s.name);
+    const width = Math.ceil(5 + nameWidth + 5 + widthOf(ctx, LABEL_FONT, s.label) + 5);
     const left = Math.round(s.x - width / 2);
     const top = Math.round(s.y - HALF - 4 - HEIGHT);
     // The tag and its brackets need this much room.

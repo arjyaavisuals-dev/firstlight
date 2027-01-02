@@ -10,6 +10,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { groundHeight } from './city-3d-ground';
 import { make, setDeckLayers } from './deck-overlay';
 import { userKey } from './user-keys';
+import { constrained } from './device';
 
 const TOKEN = userKey('cesium') || (import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined)?.trim();
 /** Google Photorealistic 3D Tiles in Cesium ion's asset depot. */
@@ -49,10 +50,6 @@ const KNOWN_GROUND: [number, number, number][] = [
 const FIRST_PASS = 64;
 /** Touch screens pack more pixels into each of these, so they need a lower figure to look as good. */
 const touch = () => window.matchMedia('(pointer: coarse)').matches;
-/** Phones, tablets and low-memory devices have less room to keep tiles in. */
-export const constrained = (): boolean =>
-  touch() ||
-  ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
 /** Tile requests in flight at once: more fills a new area sooner, fewer leaves less stale work after a turn. */
 const MAX_REQUESTS = 30;
 /** Fewer on a constrained device: each tile being decoded takes memory. */

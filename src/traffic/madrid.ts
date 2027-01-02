@@ -5,7 +5,8 @@
 // Drawn with deck.gl. On the flat map the dots sit under the 3D buildings, which hide them; on the
 // photorealistic tiles they are draped onto the ground, so that roofs and walls hide them there too.
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { cityBeneath, constrained, photoOnScreen } from '../city-3d-google';
+import { cityBeneath, photoOnScreen } from '../city-3d-google';
+import { constrained } from '../device';
 import { make, setDeckLayers } from '../deck-overlay';
 import { isRoadKind, place, plan, withoutRepeats, type Car, type Jam, type LngLat, type Reading, type Road } from './sim';
 

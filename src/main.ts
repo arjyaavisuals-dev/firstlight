@@ -20,6 +20,7 @@ import { addPasses, addRadio } from './explore';
 import { addCity3D } from './city-3d';
 import { addClouds } from './clouds';
 import { addDayNight } from './day-night';
+import { constrained } from './device';
 import { addSky, viewWithSun } from './sky';
 import { addFarTiles } from './far-tiles';
 import { addMaritimeLines } from './maritime-lines';
@@ -173,15 +174,20 @@ for (const type of ['pointerdown', 'wheel', 'touchstart']) {
   surface.addEventListener(type, stopSpinning, { passive: true });
 }
 
+// Every step of the turning redraws the whole picture: sky, globe and every layer. Where that is
+// costly it takes 30 steps a second, not one for every screen refresh.
+const spinStepMs = constrained() ? 1000 / 30 : 0;
 let last = performance.now();
 function frame(now: number): void {
+  requestAnimationFrame(frame);
+  // The few milliseconds of slack let a step land on the refresh it is due on.
+  if (now - last < spinStepMs - 4) return;
   const seconds = Math.min((now - last) / 1000, 0.1);
   last = now;
-  if (spinning && !document.hidden) {
-    const { lng, lat } = map.getCenter();
-    map.jumpTo({ center: [lng + SPIN_DEGREES_PER_SECOND * seconds, lat] });
-  }
-  requestAnimationFrame(frame);
+  // Behind the loading screen there is no one to see it.
+  if (!spinning || document.hidden || document.querySelector('#loader:not(.done)')) return;
+  const { lng, lat } = map.getCenter();
+  map.jumpTo({ center: [lng + SPIN_DEGREES_PER_SECOND * seconds, lat] });
 }
 requestAnimationFrame(frame);
 
