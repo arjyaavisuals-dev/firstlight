@@ -298,7 +298,9 @@ anything public, and keep the attribution, which the styles carry.
 
 The sky behind the Earth is drawn live by `src/sky.ts`: 9,096 stars from the Yale Bright Star
 Catalogue over a soft Milky Way, turned to match where the map is looking and the time of day.
-Its data is in `public/sky/`. The Milky Way is by ESO/S. Brunier (CC BY 4.0), resampled, its
+Its data is in `public/sky/`. The Sun is drawn in the
+same sky at its true place and size, with camera-like glare; the Earth hides it when it passes in
+front. The globe opens facing so that the Sun stands above it. The Milky Way is by ESO/S. Brunier (CC BY 4.0), resampled, its
 stars removed and blurred by Bilawal-gods-eye; keep the credit on the map.
 
 ## Project structure

@@ -19,7 +19,7 @@ import { addPasses, addRadio } from './explore';
 import { addCity3D } from './city-3d';
 import { addClouds } from './clouds';
 import { addDayNight } from './day-night';
-import { addSky } from './sky';
+import { addSky, viewWithSun } from './sky';
 import { addFarTiles } from './far-tiles';
 import { addMaritimeLines } from './maritime-lines';
 import { addPlanes } from './planes';
@@ -81,7 +81,11 @@ const map = new maplibregl.Map({
 map.touchZoomRotate.disableRotation();
 addMapCredit(map);
 // The black loading screen, up until the viewer presses Enter.
-addLoadingScreen(map);
+// On Enter the globe faces so that the sun stands above it.
+addLoadingScreen(map, () => {
+  const { clientWidth, clientHeight } = map.getContainer();
+  map.jumpTo({ center: viewWithSun(Date.now(), clientWidth, clientHeight, map.getZoom(), map.getPitch()) });
+});
 // The stars and Milky Way behind the globe. Before the filters, so each frame's sky is drawn
 // before they read it.
 const sky = addSky(map, document.getElementById('space')!);

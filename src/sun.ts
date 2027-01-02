@@ -3,15 +3,23 @@
 const rad = (d: number) => (d * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
 
-/** The sun's azimuth (degrees clockwise from north) and elevation above the horizon at a place and time. NOAA's low-precision method, good to about a degree. */
-export function sunPosition(date: Date, lat: number, lon: number): { azimuthDeg: number; elevationDeg: number } {
-  const day = date.getTime() / 86_400_000 + 2440587.5 - 2451545.0; // days since J2000
+/** Where the sun is among the stars: right ascension and declination, radians. The same low-precision method. */
+export function sunAmongStars(ms: number): { ra: number; dec: number } {
+  const day = ms / 86_400_000 + 2440587.5 - 2451545.0; // days since J2000
   const L = (280.46 + 0.9856474 * day) % 360;
   const g = rad((357.528 + 0.9856003 * day) % 360);
   const lambda = rad(L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g));
   const eps = rad(23.439 - 0.0000004 * day);
-  const dec = Math.asin(Math.sin(eps) * Math.sin(lambda));
-  const ra = Math.atan2(Math.cos(eps) * Math.sin(lambda), Math.cos(lambda));
+  return {
+    ra: Math.atan2(Math.cos(eps) * Math.sin(lambda), Math.cos(lambda)),
+    dec: Math.asin(Math.sin(eps) * Math.sin(lambda)),
+  };
+}
+
+/** The sun's azimuth (degrees clockwise from north) and elevation above the horizon at a place and time. NOAA's low-precision method, good to about a degree. */
+export function sunPosition(date: Date, lat: number, lon: number): { azimuthDeg: number; elevationDeg: number } {
+  const day = date.getTime() / 86_400_000 + 2440587.5 - 2451545.0; // days since J2000
+  const { ra, dec } = sunAmongStars(date.getTime());
   const gmst = (18.697374558 + 24.06570982441908 * day) % 24;
   const lst = rad(((gmst * 15 + lon) % 360 + 360) % 360);
   const ha = lst - ra;

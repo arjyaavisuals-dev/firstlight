@@ -3,13 +3,78 @@
 // (src/render/cesium/starrySky.js, MIT licence, copyright (c) 2026 Bilawal Sidhu) from Cesium to
 // plain WebGL. Stars: Yale Bright Star Catalogue. Milky Way: ESO/S. Brunier, CC BY 4.0.
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { cameraBasis, STAR_FLOATS, starVertices } from './sky-math';
+import { cameraBasis, siderealAngle, STAR_FLOATS, starVertices } from './sky-math';
+import { sunAmongStars } from './sun';
 
 /** Brightness of the Milky Way glow; the stars carry the sky. */
 const MILKY_WAY = 0.4;
 /** The view across the longer side of the screen, as in the original. */
 const FOV = (60 * Math.PI) / 180;
 const FACES = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
+
+/** The sun's true angular radius, radians. */
+const SUN_RADIUS = (0.266 * Math.PI) / 180;
+/** How far its glare reaches, as a share of the screen's longer side. */
+const SUN_GLARE = 0.2;
+
+// The sun as a camera in orbit records it: a small, burnt-out disc at its true size, glare falling
+// away round it, and the thin star an aperture makes. Drawn on one square no bigger than the glare.
+const SUN_VS = `#version 300 es
+uniform vec2 u_size, u_at;
+uniform float u_reach;
+out vec2 v_offset;
+void main() {
+  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  v_offset = corner * u_reach;
+  gl_Position = vec4((u_at + v_offset) / u_size * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const SUN_FS = `#version 300 es
+precision highp float;
+in vec2 v_offset;
+uniform float u_disc, u_reach, u_ratio;
+out vec4 color;
+void main() {
+  float d = length(v_offset);
+  float disc = 1.0 - smoothstep(u_disc - 1.0, u_disc + 1.0, d);
+  float bloom = exp(-max(d - u_disc, 0.0) / (1.5 * u_disc));
+  float veil = 1.0 / (1.0 + pow(d / (4.0 * u_disc), 2.0));
+  // Six thin rays, fainter the further out.
+  float rays = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float a = 0.31 + float(i) * 1.0471976;
+    float across = dot(v_offset, vec2(-sin(a), cos(a)));
+    rays += exp(-across * across / (0.8 * u_ratio * u_ratio));
+  }
+  rays *= 0.17 * exp(-d / (8.0 * u_disc));
+  vec3 light = vec3(disc) + vec3(1.0, 0.96, 0.9) * (0.85 * bloom + rays) + vec3(1.0, 0.86, 0.66) * 0.3 * veil;
+  light *= 1.0 - smoothstep(0.35 * u_reach, u_reach, d);
+  float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  color = vec4(clamp(light + (noise - 0.5) / 255.0, 0.0, 1.0), 1.0);
+}`;
+
+/**
+ * Where to face the globe so the sun stands just above it: over the night side, north of the point
+ * opposite the sun, and a little west of it so the turning carries the sun across.
+ */
+export function viewWithSun(ms: number, width: number, height: number, zoom: number, pitch: number): [number, number] {
+  const { ra, dec } = sunAmongStars(ms);
+  const focal = Math.max(width, height) / 2 / Math.tan(FOV / 2);
+  // The globe on screen, by MapLibre's camera (36.87 degrees high): its radius, and how far the tilt drops it.
+  const camera = 1.5 * height;
+  const tilt = (pitch * Math.PI) / 180;
+  let lat = 0;
+  // The globe's size depends on the latitude faced, which depends on its size: a few rounds settle it.
+  for (let i = 0; i < 4; i++) {
+    const radius = (512 * 2 ** zoom) / (2 * Math.PI) / Math.cos((lat * Math.PI) / 180);
+    const seen = (camera * radius) / Math.sqrt(camera * camera + 2 * camera * radius);
+    const drop = (camera * radius * Math.sin(tilt)) / (camera + radius * Math.cos(tilt));
+    const up = Math.min(seen - drop + 0.08 * height, 0.42 * height);
+    lat = Math.max(-75, Math.min(75, (-dec * 180) / Math.PI + pitch + (Math.atan(up / focal) * 180) / Math.PI));
+  }
+  const lng = ((ra - siderealAngle(ms)) * 180) / Math.PI + 180 - 14 * Math.min(1, width / height);
+  return [((((lng + 180) % 360) + 360) % 360) - 180, lat];
+}
 
 const GLOW_VS = `#version 300 es
 void main() {
@@ -97,6 +162,7 @@ export function addSky(map: MapLibreMap, holder: HTMLElement): HTMLCanvasElement
   if (!gl) return canvas;
   const glow = program(gl, GLOW_VS, GLOW_FS);
   const star = program(gl, STAR_VS, STAR_FS);
+  const sun = program(gl, SUN_VS, SUN_FS);
   if (!glow || !star) return canvas;
 
   let cube: WebGLTexture | null = null;
@@ -148,6 +214,30 @@ export function addSky(map: MapLibreMap, holder: HTMLElement): HTMLCanvasElement
       gl!.bindVertexArray(stars.vao);
       gl!.drawArrays(gl!.POINTS, 0, stars.count);
     }
+    if (sun) drawSun(basis, focal, width, height, ratio, minute * 60_000, use);
+  }
+
+  /** Nothing is drawn while the sun is out of the picture; the Earth, on the canvas above, hides it. */
+  function drawSun(basis: ReturnType<typeof cameraBasis>, focal: number, width: number, height: number, ratio: number, ms: number, use: (p: WebGLProgram) => void): void {
+    const { ra, dec } = sunAmongStars(ms);
+    const to = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)];
+    const along = (axis: ArrayLike<number>) => axis[0]! * to[0]! + axis[1]! * to[1]! + axis[2]! * to[2]!;
+    const depth = along(basis.forward);
+    if (depth <= 0.1) return;
+    const x = width / 2 + (focal * along(basis.right)) / depth;
+    const y = height / 2 + (focal * along(basis.up)) / depth;
+    const reach = SUN_GLARE * Math.max(width, height);
+    if (x < -reach || y < -reach || x > width + reach || y > height + reach) return;
+    use(sun!);
+    const at = (name: string) => gl!.getUniformLocation(sun!, name);
+    gl!.uniform2f(at('u_at'), x, y);
+    gl!.uniform1f(at('u_reach'), reach);
+    gl!.uniform1f(at('u_disc'), Math.max(focal * Math.tan(SUN_RADIUS), 3.5 * ratio));
+    gl!.enable(gl!.BLEND);
+    // Screened over the stars, so nothing burns past white.
+    gl!.blendFunc(gl!.ONE, gl!.ONE_MINUS_SRC_COLOR);
+    gl!.bindVertexArray(empty);
+    gl!.drawArrays(gl!.TRIANGLE_STRIP, 0, 4);
   }
 
   /** Something arrived: draw it, and have the filters take the new picture. */

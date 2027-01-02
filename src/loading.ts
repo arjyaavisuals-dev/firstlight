@@ -46,7 +46,7 @@ const CSS = `
 #loader [aria-checked='true'] .track::after { transform: translateX(18px); background: #00d4ff; }
 `;
 
-export function addLoadingScreen(map: MapLibreMap): void {
+export function addLoadingScreen(map: MapLibreMap, onEnter?: () => void): void {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
@@ -87,6 +87,7 @@ export function addLoadingScreen(map: MapLibreMap): void {
   map.once('load', ready);
   window.setTimeout(ready, MAX_WAIT_MS);
   enter.addEventListener('click', () => {
+    onEnter?.();
     screen.classList.add('done');
     window.setTimeout(() => screen.remove(), 700);
   });
