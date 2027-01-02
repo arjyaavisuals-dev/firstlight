@@ -2,7 +2,8 @@
 
 The cockpit HUD of the 3D plane view (src/plane-3d-hud.ts, src/plane-3d-hud-cockpit.css) is ported from
 [Bilawal-gods-eye](https://github.com/arjyaavisuals-dev/Bilawal-gods-eye) (src/ui/views/CockpitView.vue,
-src/ui/styles/cockpit.css, src/cockpitMath.js), used under this license:
+src/ui/styles/cockpit.css, src/cockpitMath.js), as are the sky behind the globe (src/sky.ts, src/sky-math.ts and
+public/sky/, from its src/sky/, src/render/cesium/starrySky.js and src/data/local_data/sky/), used under this license:
 
 ```
 MIT License

@@ -3,7 +3,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #02020a; /* shown while the universe image loads */
+  background: #02020a; /* shown while the stars load */
   overscroll-behavior: none;
 }
 
@@ -11,7 +11,7 @@ body {
 #space {
   position: fixed;
   inset: 0;
-  background: #02020a url('/milkman.jpg') center / cover no-repeat;
+  background: #02020a;
 }
 
 /* The map is transparent outside the globe, so the universe shows through. */

@@ -291,10 +291,10 @@ anything public, and keep the attribution, which the styles carry.
 
 ## The universe
 
-`public/universe.jpg` is the picture behind the Earth. Replace the file to
-change it. It is turned on its side on wide screens, so a tall picture is not
-cropped. The map is transparent outside the globe, so nothing paints over it:
-this app sets no sky and no fog.
+The sky behind the Earth is drawn live by `src/sky.ts`: 9,096 stars from the Yale Bright Star
+Catalogue over a soft Milky Way, turned to match where the map is looking and the time of day.
+Its data is in `public/sky/`. The Milky Way is by ESO/S. Brunier (CC BY 4.0), resampled, its
+stars removed and blurred by Bilawal-gods-eye; keep the credit on the map.
 
 ## Project structure
 

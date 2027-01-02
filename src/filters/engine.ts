@@ -20,8 +20,8 @@ type Options = {
   source: HTMLCanvasElement;
   /** Asks the map for one more frame. */
   repaint: () => void;
-  /** The picture behind the map, drawn like CSS `center / cover` under it. */
-  background: string;
+  /** The sky behind the map, stretched over the whole view under it. */
+  background: HTMLCanvasElement;
 };
 
 const VERTEX = `#version 300 es
@@ -72,34 +72,22 @@ export function createFilterEngine(options: Options): FilterEngine {
 
   /* ── The picture the filter reads: space, then the map ── */
 
-  const background = new Image();
-  let backgroundReady = false;
-  background.onload = () => {
-    backgroundReady = true;
-    backdropSize = '';
-  };
-  background.src = options.background;
-
   const backdrop = document.createElement('canvas');
   const backdropContext = backdrop.getContext('2d');
   const composite = document.createElement('canvas');
   const compositeContext = composite.getContext('2d');
   if (!backdropContext || !compositeContext) return none;
-  let backdropSize = '';
 
   function paintBackdrop(w: number, h: number): void {
-    const key = `${w}x${h}`;
-    if (key === backdropSize) return;
-    backdropSize = key;
-    backdrop.width = w;
-    backdrop.height = h;
+    // Every time: the sky turns with the map.
+    if (backdrop.width !== w || backdrop.height !== h) {
+      backdrop.width = w;
+      backdrop.height = h;
+    }
     backdropContext!.fillStyle = '#02020a';
     backdropContext!.fillRect(0, 0, w, h);
-    if (!backgroundReady || !background.naturalWidth) return;
-    const scale = Math.max(w / background.naturalWidth, h / background.naturalHeight);
-    const dw = background.naturalWidth * scale;
-    const dh = background.naturalHeight * scale;
-    backdropContext!.drawImage(background, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    const sky = options.background;
+    if (sky.width && sky.height) backdropContext!.drawImage(sky, 0, 0, w, h);
   }
 
   /* ── WebGL ── */

@@ -19,6 +19,7 @@ import { addPasses, addRadio } from './explore';
 import { addCity3D } from './city-3d';
 import { addClouds } from './clouds';
 import { addDayNight } from './day-night';
+import { addSky } from './sky';
 import { addFarTiles } from './far-tiles';
 import { addMaritimeLines } from './maritime-lines';
 import { addPlanes } from './planes';
@@ -80,11 +81,14 @@ map.touchZoomRotate.disableRotation();
 addMapCredit(map);
 // The black loading screen, up until the viewer presses Enter.
 addLoadingScreen(map);
+// The stars and Milky Way behind the globe. Before the filters, so each frame's sky is drawn
+// before they read it.
+const sky = addSky(map, document.getElementById('space')!);
 // The visual filters (FLIR, NVG, CRT, Noir, Anime) draw over the map's own canvas, after every map frame.
 const filters = createFilterEngine({
   source: map.getCanvas(),
   repaint: () => map.triggerRepaint(),
-  background: '/milkman.jpg',
+  background: sky,
 });
 map.on('render', () => filters.draw());
 // Voice lines for the filters. Before the control bar, which switches them.
