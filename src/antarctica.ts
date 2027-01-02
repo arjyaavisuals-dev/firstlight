@@ -5,7 +5,7 @@
 import type { GeoJSONSource, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import { Marker } from 'maplibre-gl';
 import './antarctica.css';
-import { STATION_ICON_RATIO, stationIcons } from './antarctica-icon';
+import { STATION_ICON_RATIO, stationIcon, stationIconName } from './antarctica-icon';
 import { ANTARCTICA_CAMERAS } from './cctv/antarctica';
 import type { SignalState } from './temperature-legend';
 
@@ -45,13 +45,16 @@ const LAYERS: LayerSpecification[] = [
   { id: 'polar-area-fill', type: 'fill', source: 'polar-areas', filter: ['==', ['get', 'kind'], 'area'], paint: { 'fill-color': '#3aa8c1', 'fill-opacity': 0.18 } },
   { id: 'polar-area-line', type: 'line', source: 'polar-areas', filter: ['==', ['get', 'kind'], 'area'], paint: { 'line-color': '#1f93ad', 'line-width': 1.6, 'line-dasharray': [3, 2] } },
   { id: 'polar-site', type: 'circle', source: 'polar-areas', filter: ['==', ['get', 'kind'], 'site'], minzoom: 5, paint: { 'circle-radius': 3.5, 'circle-color': '#b89b5e', 'circle-stroke-color': '#10202a', 'circle-stroke-width': 1.2 } },
-  // India's three stations wear an extra ring: saffron, outside the status colour.
-  { id: 'polar-india', type: 'circle', source: 'polar-stations', filter: ['==', ['get', 'country'], 'India'], paint: { 'circle-radius': 14, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#ff9933', 'circle-stroke-width': 1.5 } },
   {
     id: 'polar-station',
     type: 'symbol',
     source: 'polar-stations',
-    layout: { 'icon-image': ['concat', 'station-', ['get', 'status']], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+    layout: {
+      'icon-image': ['concat', 'station-', ['get', 'country'], '-', ['get', 'status']], // as stationIconName
+      'icon-anchor': 'bottom',
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
   },
 ];
 const SOURCES = ['polar-stations', 'polar-areas'] as const;
@@ -182,8 +185,8 @@ export function addAntarctica(map: MapLibreMap): void {
     for (const { el, station, lngLat } of labels) {
       const p = map.project(lngLat);
       const w = station.name.length * 6.5 + 16;
-      // The label hangs below its marker; these are its centre and half sizes.
-      const box = { x: p.x, y: p.y + 26, w };
+      // The label hangs below its flag; these are its centre and half sizes.
+      const box = { x: p.x, y: p.y + 10, w };
       const show =
         zoomed &&
         !taken.some(o => Math.abs(o.x - box.x) < (o.w + w) / 2 && Math.abs(o.y - box.y) < 18) &&
@@ -202,7 +205,11 @@ export function addAntarctica(map: MapLibreMap): void {
     // Under the webcam pins when they are on the map.
     const before = map.getLayer('cameras-icon') ? 'cameras-icon' : undefined;
     // A new look drops the style's images along with its layers.
-    for (const [id, image] of stationIcons()) if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: STATION_ICON_RATIO });
+    for (const f of data['polar-stations'].features) {
+      const { country, status } = f.properties as Station;
+      const name = stationIconName(country, status);
+      if (!map.hasImage(name)) map.addImage(name, stationIcon(country, status), { pixelRatio: STATION_ICON_RATIO });
+    }
     for (const layer of LAYERS) if (!map.getLayer(layer.id)) map.addLayer(layer, before);
     if (!labels.length) {
       // HTML labels, as the Satellite look carries no fonts for map text.
@@ -218,7 +225,7 @@ export function addAntarctica(map: MapLibreMap): void {
             e.stopPropagation();
             showStation(station, lngLat);
           });
-          const marker = new Marker({ element: el, anchor: 'top', offset: [0, 16], opacityWhenCovered: '0' }).setLngLat(lngLat).addTo(map);
+          const marker = new Marker({ element: el, anchor: 'top', offset: [0, 1], opacityWhenCovered: '0' }).setLngLat(lngLat).addTo(map);
           return { marker, el, station, lngLat };
         })
         .sort((a, b) => Number(b.station.country === 'India') - Number(a.station.country === 'India'));
