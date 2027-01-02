@@ -22,7 +22,7 @@ function fireTiles(): string {
   );
 }
 
-type Quakes = Exclude<Parameters<GeoJSONSource['setData']>[0], string> & { features?: unknown[] };
+type Quakes = Exclude<Parameters<GeoJSONSource['setData']>[0], string>;
 
 /** A row in the Data layers panel with its own ON/OFF button. */
 function addRow(id: string, title: string, icon: string, source: string, toggled: (on: boolean) => void) {
@@ -78,9 +78,9 @@ function addEarthquakes(map: MapLibreMap): void {
         type: 'circle',
         source: QUAKES,
         paint: {
-          // Bigger for stronger, redder for shallower (the third coordinate is depth in km).
+          // Bigger for stronger, redder for shallower (depth in km).
           'circle-radius': ['interpolate', ['linear'], ['to-number', ['get', 'mag'], 2.5], 2.5, 4, 5, 10, 7, 22, 9, 40],
-          'circle-color': ['interpolate', ['linear'], ['at', 2, ['array', ['get', 'at']]], 0, '#ff453a', 70, '#ff9f0a', 300, '#ffd60a'],
+          'circle-color': ['interpolate', ['linear'], ['to-number', ['get', 'depth'], 0], 0, '#ff453a', 70, '#ff9f0a', 300, '#ffd60a'],
           'circle-opacity': 0.6,
           'circle-stroke-color': '#ffffff',
           'circle-stroke-width': 1,
@@ -96,8 +96,8 @@ function addEarthquakes(map: MapLibreMap): void {
       const res = await fetch(QUAKES_URL, { signal: AbortSignal.timeout(20_000) });
       if (!res.ok) throw new Error(`USGS ${res.status}`);
       const body = await res.json();
-      // A paint expression cannot read the geometry, so the coordinates are copied to a property.
-      for (const f of body.features) f.properties.at = f.geometry.coordinates;
+      // A paint expression cannot read the geometry, so the depth is copied to a property.
+      for (const f of body.features) f.properties.depth = f.geometry.coordinates[2];
       if (!row.on()) return;
       data = body as Quakes;
       draw();
@@ -128,11 +128,11 @@ function addEarthquakes(map: MapLibreMap): void {
     if (!map.getLayer(QUAKES)) return;
     const f = map.queryRenderedFeatures(e.point, { layers: [QUAKES] })[0];
     if (!f || f.geometry.type !== 'Point') return;
-    const [lng, lat, depth] = f.geometry.coordinates as number[];
+    const [lng, lat] = f.geometry.coordinates as number[];
     const p = f.properties;
     const box = document.createElement('div');
     box.style.color = '#111';
-    for (const text of [`M ${Number(p.mag).toFixed(1)}`, String(p.place ?? ''), `Depth: ${Math.round(depth ?? 0)} km`, new Date(Number(p.time)).toLocaleString()]) {
+    for (const text of [`M ${Number(p.mag).toFixed(1)}`, String(p.place ?? ''), `Depth: ${Math.round(Number(p.depth ?? 0))} km`, new Date(Number(p.time)).toLocaleString()]) {
       box.append(Object.assign(document.createElement('div'), { textContent: text }));
     }
     popup?.remove();
