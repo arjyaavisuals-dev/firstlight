@@ -49,6 +49,15 @@ const KNOWN_GROUND: [number, number, number][] = [
 const FIRST_PASS = 64;
 /** Touch screens pack more pixels into each of these, so they need a lower figure to look as good. */
 const touch = () => window.matchMedia('(pointer: coarse)').matches;
+/** Phones, tablets and low-memory devices have less room to keep tiles in. */
+const constrained = () =>
+  (touch() && !window.matchMedia('(any-pointer: fine)').matches) ||
+  ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+/** Tile requests in flight at once: fewer leaves less stale work queued up after a quick turn. */
+const MAX_REQUESTS = 18;
+/** The wait before failed tiles are asked for again, doubled up to the most. */
+const RETRY_MS = 5_000;
+const RETRY_MAX_MS = 120_000;
 /** Where the tiles and their decoders come from: connected to early, to save time on the first load. */
 const HOSTS = ['https://api.cesium.com', 'https://assets.ion.cesium.com', 'https://tile.googleapis.com', 'https://unpkg.com', 'https://www.gstatic.com'];
 
@@ -62,9 +71,12 @@ const km = (a: Point, b: Point): number => {
 export type PhotoState = 'off' | 'loading' | 'ready' | 'failed';
 
 type Tile = { content?: { cartographicOrigin?: { z: number }; gltf?: { asset?: { copyright?: string } } } };
+type FailedTile = { unloadContent(): void };
 type Tileset = {
   /** The detail the loader is working to now. */
   memoryAdjustedScreenSpaceError: number;
+  /** In MB: tiles out of view are dropped once the cache is over this. */
+  maximumMemoryUsage: number;
   isLoaded(): boolean;
   options: { maximumScreenSpaceError: number; loadTiles?: boolean; onTraversalComplete?: (tiles: Tile[]) => Tile[] };
   selectTiles(viewports: unknown[] | null): Promise<number>;
@@ -121,6 +133,10 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
   /** Whether this tileset has put any tile on the map yet. */
   let drawn = false;
   let settling = 0;
+  /** Tiles that failed to load, waiting to be asked for again. */
+  const failedTiles = new Set<FailedTile>();
+  let retrying = 0;
+  let retryWait = RETRY_MS;
   /** The views deck.gl last drew the city in. */
   const views = new Map<string, unknown>();
   /** Tile3DLayer, extended to remember those views. */
@@ -162,10 +178,34 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
     wake();
   }
 
+  /** Drops the waiting retries: their tileset is gone. */
+  function forgetFailed(): void {
+    window.clearTimeout(retrying);
+    retrying = 0;
+    retryWait = RETRY_MS;
+    failedTiles.clear();
+  }
+
+  /**
+   * The loader never asks again for a tile that failed, which leaves its area coarse or empty.
+   * Unloading it lets the next pass request it. The wait doubles so a refusal is not hammered.
+   */
+  function retryLater(tile: FailedTile): void {
+    failedTiles.add(tile);
+    retrying ||= window.setTimeout(() => {
+      retrying = 0;
+      for (const failed of failedTiles) failed.unloadContent();
+      failedTiles.clear();
+      retryWait = Math.min(retryWait * 2, RETRY_MAX_MS);
+      wake();
+    }, retryWait);
+  }
+
   function fail(reason: unknown): void {
     if (state === 'failed') return;
     console.warn('[city-3d] photorealistic tiles unavailable:', reason);
     window.clearTimeout(timer);
+    forgetFailed();
     state = 'failed';
     shown = false;
     source = null;
@@ -209,8 +249,8 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
         super.activateViewport(viewport);
       }
     };
-    // Phones have less memory to keep tiles in.
-    const small = Math.min(window.innerWidth, window.innerHeight) < 600;
+    // In MB. Too small a cache drops tiles that are soon needed again.
+    const cacheMB = constrained() ? 192 : 1024;
     const city = make(CityLayer as never, {
       id: `city-3d-${loadedAt}`,
       data: source.url,
@@ -221,12 +261,14 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
         core: { fetch: { headers: { 'X-GOOG-API-KEY': source.key } } },
         tileset: {
           maximumScreenSpaceError: touch() ? 16 : 20,
-          // In MB. The default (32) drops tiles that are soon needed again.
-          maximumMemoryUsage: small ? 256 : 384,
+          maximumMemoryUsage: cacheMB,
+          maxRequests: MAX_REQUESTS,
         },
       },
       onTilesetLoad: (loaded: Tileset) => {
         tileset = loaded;
+        // The loader does not copy the option to the field its cache is trimmed by (default 32).
+        loaded.maximumMemoryUsage = cacheMB;
         loaded.memoryAdjustedScreenSpaceError = FIRST_PASS;
         const select = loaded.selectTiles.bind(loaded);
         loaded.selectTiles = oncePerFrame(viewports => select(viewports && viewports.map(real)));
@@ -258,6 +300,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
           changed();
         }
       },
+      onTileError: retryLater,
       onError: (error: unknown) => {
         fail(error);
         return true;
@@ -362,6 +405,7 @@ export function photorealCity(map: MapLibreMap, changed: () => void) {
       source = null;
       tileset = null;
       drawn = false;
+      forgetFailed();
       timer = window.setTimeout(() => {
         if (shown) fail('timed out');
       }, LOAD_TIMEOUT_MS);
