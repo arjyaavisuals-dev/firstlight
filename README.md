@@ -261,9 +261,11 @@ Live satellites from CelesTrak, and classified ones tracked by amateur observers
 (Mike McCants' SeeSat-L element sets). Turn on the **Satellites** row in the Data
 layers panel. On the 3D globe every satellite floats at its true height, and the space
 station and the one you pick have their orbit drawn round the Earth; on the 2D map each dot is
-the point on the ground directly below. The
-panel filters by class (Stations, Imaging, Navigation, Telecom, Starlink, Probes,
-Debris, Classified), all on to begin with. On the globe, up to 30 satellites carry a tag with their
+the point on the ground directly below. Each class
+(Stations, Imaging, Navigation, Telecom, Starlink, Probes, Debris, Classified) has its
+own row under it in Data layers, and the panel has the same filters. The **Satellites**
+row turns on every class; a class row turned on by itself shows that class alone.
+When Starlink comes on, the globe zooms out to fit it. On the globe, up to 30 satellites carry a tag with their
 name and class; Starlink is drawn as points only. Click a dot for its
 owner, operator, purpose, height and speed. Operators and purposes are from the UCS
 Satellite Database (release 5-1-2023). The data comes through `api/_satellites.ts`

@@ -55,3 +55,7 @@ body:has(#imagery-panel:not([hidden])) #sat-panel { right: calc(304px + env(safe
   #sat-panel,
   body:has(#imagery-panel:not([hidden])) #sat-panel { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: 45dvh; }
 }
+
+/* The type rows in the Data layers panel: indented under Satellites, marked with the dot's colour. */
+.sat-type-row { padding-left: 22px; }
+.sat-swatch::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }

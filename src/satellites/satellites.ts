@@ -18,6 +18,8 @@ const PICKED = 'satellites-picked';
 /** How far from a dot, in px, a click still counts. */
 const REACH = 8;
 const ISS = 25544;
+/** How far out the camera goes when Starlink comes on, so the whole shell is in view. */
+const STARLINK_ZOOM = 0.5;
 /** The system a satellite belongs to, by the group it came in. */
 const SYSTEMS: Record<string, string> = { 'gps-ops': 'GPS', 'glo-ops': 'GLONASS', galileo: 'GALILEO', geo: 'GEO' };
 
@@ -80,13 +82,8 @@ export function addSatellites(map: MapLibreMap): void {
   const filters = el('div', 'sat-filters');
   const chips = new Map<ClassId, HTMLElement>();
   for (const [id, { label, color }] of Object.entries(CLASSES) as [ClassId, { label: string; color: string }][]) {
-    const chip = press('', () => {
-      if (shown.has(id)) shown.delete(id);
-      else shown.add(id);
-      chip.setAttribute('aria-pressed', String(shown.has(id)));
-      if (id === 'starlink' && shown.has(id)) void loadStarlink();
-      draw();
-    });
+    const chip = press('', () => setClass(id, !shown.has(id)));
+    chip.dataset.class = id;
     chip.setAttribute('aria-pressed', String(shown.has(id)));
     const swatch = el('i');
     swatch.style.background = color;
@@ -99,6 +96,78 @@ export function addSatellites(map: MapLibreMap): void {
   card.hidden = true;
   panel.append(header, status, filters, card, el('p', 'sat-credit', 'CelesTrak · UCS · SeeSat-L · 3D: true height · 2D: the ground below'));
   document.body.append(panel);
+
+  /** One Data layers row for each class, under the Satellites row. */
+  const typeRows = new Map<ClassId, { row: HTMLElement; button: HTMLButtonElement; count: HTMLElement }>();
+  for (const [id, { label, color }] of Object.entries(CLASSES) as [ClassId, { label: string; color: string }][]) {
+    const row = el('div', 'data-toggle-row sat-type-row');
+    const top = el('div', 'data-toggle-top');
+    const left = el('div', 'data-toggle-left');
+    const right = el('div', 'data-toggle-right');
+    const swatch = el('span', 'data-icon sat-swatch');
+    swatch.setAttribute('aria-hidden', 'true');
+    swatch.style.color = color;
+    const number = el('span', 'data-count data-count-empty', '—');
+    const button = press('OFF', () => {
+      if (on) {
+        setClass(id, !shown.has(id));
+        // The last type switched off takes the layer with it.
+        if (!shown.size) toggle.click();
+        return;
+      }
+      // From off, the layer comes on with this type alone.
+      shown.clear();
+      shown.add(id);
+      only = true;
+      toggle.click();
+    });
+    button.id = `${ID}-${id}`;
+    left.append(swatch, el('span', 'data-name', label));
+    right.append(number, button);
+    top.append(left, right);
+    row.append(top);
+    typeRows.set(id, { row, button, count: number });
+  }
+
+  /** Brings the rows and the panel's chips up to date. */
+  function sync(): void {
+    const totals = new Map<ClassId, number>();
+    for (const s of list) totals.set(s.classId, (totals.get(s.classId) ?? 0) + 1);
+    for (const [id, { button, count: number }] of typeRows) {
+      const pressed = on && shown.has(id);
+      const waiting = pressed && (id === 'starlink' ? starlink === 'loading' || loading : loading);
+      const label = !pressed ? 'OFF' : waiting ? 'LOADING' : 'ON';
+      button.className = pressed ? `data-toggle-btn active ${waiting ? 'feed-loading' : 'feed-nominal'}` : 'data-toggle-btn';
+      button.textContent = label;
+      button.setAttribute('aria-pressed', String(pressed));
+      button.setAttribute('aria-label', `${CLASSES[id].label} satellites: ${label}`);
+      const n = totals.get(id);
+      number.textContent = !n ? '—' : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
+      number.classList.toggle('data-count-empty', !n);
+      const chip = chips.get(id)!;
+      chip.textContent = id === 'starlink' && starlink !== 'yes' ? '—' : String(n ?? 0);
+      chip.parentElement!.setAttribute('aria-pressed', String(shown.has(id)));
+    }
+  }
+
+  function zoomOut(): void {
+    if (map.getZoom() <= STARLINK_ZOOM) return;
+    // The turning would cancel the flight.
+    window.dispatchEvent(new Event('stop-spin'));
+    map.easeTo({ zoom: STARLINK_ZOOM, pitch: 0, duration: 1800 });
+  }
+
+  function setClass(id: ClassId, show: boolean): void {
+    if (show) shown.add(id);
+    else shown.delete(id);
+    if (picked && !shown.has(picked.classId)) picked = null;
+    if (on && show && id === 'starlink') {
+      zoomOut();
+      void loadStarlink();
+    }
+    draw();
+    sync();
+  }
 
   function report(state: SignalState): void {
     window.dispatchEvent(new CustomEvent('layer-status', { detail: { key: ID, state, count } }));
@@ -205,9 +274,7 @@ export function addSatellites(map: MapLibreMap): void {
     (map.getSource(PICKED) as GeoJSONSource | undefined)?.setData((wasFlat && picked ? points(picked) : none) as never);
     if (wasFlat) space.clear();
     else orbitDraw();
-    const totals = new Map<ClassId, number>();
-    for (const s of list) totals.set(s.classId, (totals.get(s.classId) ?? 0) + 1);
-    for (const [id, node] of chips) node.textContent = id === 'starlink' && starlink !== 'yes' ? '—' : String(totals.get(id) ?? 0);
+    sync();
     describe();
     if (positions.length) report('ok');
   }
@@ -235,6 +302,7 @@ export function addSatellites(map: MapLibreMap): void {
     send({ type: 'reset' });
     status.textContent = 'Loading orbits…';
     report('load');
+    sync();
     let failed = 0;
     try {
       // Operators and purposes are extra: the layer works without them.
@@ -254,6 +322,7 @@ export function addSatellites(map: MapLibreMap): void {
       }
     } finally {
       loading = false;
+      sync();
     }
     if (!list.length) {
       status.textContent = 'Orbit data is unavailable. Turn the layer off and on to retry.';
@@ -271,6 +340,7 @@ export function addSatellites(map: MapLibreMap): void {
     starlink = 'loading';
     const mine = run;
     status.textContent = 'Loading Starlink…';
+    sync();
     try {
       const feed = await fetchGroup('starlink');
       if (mine !== run) return;
@@ -282,6 +352,7 @@ export function addSatellites(map: MapLibreMap): void {
       if (mine !== run) return;
       starlink = 'no';
       status.textContent = 'Starlink did not load. Switch it off and on to retry.';
+      sync();
     }
   }
 
@@ -302,7 +373,10 @@ export function addSatellites(map: MapLibreMap): void {
     ensure();
     send({ type: 'run' });
     if (Date.now() - loadedAt > STALE_MS) void load();
-    else report('ok');
+    else {
+      report('ok');
+      if (shown.has('starlink')) void loadStarlink();
+    }
   }
 
   map.once('style.load', () => {
@@ -333,10 +407,17 @@ export function addSatellites(map: MapLibreMap): void {
     if (on && space.flat() !== wasFlat) draw();
   });
 
+  /** Set by a type's row, so the layer comes on with that type alone. */
+  let only = false;
   const toggle = press('Satellites', () => {
     on = !on;
+    // The Satellites switch itself means every type.
+    if (on && !only) for (const id of typeRows.keys()) shown.add(id);
+    only = false;
     toggle.setAttribute('aria-pressed', String(on));
     panel.hidden = !on;
+    if (on && shown.has('starlink')) zoomOut();
+    sync();
     if (!ready) return;
     if (on) start();
     else {
@@ -348,6 +429,11 @@ export function addSatellites(map: MapLibreMap): void {
   toggle.id = ID;
   toggle.setAttribute('aria-pressed', 'false');
   document.body.append(toggle);
+  // addHud() queued the Satellites row first, so it is there by now.
+  queueMicrotask(() => {
+    document.querySelector('[data-layer-id="satellites"]')?.after(...[...typeRows.values()].map(t => t.row));
+    sync();
+  });
 
   // The same satellites in the sky of the 3D view.
   addSatelliteSky(map);
