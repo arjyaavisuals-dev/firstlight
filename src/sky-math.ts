@@ -17,7 +17,12 @@ export function siderealAngle(ms: number): number {
 /** The camera's axes among the stars (ICRF/J2000), for a map looking at `lng`, `lat`. */
 export function cameraBasis(lng: number, lat: number, bearing: number, pitch: number, ms: number): CameraBasis {
   // The longitude among the stars of the place under the camera.
-  const l = lng * DEG + siderealAngle(ms);
+  return viewAxes(lng + siderealAngle(ms) / DEG, lat, bearing, pitch);
+}
+
+/** The camera's axes in the frame `lng` is measured in: Earth-fixed for a map longitude. */
+export function viewAxes(lng: number, lat: number, bearing: number, pitch: number): CameraBasis {
+  const l = lng * DEG;
   const f = lat * DEG;
   const b = bearing * DEG;
   const p = pitch * DEG;

@@ -1,5 +1,5 @@
-// The Satellites layer: live satellites over the globe, each drawn at the point directly
-// below it, with a panel of class filters and the details of the one picked. After the
+// The Satellites layer: live satellites round the globe at their true heights (space.ts), or
+// on the flat 2D map at the point directly below each, with a panel of class filters and the details of the one picked. After the
 // satellite layer of God's Eye View (MIT License, see classes.ts).
 //
 // Element sets come from api/_satellites.ts; positions are worked out in worker.ts.
@@ -8,13 +8,15 @@ import './satellites.css';
 import { addGroup, CORE_GROUPS, readUcs, type Feed, type Satellite, type Ucs } from './catalog';
 import { CLASSES, type ClassId } from './classes';
 import { addSatelliteSky } from './sky';
-import type { ToWorker } from './worker';
+import { addOrbitView, type Ring } from './space';
+import type { Orbit, ToWorker } from './worker';
 import type { SignalState } from '../temperature-legend';
 
 const ID = 'satellites';
 const PICKED = 'satellites-picked';
 /** How far from a dot, in px, a click still counts. */
 const REACH = 8;
+const ISS = 25544;
 /** Elements older than this are asked for again. */
 const STALE_MS = 6 * 3_600_000;
 
@@ -26,7 +28,7 @@ export function addSatellites(map: MapLibreMap): void {
   /** In the order the worker was given them, so index i of a tick is list[i]. */
   let list: Satellite[] = [];
   let positions: Float32Array = new Float32Array(0);
-  const shown = new Set<ClassId>((Object.keys(CLASSES) as ClassId[]).filter(id => id !== 'starlink'));
+  const shown = new Set<ClassId>(Object.keys(CLASSES) as ClassId[]);
   let picked: Satellite | null = null;
   let ucs: Ucs | null = null;
   let loadedAt = 0;
@@ -35,6 +37,10 @@ export function addSatellites(map: MapLibreMap): void {
   let count = 0;
   /** Bumped by a reload, so answers for the old catalog are dropped. */
   let run = 0;
+  const space = addOrbitView(map);
+  /** Orbit rings by list index, as the worker sends them. */
+  const orbits = new Map<number, Float32Array>();
+  let wasFlat = false;
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => {
     const node = document.createElement(tag);
@@ -80,7 +86,7 @@ export function addSatellites(map: MapLibreMap): void {
   }
   const card = el('dl', 'sat-card');
   card.hidden = true;
-  panel.append(header, status, filters, card, el('p', 'sat-credit', 'CelesTrak · UCS · SeeSat-L · dots mark the ground below'));
+  panel.append(header, status, filters, card, el('p', 'sat-credit', 'CelesTrak · UCS · SeeSat-L · 3D: true height · 2D: the ground below'));
   document.body.append(panel);
 
   function report(state: SignalState): void {
@@ -101,6 +107,24 @@ export function addSatellites(map: MapLibreMap): void {
       if (at) features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: at }, properties: { n: s.noradId, c: CLASSES[s.classId].color, name: s.name, km: positions[i * 4 + 2] } });
     });
     return { type: 'FeatureCollection' as const, features };
+  }
+
+  /** The globe: every shown satellite in space, and the rings of the station and the one picked. */
+  function orbitDraw(): void {
+    const dots = [];
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i]!;
+      const at = shown.has(s.classId) && where(i);
+      if (at) dots.push({ id: s.noradId, color: CLASSES[s.classId].color, lng: at[0], lat: at[1], km: positions[i * 4 + 2]! });
+    }
+    const rings: Ring[] = [];
+    list.forEach((s, i) => {
+      if (s !== picked && !(s.noradId === ISS && shown.has(s.classId))) return;
+      const points = orbits.get(i);
+      if (points) rings.push({ color: CLASSES[s.classId].color, points });
+      else send({ type: 'orbit', index: i });
+    });
+    space.set(dots, rings, picked?.noradId ?? 0);
   }
 
   /** The sources and layers: added now, and again if a new look wipes them. */
@@ -161,10 +185,15 @@ export function addSatellites(map: MapLibreMap): void {
   function draw(): void {
     if (!on) return;
     ensure();
-    const data = points();
-    count = data.features.length;
+    // The ground dots are for the flat map and the close-up views; the globe has its own.
+    wasFlat = space.flat();
+    const none = { type: 'FeatureCollection' as const, features: [] };
+    const data = wasFlat ? points() : none;
+    count = list.reduce((n, s, i) => n + Number(shown.has(s.classId) && !!where(i)), 0);
     (map.getSource(ID) as GeoJSONSource | undefined)?.setData(data as never);
-    (map.getSource(PICKED) as GeoJSONSource | undefined)?.setData((picked ? points(picked) : { type: 'FeatureCollection', features: [] }) as never);
+    (map.getSource(PICKED) as GeoJSONSource | undefined)?.setData((wasFlat && picked ? points(picked) : none) as never);
+    if (wasFlat) space.clear();
+    else orbitDraw();
     const totals = new Map<ClassId, number>();
     for (const s of list) totals.set(s.classId, (totals.get(s.classId) ?? 0) + 1);
     for (const [id, node] of chips) node.textContent = id === 'starlink' && starlink !== 'yes' ? '—' : String(totals.get(id) ?? 0);
@@ -192,6 +221,7 @@ export function addSatellites(map: MapLibreMap): void {
     list = [];
     positions = new Float32Array(0);
     picked = null;
+    orbits.clear();
     starlink = 'no';
     send({ type: 'reset' });
     status.textContent = 'Loading orbits…';
@@ -248,8 +278,9 @@ export function addSatellites(map: MapLibreMap): void {
   function start(): void {
     if (!worker) {
       worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<Float32Array>) => {
-        positions = data;
+      worker.onmessage = ({ data }: MessageEvent<Float32Array | Orbit>) => {
+        if (data instanceof Float32Array) positions = data;
+        else orbits.set(data.index, data.points);
         draw();
       };
       worker.onerror = e => {
@@ -272,13 +303,24 @@ export function addSatellites(map: MapLibreMap): void {
     if (ready) ensure();
   });
   map.on('click', e => {
-    if (!on || !map.getLayer(ID)) return;
-    const [feature] = map.queryRenderedFeatures(
-      [[e.point.x - REACH, e.point.y - REACH], [e.point.x + REACH, e.point.y + REACH]],
-      { layers: [ID] },
-    );
-    picked = feature ? (catalog.get(Number(feature.properties?.n)) ?? null) : null;
+    if (!on) return;
+    let id: number | null = null;
+    if (!space.flat()) id = space.pick(e.point.x, e.point.y, REACH);
+    else if (map.getLayer(ID)) {
+      const [feature] = map.queryRenderedFeatures(
+        [[e.point.x - REACH, e.point.y - REACH], [e.point.x + REACH, e.point.y + REACH]],
+        { layers: [ID] },
+      );
+      id = feature ? Number(feature.properties?.n) : null;
+    }
+    picked = id === null ? null : (catalog.get(id) ?? null);
+    // Worked out afresh: an old ring drifts off its satellite.
+    orbits.clear();
     draw();
+  });
+  // Between the globe and the flat map, change over at once, not at the next tick.
+  map.on('render', () => {
+    if (on && space.flat() !== wasFlat) draw();
   });
 
   const toggle = press('Satellites', () => {
@@ -289,6 +331,7 @@ export function addSatellites(map: MapLibreMap): void {
     if (on) start();
     else {
       send({ type: 'stop' });
+      space.clear();
       remove();
     }
   });
