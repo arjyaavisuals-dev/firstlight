@@ -913,8 +913,9 @@ export function addCameras(map: MapLibreMap): void {
     const korea = lng > 126.2 && lng < 129.6 && lat > 34.4 && lat < 38.2;
     const poland = lng > 13.5 && lng < 24.5 && lat > 48.8 && lat < 55.2;
     // Someone looking at Antarctica with its cameras on stays there.
-    const south = antarcticOn && lat < -45;
-    if (!south && (map.getZoom() < 4.5 || (!west && !newYork && !korea && !poland))) {
+    if (antarcticOn && lat < -45) return;
+    // vite.config.ts looks for the next line exactly: change both together.
+    if (map.getZoom() < 4.5 || (!west && !newYork && !korea && !poland)) {
       window.dispatchEvent(new Event('stop-spin'));
       map.flyTo({ center: [-98, 39], zoom: 3.2, duration: 2200 });
     }
