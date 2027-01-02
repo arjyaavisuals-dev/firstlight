@@ -16,6 +16,7 @@ import { addMuni } from './muni';
 import { addCape } from './cape';
 import { addCyclones } from './cyclones';
 import { addHazards } from './hazards';
+import { addAurora } from './aurora';
 import { addPasses, addRadio } from './explore';
 import { addCity3D } from './city-3d';
 import { addClouds } from './clouds';
@@ -149,6 +150,8 @@ addImagery(map);
 addCyclones(map);
 // Active fires and earthquakes.
 addHazards(map);
+// The northern and southern lights, from NOAA's forecast.
+addAurora(map);
 addRadio(map);
 addPasses(map);
 addCameras(map);

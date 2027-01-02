@@ -1,0 +1,39 @@
+/* The Aurora legend, docked on the right. */
+#aurora-legend {
+  position: fixed;
+  z-index: 45;
+  top: 50%;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  transform: translateY(-50%);
+  width: 150px;
+  box-sizing: border-box;
+  padding: 12px;
+  background: rgba(14, 16, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: #e8eaed;
+  font: 500 10px/1.5 'JetBrains Mono', ui-monospace, monospace;
+  pointer-events: none;
+}
+#aurora-legend[hidden],
+#aurora-legend [hidden] { display: none; }
+#aurora-legend h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.14em; color: #4fd8f5; }
+#aurora-legend p { margin: 6px 0 0; color: rgba(232, 234, 237, 0.65); }
+.aurora-badges { display: flex; gap: 4px; }
+.aurora-badges b { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); }
+.aurora-badges b.storm { background: #ffb020; color: #14100a; }
+.aurora-scale { display: flex; gap: 8px; margin-top: 10px; height: 96px; }
+.aurora-scale i {
+  width: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to top, rgb(242, 56, 148) 0%, rgb(31, 245, 122) 25%, rgb(31, 245, 122) 50%, rgb(199, 36, 61) 100%);
+}
+.aurora-scale div { position: relative; flex: 1; }
+.aurora-scale span { position: absolute; left: 0; transform: translateY(50%); }
+.aurora-edge::before { content: ''; display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; background: #ffb020; }
+body:has(#sat-panel:not([hidden])) #aurora-legend { right: calc(304px + env(safe-area-inset-right, 0px)); }
+@media (max-width: 767px), (max-height: 520px) {
+  #aurora-legend,
+  body:has(#sat-panel:not([hidden])) #aurora-legend { top: calc(72px + env(safe-area-inset-top, 0px)); right: 8px; transform: none; width: 132px; }
+  .aurora-scale { height: 64px; }
+}

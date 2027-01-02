@@ -88,6 +88,10 @@
       "destination": "/api/explore?layer=voice-cf"
     },
     {
+      "source": "/api/aurora",
+      "destination": "/api/explore?layer=aurora"
+    },
+    {
       "source": "/api/cyclones",
       "destination": "/api/explore?layer=cyclones"
     },
