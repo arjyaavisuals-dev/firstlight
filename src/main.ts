@@ -63,7 +63,7 @@ const map = new maplibregl.Map({
   zoom: 1.4,
   pitch: 20,
   // Below zero, so the globe can be seen small, with the satellite shells around it.
-  minZoom: -0.5,
+  minZoom: -2,
   maxZoom: 18,
   // The credits are drawn by addMapCredit, outside the map.
   attributionControl: false,
