@@ -18,6 +18,7 @@ import { addCyclones } from './cyclones';
 import { addPasses, addRadio } from './explore';
 import { addCity3D } from './city-3d';
 import { addClouds } from './clouds';
+import { addDayNight } from './day-night';
 import { addFarTiles } from './far-tiles';
 import { addMaritimeLines } from './maritime-lines';
 import { addPlanes } from './planes';
@@ -204,6 +205,8 @@ toggle.append(readout);
 document.body.append(toggle);
 // The 3D / 2D switch, next to the Satellite button.
 addProjectionToggle(map, buttons[buttons.length - 1]!.button);
+// Day and night, after the 3D / 2D switch.
+addDayNight(map, document.getElementById('projection')!);
 
 function markCurrent(): void {
   map.getContainer().dataset.look = current; // map popups style themselves by it

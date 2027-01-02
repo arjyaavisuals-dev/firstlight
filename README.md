@@ -14,7 +14,7 @@
 
 ## Overview
 
-First Light (shown on screen as **God's Eye View**) is a full-screen 3D globe that brings public data feeds together in one place. It has three base looks, visual filters, and layers you switch on as you need them. It can be installed as a web app.
+First Light (shown on screen as **God's Eye View**) is a full-screen 3D globe that brings public data feeds together in one place. It has three base looks, a day and night switch with city lights, visual filters, and layers you switch on as you need them. It can be installed as a web app.
 
 ## Features
 
