@@ -3,13 +3,15 @@
 // list comes from api/cameras.ts. Video plays straight from the agency's HLS
 // servers; a camera without a working stream falls back to its JPEG snapshot,
 // refreshed every few seconds. The panel is a chamfered HUD card (styles in cameras.css).
+// The Antarctic station stills (./cctv/antarctica) share the map layer and panel, with their own switch.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import './cameras.css';
 import { createCameraPreviews } from './camera-previews';
 import { ICON, ICON_RATIO, ICON_SELECTED, iconImages } from './camera-icon';
+import { ANTARCTICA_CAMERAS, inSeason, type AntarcticaCamera } from './cctv/antarctica';
 import type { SignalState } from './temperature-legend';
 
-type Camera = { id: number; agency: string; tz?: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string; embed?: string; code?: string };
+type Camera = { id: number; agency: string; tz?: string; name: string; road: string; lat: number; lng: number; image?: string; video?: string; embed?: string; code?: string; polar?: AntarcticaCamera };
 
 const POLAND_ID = 6_000_000_000;
 
@@ -78,6 +80,20 @@ async function polandCameras(): Promise<Camera[]> {
   }));
 }
 
+const ANTARCTICA_ID = 7_000_000_000;
+const ANTARCTIC: Camera[] = ANTARCTICA_CAMERAS.map((c, i) => ({
+  id: ANTARCTICA_ID + i,
+  agency: c.agency,
+  tz: 'UTC',
+  name: c.name,
+  road: c.station,
+  lat: c.lat,
+  lng: c.lng,
+  image: c.feed_url,
+  code: c.id,
+  polar: c,
+}));
+
 const SOURCE = 'cameras';
 const LAYERS = ['cameras-icon', 'cameras-selected'];
 const REACH = 8;
@@ -87,8 +103,8 @@ const STREAM_TIMEOUT_MS = 25_000;
 /** How long the opening boot sequence runs before its class comes off. */
 const BOOT_MS = 1800;
 
-const report = (state: SignalState, count?: number) =>
-  window.dispatchEvent(new CustomEvent('layer-status', { detail: { key: 'cameras', state, count } }));
+const report = (state: SignalState, count?: number, key: 'cameras' | 'antarctica' = 'cameras') =>
+  window.dispatchEvent(new CustomEvent('layer-status', { detail: { key, state, count } }));
 
 function milesBetween(a: Camera, b: Camera): number {
   const rad = Math.PI / 180;
@@ -100,6 +116,71 @@ function milesBetween(a: Camera, b: Camera): number {
 
 const bust = (url: string) => `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
 
+const utcStamp = (at: Date) => `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+
+/**
+ * Polls an Antarctic still at the camera's own pace (never under 30 s), not at all in a hidden tab.
+ * Our own proxy is fetched, to read when the picture was taken; the agencies' servers allow no
+ * such request from another site, so their pictures load as plain images. Returns a stop function.
+ */
+function pollStill(
+  cam: AntarcticaCamera,
+  onPicture: (src: string, taken?: Date) => void,
+  onFail: () => void,
+): () => void {
+  let timer = 0;
+  let last = 0;
+  let waiting = false;
+  let stopped = false;
+  let objectUrl = '';
+  const every = Math.max(30, cam.refreshSeconds) * 1000;
+
+  const load = async () => {
+    if (stopped || waiting || !cam.feed_url) return;
+    waiting = true;
+    last = Date.now();
+    const url = bust(cam.feed_url);
+    try {
+      if (url.startsWith('/')) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+        if (!res.ok) throw new Error(String(res.status));
+        const blob = await res.blob();
+        if (stopped) return;
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(blob);
+        const taken = res.headers.get('X-Observed-At');
+        onPicture(objectUrl, taken ? new Date(taken) : undefined);
+      } else {
+        const probe = new Image();
+        probe.referrerPolicy = 'no-referrer';
+        probe.src = url;
+        await probe.decode();
+        if (!stopped) onPicture(url);
+      }
+    } catch {
+      if (!stopped) onFail();
+    } finally {
+      waiting = false;
+    }
+  };
+
+  /** Waits out what is left of the interval, so coming back to the tab does not always refetch. */
+  const schedule = () => {
+    window.clearTimeout(timer);
+    if (stopped || document.visibilityState === 'hidden') return;
+    timer = window.setTimeout(() => void load().then(schedule), Math.max(0, last + every - Date.now()));
+  };
+  document.addEventListener('visibilitychange', schedule);
+  schedule();
+
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    document.removeEventListener('visibilitychange', schedule);
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  };
+}
+
 /**
  * Keeps one channel thumbnail alive. A camera with a stream plays it, muted and at its lowest
  * quality, so three of them cost little next to the main feed; one that only publishes stills
@@ -108,6 +189,24 @@ const bust = (url: string) => `${url}${url.includes('?') ? '&' : '?'}t=${Date.no
 function liveThumb(cam: Camera, thumb: HTMLElement): () => void {
   let stopped = false;
   let teardown = () => {};
+
+  if (cam.polar) {
+    const pic = new Image();
+    pic.alt = '';
+    pic.referrerPolicy = 'no-referrer';
+    const stop = pollStill(
+      cam.polar,
+      src => {
+        pic.src = src;
+        if (!pic.isConnected) thumb.append(pic);
+      },
+      () => pic.remove(),
+    );
+    return () => {
+      stop();
+      pic.remove();
+    };
+  }
 
   const stills = () => {
     if (!cam.image || stopped) return;
@@ -282,6 +381,12 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
         </header>
+        <div class="cam-polar" hidden>
+          <p data-k="polar-who"></p>
+          <p><span class="cam-season" data-k="season" hidden></span> <span data-k="updated"></span></p>
+          <p data-k="ship" hidden>Shipboard camera: the pin marks a fallback port, not the ship's position.</p>
+          <a data-k="source" target="_blank" rel="noopener">Open the official webcam page</a>
+        </div>
         <div class="cam-why" role="status" hidden>
           <p data-k="why"></p>
           <button type="button" data-act="retry">Try live video</button>
@@ -429,6 +534,56 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     };
   }
 
+  /** An Antarctic still: agency, station, season, when it was updated and the agency's own page. */
+  function polar(cam: AntarcticaCamera): void {
+    stopFeed();
+    kind('STILL');
+    q<HTMLElement>('.cam-why').hidden = true;
+    video.hidden = true;
+    img.hidden = true;
+    const updated = q<HTMLElement>('[data-k="updated"]');
+    const season = q<HTMLElement>('[data-k="season"]');
+    q('[data-k="polar-who"]').textContent = `${cam.agency} \u00b7 ${cam.station}`;
+    q<HTMLAnchorElement>('[data-k="source"]').href = cam.sourcePageUrl;
+    q<HTMLElement>('[data-k="ship"]').hidden = !cam.mobile;
+    season.hidden = !cam.seasonalWindow;
+    if (cam.seasonalWindow) {
+      const running = inSeason(cam.seasonalWindow);
+      season.textContent = `${running ? 'Seasonal' : 'Off season'} \u00b7 ${cam.seasonalWindow.label}`;
+    }
+    q<HTMLElement>('.cam-polar').hidden = false;
+    const unavailable = () => {
+      img.hidden = true;
+      if (updated.textContent?.endsWith('picture')) updated.textContent = 'Last updated: not available';
+      set('fail', 'Unavailable', cam.feed_url
+        ? 'No picture just now. Polar winter maintenance and satellite outages are common. Try the official page below.'
+        : 'No direct picture for this camera yet. See it on the official page below.');
+    };
+    if (!cam.feed_url) {
+      updated.textContent = 'Last updated: not available';
+      unavailable();
+      stopFeed = () => {};
+      return;
+    }
+    set('load', 'Connecting');
+    updated.textContent = 'Last updated: waiting for a picture';
+    const stop = pollStill(
+      cam,
+      (src, taken) => {
+        img.src = src;
+        img.hidden = false;
+        set('still', 'Snapshot');
+        updated.textContent = taken ? `Picture taken ${utcStamp(taken)}` : `Last loaded ${utcStamp(new Date())}`;
+      },
+      unavailable,
+    );
+    stopFeed = () => {
+      stop();
+      img.removeAttribute('src');
+      img.hidden = true;
+    };
+  }
+
   /** An embedded player (YouTube): the page's own controls, no pause or snapshot fallback. */
   function embed(url: string): void {
     stopFeed();
@@ -531,9 +686,11 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     q('h2').textContent = cam.name;
     q('[data-k="cam"]').textContent = (cam.code ?? `CAM ${String(cam.id).padStart(4, '0')}`).toUpperCase();
     // The credit comes first, so a long road name is what gets cut.
-    q('.cam-road').replaceChildren(creditFor(cam.agency), cam.road && cam.road !== cam.name ? ` \u00b7 ${cam.road}` : '');
+    const credit = cam.polar ? document.createTextNode(cam.polar.credit) : creditFor(cam.agency);
+    q('.cam-road').replaceChildren(credit, cam.road && cam.road !== cam.name ? ` \u00b7 ${cam.road}` : '');
+    q<HTMLElement>('.cam-polar').hidden = true;
     q('[data-k="at"]').textContent = `${cam.lat.toFixed(4)}, ${cam.lng.toFixed(4)}`;
-    el.setAttribute('aria-label', `Traffic camera: ${cam.name}`);
+    el.setAttribute('aria-label', `${cam.polar ? 'Antarctica' : 'Traffic'} camera: ${cam.name}`);
     const clock = clockFor(cam.tz);
     const tick = () => {
       const now = Date.now();
@@ -585,7 +742,8 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
     el.hidden = false;
     if (wasHidden) boot();
     else resync();
-    if (cam.embed) embed(cam.embed);
+    if (cam.polar) polar(cam.polar);
+    else if (cam.embed) embed(cam.embed);
     else if (cam.video) stream(cam, cam.video);
     else snapshot(cam, `${cam.agency} publishes a still picture for this camera, updated as it comes in.`);
   }
@@ -606,6 +764,7 @@ function createPanel(all: () => Camera[], select: (cam: Camera) => void, closed:
 
 export function addCameras(map: MapLibreMap): void {
   let on = false;
+  let antarcticOn = false;
   let ready = false;
   let loading = false;
   let retryTimer = 0;
@@ -619,9 +778,11 @@ export function addCameras(map: MapLibreMap): void {
   ];
   let selected = -1;
   let hovering = false;
+  /** What is on the map: the road cameras, and the Antarctic ones under either switch. */
+  const shown = (): Camera[] => [...(on ? cameras : []), ...(on || antarcticOn ? ANTARCTIC : [])];
 
   const panel = createPanel(
-    () => cameras,
+    shown,
     cam => {
       choose(cam);
       map.easeTo({ center: [cam.lng, cam.lat], duration: 700 });
@@ -634,7 +795,7 @@ export function addCameras(map: MapLibreMap): void {
   );
 
   const previews = createCameraPreviews<Camera>(map, {
-    cameras: () => (on ? cameras : []),
+    cameras: shown,
     selected: () => selected,
     open: cam => choose(cam),
     feed: liveThumb,
@@ -654,7 +815,7 @@ export function addCameras(map: MapLibreMap): void {
   function ensure(): void {
     const data = {
       type: 'FeatureCollection' as const,
-      features: cameras.map(c => ({
+      features: shown().map(c => ({
         type: 'Feature' as const,
         geometry: { type: 'Point' as const, coordinates: [c.lng, c.lat] },
         properties: { id: c.id },
@@ -751,16 +912,33 @@ export function addCameras(map: MapLibreMap): void {
     const newYork = lng > -74.6 && lng < -73.4 && lat > 40.3 && lat < 41.2;
     const korea = lng > 126.2 && lng < 129.6 && lat > 34.4 && lat < 38.2;
     const poland = lng > 13.5 && lng < 24.5 && lat > 48.8 && lat < 55.2;
-    if (map.getZoom() < 4.5 || (!west && !newYork && !korea && !poland)) {
+    // Someone looking at Antarctica with its cameras on stays there.
+    const south = antarcticOn && lat < -45;
+    if (!south && (map.getZoom() < 4.5 || (!west && !newYork && !korea && !poland))) {
       window.dispatchEvent(new Event('stop-spin'));
       map.flyTo({ center: [-98, 39], zoom: 3.2, duration: 2200 });
     }
   }
 
+  function startAntarctica(): void {
+    ensure();
+    previews.sync();
+    report('ok', ANTARCTIC.length, 'antarctica');
+    window.dispatchEvent(new Event('stop-spin'));
+    // Near the pole the globe is drawn larger for the same zoom, so these are low numbers.
+    map.easeTo({ center: [15, -72], zoom: map.getContainer().clientWidth < 700 ? 0.5 : 1.3, duration: 2200 });
+  }
+
+  /** After either switch goes off: takes down what is no longer wanted. */
   function stop(): void {
-    window.clearTimeout(retryTimer);
-    panel.close();
-    previews.sync(); // the layer is off: this takes every tile down
+    if (!on) window.clearTimeout(retryTimer);
+    if (!shown().some(c => c.id === selected)) panel.close();
+    if (shown().length) {
+      ensure();
+      previews.sync();
+      return;
+    }
+    previews.sync(); // both are off: this takes every tile down
     if (hovering) map.getCanvas().style.cursor = '';
     hovering = false;
     for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id);
@@ -769,7 +947,7 @@ export function addCameras(map: MapLibreMap): void {
 
   /** The camera under a point, if any. */
   function pick(point: { x: number; y: number }): Camera | undefined {
-    if (!on || !map.getLayer('cameras-icon')) return undefined;
+    if (!shown().length || !map.getLayer('cameras-icon')) return undefined;
     const hits = map.queryRenderedFeatures(
       [
         [point.x - REACH, point.y - REACH],
@@ -780,7 +958,7 @@ export function addCameras(map: MapLibreMap): void {
     let best: Camera | undefined;
     let bestDistance = Infinity;
     for (const hit of hits) {
-      const cam = cameras.find(c => c.id === hit.properties?.id);
+      const cam = shown().find(c => c.id === hit.properties?.id);
       if (!cam) continue;
       const p = map.project([cam.lng, cam.lat]);
       const d = Math.hypot(p.x - point.x, p.y - point.y);
@@ -794,14 +972,15 @@ export function addCameras(map: MapLibreMap): void {
 
   map.once('style.load', () => {
     ready = true;
+    if (antarcticOn) startAntarctica();
     if (on) start();
   });
   map.on('style.load', () => {
-    if (ready && on && cameras.length) ensure();
+    if (ready && shown().length) ensure();
   });
 
   map.on('mousemove', e => {
-    if (!on) return;
+    if (!shown().length) return;
     if (pick(e.point)) {
       map.getCanvas().style.cursor = 'pointer';
       hovering = true;
@@ -829,4 +1008,18 @@ export function addCameras(map: MapLibreMap): void {
     else stop();
   });
   document.body.append(button);
+
+  const polarButton = document.createElement('button');
+  polarButton.id = 'antarctica';
+  polarButton.type = 'button';
+  polarButton.textContent = 'Antarctica cams';
+  polarButton.setAttribute('aria-pressed', 'false');
+  polarButton.addEventListener('click', () => {
+    antarcticOn = !antarcticOn;
+    polarButton.setAttribute('aria-pressed', String(antarcticOn));
+    if (!ready) return;
+    if (antarcticOn) startAntarctica();
+    else stop();
+  });
+  document.body.append(polarButton);
 }

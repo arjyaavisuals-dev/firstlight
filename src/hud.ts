@@ -8,10 +8,10 @@
 // feed-state chips. The layers keep their own buttons; this moves each into its row.
 import './hud.css';
 
-type Key = 'planes' | 'planes-private' | 'planes-military' | 'wind' | 'temperature' | 'pressure' | 'radar' | 'humidity' | 'solar' | 'cape' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras' | 'iss' | 'satellites' | 'imagery' | 'cyclones' | 'radio' | 'passes';
+type Key = 'planes' | 'planes-private' | 'planes-military' | 'wind' | 'temperature' | 'pressure' | 'radar' | 'humidity' | 'solar' | 'cape' | 'rain' | 'clouds' | 'bases' | 'fuds' | 'cameras' | 'antarctica' | 'iss' | 'satellites' | 'imagery' | 'cyclones' | 'radio' | 'passes';
 type State = 'wait' | 'load' | 'ok' | 'fail';
 
-const KEYS = ['planes', 'planes-private', 'planes-military', 'wind', 'temperature', 'pressure', 'radar', 'humidity', 'solar', 'cape', 'rain', 'clouds', 'bases', 'fuds', 'cameras', 'iss', 'satellites', 'imagery', 'cyclones', 'radio', 'passes'] as const;
+const KEYS = ['planes', 'planes-private', 'planes-military', 'wind', 'temperature', 'pressure', 'radar', 'humidity', 'solar', 'cape', 'rain', 'clouds', 'bases', 'fuds', 'cameras', 'antarctica', 'iss', 'satellites', 'imagery', 'cyclones', 'radio', 'passes'] as const;
 const NAMES: Record<Key, string> = {
   planes: 'Commercial planes',
   'planes-private': 'Private planes',
@@ -28,6 +28,7 @@ const NAMES: Record<Key, string> = {
   bases: 'Military bases',
   fuds: 'Former defense sites',
   cameras: 'Traffic cameras',
+  antarctica: 'Antarctica cams',
   iss: 'ISS',
   satellites: 'Satellites',
   imagery: 'Recent imagery',
@@ -51,6 +52,7 @@ const SOURCES: Record<Key, string> = {
   bases: 'MIRTA via USDOT BTS',
   fuds: 'USACE FUDS',
   cameras: 'NDOT / Caltrans / NYC DOT',
+  antarctica: 'USAP / AAD / BAS / Antarctica NZ',
   iss: 'wheretheiss.at',
   satellites: 'CelesTrak',
   imagery: 'NASA HLS',
@@ -85,6 +87,7 @@ const ICONS: Record<Key, string> = {
   bases: '🎖️',
   fuds: '⚠️',
   cameras: '📷',
+  antarctica: '🐧',
   iss: '🧑‍🚀',
   satellites: '🛰️',
   imagery: '🖼️',
@@ -94,7 +97,7 @@ const ICONS: Record<Key, string> = {
 };
 
 /** What each layer's count counts, where it is not sites. */
-const UNITS: Partial<Record<Key, string>> = { cameras: 'cameras', cyclones: 'storms', radio: 'stations', imagery: 'days', satellites: 'satellites', passes: 'passes' };
+const UNITS: Partial<Record<Key, string>> = { cameras: 'cameras', antarctica: 'cameras', cyclones: 'storms', radio: 'stations', imagery: 'days', satellites: 'satellites', passes: 'passes' };
 
 /** One value for every layer. */
 const blank = <T>(value: T) => Object.fromEntries(KEYS.map(key => [key, value])) as Record<Key, T>;
@@ -299,7 +302,7 @@ export function addHud(): void {
   // Temperature, Rain, Clouds and the defense layers draw through the map, so they report their own state.
   window.addEventListener('layer-status', event => {
     const { key, state: next, count } = (event as CustomEvent<{ key: Key; state: State; count?: number }>).detail;
-    if (key !== 'temperature' && key !== 'pressure' && key !== 'radar' && key !== 'humidity' && key !== 'solar' && key !== 'cape' && key !== 'rain' && key !== 'clouds' && key !== 'bases' && key !== 'fuds' && key !== 'cameras' && key !== 'iss' && key !== 'satellites' && key !== 'imagery' && key !== 'cyclones' && key !== 'radio' && key !== 'passes') return;
+    if (key !== 'temperature' && key !== 'pressure' && key !== 'radar' && key !== 'humidity' && key !== 'solar' && key !== 'cape' && key !== 'rain' && key !== 'clouds' && key !== 'bases' && key !== 'fuds' && key !== 'cameras' && key !== 'antarctica' && key !== 'iss' && key !== 'satellites' && key !== 'imagery' && key !== 'cyclones' && key !== 'radio' && key !== 'passes') return;
     state[key] = next;
     if (typeof count === 'number') counts[key] = count;
     if (next === 'load') delete at[key];

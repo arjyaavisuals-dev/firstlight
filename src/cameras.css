@@ -908,3 +908,10 @@
     transition: none !important;
   }
 }
+
+/* ── Antarctic station details ─────────────────────────────────────────────────────────── */
+#cam .cam-polar { margin-top: 12px; display: grid; gap: 4px; font-size: 12px; color: var(--slate); }
+#cam .cam-polar[hidden],
+#cam .cam-polar [hidden] { display: none; }
+#cam .cam-season { padding: 1px 6px; border: 1px solid var(--amber); color: var(--amber); font: 700 10px/1.6 var(--mono); text-transform: uppercase; }
+#cam .cam-polar a { color: var(--cyan-ctrl); }
