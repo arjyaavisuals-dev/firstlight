@@ -1,15 +1,11 @@
 import { defineConfig, type Plugin } from 'vite';
 
-// Two small changes to src/cameras.ts, applied while building. Each finds one piece of that file
-// and fails the build if it has gone. They can be moved into src/cameras.ts itself at any time,
+// One small change to src/cameras.ts, applied while building. It finds one piece of that file
+// and fails the build if it has gone. It can be moved into src/cameras.ts itself at any time,
 // and this plugin then deleted.
 const EDITS: [find: string, replace: string][] = [
   // Only fly to the US from a zoomed-out view, never away from a place already zoomed into.
   ['if (map.getZoom() < 4.5 || (!west && !newYork && !korea && !poland)) {', 'if (map.getZoom() < 4.5) {'],
-  [
-    'https://webcams.nyctmc.org" target="_blank" rel="noopener">NYC DOT</a>',
-    'https://511ny.org" target="_blank" rel="noopener">NYSDOT</a>, other state DOTs, <a href="https://tfl.gov.uk" target="_blank" rel="noopener">Powered by TfL Open Data</a>',
-  ],
 ];
 
 const cameraLayer: Plugin = {
