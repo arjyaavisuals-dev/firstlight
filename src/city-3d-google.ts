@@ -53,8 +53,8 @@ const touch = () => window.matchMedia('(pointer: coarse)').matches;
 const constrained = () =>
   (touch() && !window.matchMedia('(any-pointer: fine)').matches) ||
   ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
-/** Tile requests in flight at once: fewer leaves less stale work queued up after a quick turn. */
-const MAX_REQUESTS = 18;
+/** Tile requests in flight at once: more fills a new area sooner, fewer leaves less stale work after a turn. */
+const MAX_REQUESTS = 30;
 /** The wait before failed tiles are asked for again, doubled up to the most. */
 const RETRY_MS = 5_000;
 const RETRY_MAX_MS = 120_000;
